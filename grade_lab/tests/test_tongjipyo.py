@@ -80,6 +80,12 @@ class CheckRules(unittest.TestCase):
         rows = [{"no": 22, "answer": "B20", "key": "B20", "ok": True, "band": "C"},
                 {"no": 23, "answer": "BBB", "key": "B86", "ok": False, "band": "D"}]
         self.assertEqual(tongjipyo.check({"items": {"수학": rows}, "subareas": {}, "areas": {}}), [])
+        # 실제 통지표에서 확인한 표기: 십의 자리에 0을 표시한 B03은 BB3(=3)과 같은 답이다
+        v = tongjipyo.subjective_value
+        self.assertEqual([v("BB3"), v("B03"), v("003"), v("B20"), v("157")], [3, 3, 3, 20, 157])
+        self.assertEqual([v("BBB"), v("B0B"), v("1D3"), v("")], [None, None, None, None])
+        rows = [{"no": 24, "answer": "B03", "key": "BB3", "ok": True, "band": "C"}]
+        self.assertEqual(tongjipyo.check({"items": {"수학": rows}, "subareas": {}, "areas": {}}), [])
 
 
 if __name__ == "__main__":

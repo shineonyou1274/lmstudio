@@ -33,6 +33,7 @@ class W:
     __slots__ = ("text", "x0", "x1", "top", "bottom")
 
     def __init__(self, d):
+        d = dict(d, text=d["text"].replace("＼", "\\"))  # 전각 역슬래시도 같은 글자로
         self.text, self.x0, self.x1, self.top, self.bottom = d["text"], d["x0"], d["x1"], d["top"], d["bottom"]
 
     @property
@@ -58,7 +59,7 @@ def lines_of(words, tol=2.5):
     return [sorted(ws, key=lambda w: w.x0) for _, ws in out]
 
 
-def find_phrase(words, phrase, *, ymin=-1e9, ymax=1e9, xmin=-1e9, xmax=1e9, gap=12):
+def find_phrase(words, phrase, *, ymin=-1e9, ymax=1e9, xmin=-1e9, xmax=1e9, gap=22):
     """띄어 쓴 제목('국 어 영 역')도 찾을 수 있게, 같은 줄에서 이어진 단어들을 붙여 phrase와 비교한다.
     찾은 것들을 [(x0, x1, cy)] 목록으로 돌려준다."""
     target = phrase.replace(" ", "")
@@ -202,21 +203,24 @@ def _areas(words, rec, y_bottom):
 
 def _subareas(words, rec, y_top, y_bottom):
     region = [w for w in words if y_top + 3 < w.cy < y_bottom - 3]
-    heads = sorted((w for w in region if w.text == "세부영역"), key=lambda w: w.x0)
+    heads = sorted(find_phrase(region, "세부영역"), key=lambda h: h[0])
     if len(heads) < 3:
         rec["problems"].append("세부영역 표의 머리줄을 찾지 못함")
         return
-    y_hdr = heads[0].cy
-    avg = sorted((w for w in region if w.text == "전국평균" and abs(w.cy - y_hdr) < 3), key=lambda w: w.x0)
-    starts = [w.x0 - 3 for w in heads[:3]] + [avg[-1].x1 + 3 if avg else heads[2].x0 + 120]
+    y_hdr = heads[0][2]
+    avg = sorted((h for h in find_phrase(region, "전국평균") if abs(h[2] - y_hdr) < 3), key=lambda h: h[0])
+    starts = [h[0] - 3 for h in heads[:3]] + [avg[-1][1] + 3 if avg else heads[2][0] + 120]
     for bi, subj in enumerate(("국어", "수학", "영어")):
         x0, x1 = starts[bi], starts[bi + 1]
         blk = [w for w in region if x0 <= w.cx < x1]
-        hdr = [w for w in blk if w.text in ("배점", "득점", "전국평균") and abs(w.cy - y_hdr) < 3]
-        if len(hdr) < 3:
+        colx = {}
+        for name in ("배점", "득점", "전국평균"):
+            h = [h for h in find_phrase(blk, name) if abs(h[2] - y_hdr) < 3]
+            if h:
+                colx[name] = (h[0][0] + h[0][1]) / 2
+        if len(colx) < 3:
             rec["problems"].append(f"{subj} 세부영역 머리줄을 찾지 못함")
             continue
-        colx = {w.text: w.cx for w in hdr}
         label_edge = colx["배점"] - 12
         body = [w for w in blk if w.cy > y_hdr + 3]
         vals = [w for w in body if w.cx >= label_edge]
@@ -372,6 +376,17 @@ def _rows_to_items(d, n, subj, problems):
 
 # ---------- 검산 ----------
 
+def subjective_value(s):
+    """주관식 세 자리 표기를 수로 바꾼다. B는 빈 자리, D는 중복 표기.
+    'BB3'·'B03'·'003'은 모두 3. 빈 자리가 앞쪽이 아닌 곳에 있거나(B0B) 중복이 있으면 None(오답)."""
+    if not s or "D" in s:
+        return None
+    body = s.lstrip("B")
+    if not body or "B" in body or not body.isdigit():
+        return None
+    return int(body)
+
+
 def check(rec) -> list[str]:
     """읽은 값끼리 서로 맞는지 확인한다. 맞지 않는 곳을 문장으로 돌려준다."""
     out = []
@@ -381,8 +396,8 @@ def check(rec) -> list[str]:
                 continue
             ans = r["answer"]
             if subj == "수학" and r["no"] >= MATH_SUBJECTIVE_FROM:
-                expect = "B" not in ans and "D" not in ans and ans.lstrip("0") == r["key"].lstrip("B").lstrip("0")
-                expect = expect or ans == r["key"]
+                a, k = subjective_value(ans), subjective_value(r["key"])
+                expect = a is not None and a == k
             else:
                 expect = ans == r["key"]
             if expect != r["ok"]:

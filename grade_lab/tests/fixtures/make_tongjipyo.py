@@ -57,7 +57,7 @@ def make_exam(rng):
         keys, bands, rates = [], [], []
         for i in range(n):
             if subj == "수학" and i >= 21:
-                keys.append(str(rng.randint(1, 999)))
+                keys.append(str(rng.randint(1, 9) if i < 24 else rng.randint(1, 999)))  # 22~24번은 한 자리 답
             else:
                 keys.append(str(rng.randint(1, 5)))
             r = max(5, min(95, rng.gauss(55, 22)))
@@ -93,6 +93,8 @@ def make_student(rng, exam, idx, total, n_class, n_school):
             ok = ans == key
             if subjective:
                 key_s, ans_s = fmt_subjective(key), (fmt_subjective(ans) if ans else "BBB")
+                if ok and len(key) < 3 and rng.random() < 0.7:
+                    ans_s = "B" * (2 - len(key)) + "0" + key   # 실제 통지표처럼 앞자리에 0을 표시한 답(B03 = 3)
             else:
                 key_s, ans_s = key, ans
             rows.append({"no": i + 1, "answer": ans_s, "key": key_s, "ok": ok, "band": exam[subj]["bands"][i]})
@@ -233,13 +235,13 @@ def page_html(ex, st):
         rows.append("<tr>" + "".join(cells) + "</tr>")
     out.append(f"""<table style="margin-top:2px"><tr><td colspan=4 class=g>{spaced('국어영역')}</td><td colspan=4 class=g>{spaced('수학영역')}</td><td colspan=4 class=g>{spaced('영어영역')}</td>
 <td colspan=2 class=g>보충학습이 필요한 문항 번호</td><td class=g>오류코드</td><td colspan=4 class=g>{spaced('기타참고자료')}</td></tr>
-<tr>{'<td class=g>세부영역</td><td class=g>배점</td><td class=g>득점</td><td class=g>전국평균</td>' * 3}<td class=g colspan=3></td><td class=g colspan=2>산출자료</td><td class=g>백분위</td><td class=g>인원수</td></tr>
+<tr>{'<td class=g>세 부 영 역</td><td class=g>배 점</td><td class=g>득 점</td><td class=g>전국평균</td>' * 3}<td class=g colspan=3></td><td class=g colspan=2>산출자료</td><td class=g>백분위</td><td class=g>인원수</td></tr>
 {''.join(rows)}</table>""")
 
     # 문항 표 (국어·수학·영어·한국사)
     it = st["items"]
     head = "".join(f"<td class=g>{n}</td>" for n in range(1, 46))
-    g = [f"<table style='margin-top:2px'><tr><td colspan=2 class=g>영역\\문항</td>{head}</tr>"]
+    g = [f"<table style='margin-top:2px'><tr><td colspan=2 class=g>영역＼문항</td>{head}</tr>"]
     for subj, label in (("국어", "국어"), ("수학", "수학"), ("영어", "영어"), ("한국사", "한국사")):
         rows = it[subj]
         for k, (rl, field) in enumerate((("답안", "answer"), ("정답", "key"), ("채점결과", "ok"), ("정답률", "band"))):
@@ -266,7 +268,7 @@ def page_html(ex, st):
 
     # 탐구
     head = "".join(f"<td class=g>{n}</td>" for n in range(1, 26)) * 2
-    t = [f"<table style='margin-top:2px'><tr><td colspan=2 class=g>영역\\문항</td>{head}</tr>",
+    t = [f"<table style='margin-top:2px'><tr><td colspan=2 class=g>영역＼문항</td>{head}</tr>",
          f"<tr><td rowspan=5>{spaced('탐구')}</td><td class=small>과목명</td><td colspan=25>{st['inquiry_names']['사회탐구']}</td><td colspan=25>{st['inquiry_names']['과학탐구']}</td></tr>"]
     for rl, field in (("답안", "answer"), ("정답", "key"), ("채점결과", "ok"), ("정답률", "band")):
         cells = ""

@@ -17,57 +17,57 @@
    "areas": {
     "국어": {
      "max": 100,
-     "raw": 68,
+     "raw": 77,
      "std_range": "0~200",
-     "std": 113,
+     "std": 121,
      "class_rank": "3/4",
-     "school_rank": "12/16",
-     "percentile": 64.36,
+     "school_rank": "7/16",
+     "percentile": 72.98,
      "grade": 4,
-     "takers": 304461
+     "takers": 301029
     },
     "수학": {
      "max": 100,
      "raw": 61,
      "std_range": "0~200",
-     "std": 105,
-     "class_rank": "1/4",
-     "school_rank": "9/16",
-     "percentile": 55.43,
+     "std": 108,
+     "class_rank": "3/4",
+     "school_rank": "11/16",
+     "percentile": 59.41,
      "grade": 5,
-     "takers": 305185
+     "takers": 300714
     },
     "영어": {
      "max": 100,
-     "raw": 59,
-     "grade": 5,
+     "raw": 68,
+     "grade": 4,
      "takers": 300542
     },
     "한국사": {
      "max": 50,
-     "raw": 25,
-     "grade": 4,
+     "raw": 22,
+     "grade": 5,
      "takers": 299592
     },
     "사회": {
      "max": 50,
-     "raw": 30.0,
+     "raw": 34.0,
      "std_range": "0~100",
-     "std": 55,
+     "std": 56,
      "class_rank": "3/4",
-     "school_rank": "10/16",
-     "percentile": 61.27,
+     "school_rank": "11/16",
+     "percentile": 63.52,
      "grade": 4,
      "takers": 297895
     },
     "과학": {
      "max": 50,
-     "raw": 34.0,
+     "raw": 36.0,
      "std_range": "0~100",
-     "std": 58,
+     "std": 59,
      "class_rank": "1/4",
      "school_rank": "1/16",
-     "percentile": 67.96,
+     "percentile": 69.89,
      "grade": 4,
      "takers": 297895
     }
@@ -83,7 +83,7 @@
      {
       "name": "사실적이해",
       "max": 46,
-      "got": 33,
+      "got": 42,
       "national": 20.37
      },
      {
@@ -121,13 +121,13 @@
      {
       "name": "추론",
       "max": 24,
-      "got": 12,
+      "got": 16,
       "national": 17.42
      },
      {
       "name": "문제해결",
       "max": 32,
-      "got": 20,
+      "got": 16,
       "national": 14.5
      }
     ],
@@ -135,7 +135,7 @@
      {
       "name": "듣기",
       "max": 36,
-      "got": 22,
+      "got": 28,
       "national": 21.55
      },
      {
@@ -147,7 +147,7 @@
      {
       "name": "읽기",
       "max": 38,
-      "got": 18,
+      "got": 21,
       "national": 15.33
      },
      {
@@ -160,46 +160,46 @@
    },
    "supplement": {
     "국어": [
-     5,
-     10,
      41,
-     3,
-     7
+     4,
+     26,
+     30,
+     15
     ],
     "수학": [
      5,
      20,
      6,
      7,
-     8
+     23
     ],
     "영어": [
+     7,
      8,
-     9,
-     20,
+     32,
      36,
-     12
+     5
     ],
     "한국사": [
-     7,
-     17,
+     15,
      8,
-     10,
-     13
+     9,
+     12,
+     14
     ],
     "사회탐구": [
-     14,
-     1,
-     17,
-     19,
-     3
-    ],
-    "과학탐구": [
-     7,
-     19,
      20,
      22,
-     1
+     2,
+     7,
+     8
+    ],
+    "과학탐구": [
+     2,
+     8,
+     13,
+     7,
+     22
     ]
    },
    "items": {
@@ -220,23 +220,23 @@
      },
      {
       "no": 3,
-      "answer": "3",
+      "answer": "1",
       "key": "1",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 4,
-      "answer": "5",
-      "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 5,
-      "answer": "4",
-      "key": "1",
+      "no": 4,
+      "answer": "3",
+      "key": "5",
       "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 5,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
       "band": "B"
      },
      {
@@ -248,9 +248,9 @@
      },
      {
       "no": 7,
-      "answer": "3",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -269,9 +269,9 @@
      },
      {
       "no": 10,
-      "answer": "1",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
@@ -304,9 +304,9 @@
      },
      {
       "no": 15,
-      "answer": "3",
+      "answer": "1",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -339,16 +339,16 @@
      },
      {
       "no": 20,
-      "answer": "4",
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 21,
-      "answer": "3",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -670,66 +670,66 @@
      },
      {
       "no": 22,
-      "answer": "272",
-      "key": "625",
+      "answer": "B06",
+      "key": "BB6",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 23,
+      "answer": "758",
+      "key": "BB9",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 24,
+      "answer": "B79",
+      "key": "BB1",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 23,
-      "answer": "666",
-      "key": "708",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 24,
-      "answer": "491",
-      "key": "880",
-      "ok": false,
-      "band": "D"
-     },
-     {
       "no": 25,
-      "answer": "693",
-      "key": "693",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 26,
-      "answer": "758",
-      "key": "758",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 27,
-      "answer": "799",
-      "key": "799",
+      "answer": "975",
+      "key": "975",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 28,
-      "answer": "975",
-      "key": "975",
-      "ok": true,
-      "band": "A"
+      "no": 26,
+      "answer": "B80",
+      "key": "896",
+      "ok": false,
+      "band": "C"
      },
      {
-      "no": 29,
-      "answer": "494",
-      "key": "402",
+      "no": 27,
+      "answer": "408",
+      "key": "408",
+      "ok": true,
+      "band": "D"
+     },
+     {
+      "no": 28,
+      "answer": "137",
+      "key": "409",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 30,
-      "answer": "408",
-      "key": "408",
+      "no": 29,
+      "answer": "411",
+      "key": "411",
       "ok": true,
-      "band": "C"
+      "band": "B"
+     },
+     {
+      "no": 30,
+      "answer": "064",
+      "key": "B64",
+      "ok": true,
+      "band": "B"
      }
     ],
     "영어": [
@@ -738,166 +738,166 @@
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 2,
-      "answer": "1",
-      "key": "1",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "B"
      },
      {
       "no": 3,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 4,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 5,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
-      "answer": "2",
+      "no": 4,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "D"
+     },
+     {
+      "no": 5,
+      "answer": "1",
+      "key": "3",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 6,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "A"
      },
      {
       "no": 7,
       "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
+      "key": "5",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 8,
-      "answer": "3",
-      "key": "5",
+      "answer": "2",
+      "key": "4",
       "ok": false,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 9,
-      "answer": "2",
-      "key": "5",
-      "ok": false,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
       "band": "B"
      },
      {
       "no": 10,
-      "answer": "4",
-      "key": "4",
+      "answer": "5",
+      "key": "5",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 11,
-      "answer": "3",
-      "key": "3",
+      "answer": "4",
+      "key": "4",
       "ok": true,
       "band": "B"
      },
      {
       "no": 12,
-      "answer": "3",
-      "key": "5",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 13,
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 14,
-      "answer": "5",
-      "key": "4",
-      "ok": false,
       "band": "D"
      },
      {
-      "no": 15,
+      "no": 13,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "5",
       "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 15,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "E"
      },
      {
-      "no": 18,
+      "no": 16,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 19,
+      "no": 17,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
+      "no": 18,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 19,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
       "no": 20,
       "answer": "1",
-      "key": "3",
+      "key": "5",
       "ok": false,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 22,
       "answer": "8",
-      "key": "5",
+      "key": "3",
       "ok": false,
-      "band": "C"
+      "band": "E"
      },
      {
       "no": 23,
-      "answer": "1",
-      "key": "1",
+      "answer": "3",
+      "key": "3",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
       "no": 24,
       "answer": "1",
-      "key": "3",
+      "key": "2",
       "ok": false,
       "band": "E"
      },
@@ -913,21 +913,21 @@
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "E"
+      "band": "D"
      },
      {
       "no": 27,
       "answer": "4",
-      "key": "3",
+      "key": "2",
       "ok": false,
-      "band": "C"
+      "band": "D"
      },
      {
       "no": 28,
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "D"
+      "band": "B"
      },
      {
       "no": 29,
@@ -941,110 +941,110 @@
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "B"
+      "band": "D"
      },
      {
       "no": 31,
       "answer": "5",
-      "key": "2",
+      "key": "1",
       "ok": false,
-      "band": "D"
+      "band": "C"
      },
      {
       "no": 32,
       "answer": "3",
-      "key": "2",
+      "key": "1",
       "ok": false,
-      "band": "D"
+      "band": "B"
      },
      {
       "no": 33,
-      "answer": "1",
-      "key": "1",
+      "answer": "2",
+      "key": "2",
       "ok": true,
-      "band": "C"
+      "band": "D"
      },
      {
       "no": 34,
-      "answer": "1",
-      "key": "1",
+      "answer": "5",
+      "key": "5",
       "ok": true,
       "band": "B"
      },
      {
       "no": 35,
       "answer": "4",
-      "key": "2",
+      "key": "3",
       "ok": false,
-      "band": "D"
+      "band": "C"
      },
      {
       "no": 36,
       "answer": "2",
-      "key": "5",
+      "key": "3",
       "ok": false,
       "band": "B"
      },
      {
       "no": 37,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 38,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 39,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 40,
+      "no": 38,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 41,
+      "no": 39,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 42,
-      "answer": "2",
+      "no": 40,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
-      "no": 43,
-      "answer": "5",
+      "no": 41,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 44,
+      "no": 42,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 45,
+      "no": 43,
       "answer": "5",
       "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 44,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 45,
+      "answer": "5",
+      "key": "3",
       "ok": false,
       "band": "D"
      }
@@ -1052,52 +1052,52 @@
     "한국사": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 2,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 3,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 4,
+      "no": 2,
       "answer": "1",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 5,
-      "answer": "5",
+      "no": 3,
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 6,
+      "no": 4,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 7,
-      "answer": "5",
+      "no": 5,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "B"
+     },
+     {
+      "no": 6,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 7,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "C"
      },
      {
       "no": 8,
@@ -1108,207 +1108,207 @@
      },
      {
       "no": 9,
-      "answer": "4",
+      "answer": "2",
       "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 10,
-      "answer": "1",
-      "key": "5",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 11,
+      "no": 10,
       "answer": "4",
-      "key": "4",
+      "key": "5",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 11,
+      "answer": "5",
+      "key": "5",
       "ok": true,
       "band": "C"
      },
      {
       "no": 12,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 13,
-      "answer": "1",
-      "key": "5",
+      "answer": "2",
+      "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 14,
-      "answer": "1",
-      "key": "1",
+      "no": 13,
+      "answer": "5",
+      "key": "5",
       "ok": true,
       "band": "C"
      },
      {
+      "no": 14,
+      "answer": "5",
+      "key": "2",
+      "ok": false,
+      "band": "C"
+     },
+     {
       "no": 15,
+      "answer": "8",
+      "key": "2",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 16,
       "answer": "4",
       "key": "5",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 16,
-      "answer": "8",
-      "key": "2",
-      "ok": false,
-      "band": "C"
-     },
-     {
       "no": 17,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 18,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 19,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 20,
-      "answer": "4",
+      "no": 18,
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "D"
+     },
+     {
+      "no": 19,
+      "answer": "5",
+      "key": "4",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 20,
+      "answer": "1",
+      "key": "3",
+      "ok": false,
+      "band": "C"
      }
     ],
     "사회탐구": [
      {
       "no": 1,
-      "answer": "1",
+      "answer": "4",
       "key": "4",
-      "ok": false,
-      "band": "C"
+      "ok": true,
+      "band": "D"
      },
      {
       "no": 2,
       "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 3,
-      "answer": "3",
-      "key": "4",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 4,
-      "answer": "4",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
-      "answer": "3",
+      "no": 4,
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
+      "no": 7,
+      "answer": "1",
+      "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 8,
+      "answer": "8",
+      "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
       "no": 9,
-      "answer": "4",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 10,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 11,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 12,
+      "no": 10,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 14,
-      "answer": "4",
-      "key": "5",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 15,
+      "no": 12,
       "answer": "5",
       "key": "5",
       "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 13,
+      "answer": "1",
+      "key": "5",
+      "ok": false,
       "band": "E"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
+      "no": 15,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 16,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
       "no": 17,
       "answer": "5",
-      "key": "1",
-      "ok": false,
+      "key": "5",
+      "ok": true,
       "band": "C"
      },
      {
@@ -1316,35 +1316,35 @@
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 19,
-      "answer": "8",
-      "key": "5",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 20,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 21,
-      "answer": "3",
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 22,
+      "no": 20,
+      "answer": "8",
+      "key": "5",
+      "ok": false,
+      "band": "A"
+     },
+     {
+      "no": 21,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
+      "band": "B"
+     },
+     {
+      "no": 22,
+      "answer": "3",
+      "key": "5",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 23,
@@ -1355,192 +1355,192 @@
      },
      {
       "no": 24,
-      "answer": "5",
-      "key": "5",
+      "answer": "2",
+      "key": "2",
       "ok": true,
-      "band": "B"
+      "band": "D"
      },
      {
       "no": 25,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "B"
+      "band": "A"
      }
     ],
     "과학탐구": [
      {
       "no": 1,
-      "answer": "1",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 2,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 3,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "E"
      },
      {
-      "no": 4,
-      "answer": "5",
+      "no": 2,
+      "answer": "1",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 6,
-      "answer": "4",
+      "no": 4,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
-      "no": 7,
-      "answer": "2",
+      "no": 5,
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 9,
-      "answer": "1",
+      "no": 7,
+      "answer": "4",
       "key": "2",
       "ok": false,
       "band": "D"
+     },
+     {
+      "no": 8,
+      "answer": "2",
+      "key": "3",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 9,
+      "answer": "5",
+      "key": "2",
+      "ok": false,
+      "band": "E"
      },
      {
       "no": 10,
       "answer": "3",
       "key": "3",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 11,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 12,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
       "band": "A"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "A"
+     },
+     {
+      "no": 12,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 13,
+      "answer": "8",
+      "key": "4",
+      "ok": false,
+      "band": "C"
      },
      {
       "no": 14,
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "C"
+      "band": "A"
      },
      {
       "no": 15,
-      "answer": "4",
-      "key": "4",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "C"
      },
      {
       "no": 16,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 17,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 18,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 19,
-      "answer": "2",
+      "no": 17,
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 20,
-      "answer": "5",
+      "no": 18,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 21,
+      "no": 19,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 22,
-      "answer": "2",
+      "no": 20,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 23,
+      "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 24,
-      "answer": "4",
+      "no": 22,
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
-      "no": 25,
+      "no": 23,
       "answer": "5",
       "key": "5",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 24,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 25,
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "A"
      }
@@ -1565,25 +1565,25 @@
    "areas": {
     "국어": {
      "max": 100,
-     "raw": 54,
+     "raw": 44,
      "std_range": "0~200",
-     "std": 102,
-     "class_rank": "3/4",
-     "school_rank": "4/16",
-     "percentile": 51.95,
-     "grade": 5,
-     "takers": 306574
+     "std": 91,
+     "class_rank": "2/4",
+     "school_rank": "13/16",
+     "percentile": 39.54,
+     "grade": 6,
+     "takers": 303826
     },
     "수학": {
      "max": 100,
-     "raw": 50,
+     "raw": 39,
      "std_range": "0~200",
-     "std": 95,
+     "std": 89,
      "class_rank": "4/4",
-     "school_rank": "3/16",
-     "percentile": 44.76,
-     "grade": 5,
-     "takers": 306916
+     "school_rank": "5/16",
+     "percentile": 38.15,
+     "grade": 6,
+     "takers": 308708
     },
     "영어": {
      "max": 100,
@@ -1593,29 +1593,29 @@
     },
     "한국사": {
      "max": 50,
-     "raw": 25,
+     "raw": 28,
      "grade": 4,
      "takers": 299592
     },
     "사회": {
      "max": 50,
-     "raw": 30.0,
+     "raw": 26.0,
      "std_range": "0~100",
-     "std": 54,
-     "class_rank": "2/4",
-     "school_rank": "10/16",
-     "percentile": 57.35,
+     "std": 48,
+     "class_rank": "1/4",
+     "school_rank": "12/16",
+     "percentile": 46.86,
      "grade": 5,
      "takers": 297895
     },
     "과학": {
      "max": 50,
-     "raw": 26.0,
+     "raw": 24.0,
      "std_range": "0~100",
-     "std": 50,
+     "std": 48,
      "class_rank": "3/4",
-     "school_rank": "14/16",
-     "percentile": 49.11,
+     "school_rank": "5/16",
+     "percentile": 43.9,
      "grade": 5,
      "takers": 297895
     }
@@ -1625,66 +1625,66 @@
      {
       "name": "어휘·개념",
       "max": 2,
-      "got": 2,
-      "national": 1.52
+      "got": 0,
+      "national": 1.49
      },
      {
       "name": "사실적이해",
       "max": 46,
-      "got": 34,
-      "national": 27.62
+      "got": 22,
+      "national": 26.69
      },
      {
       "name": "추론적이해",
       "max": 22,
-      "got": 8,
-      "national": 12.14
+      "got": 7,
+      "national": 13.67
      },
      {
       "name": "비판적이해",
       "max": 9,
-      "got": 2,
-      "national": 6.78
+      "got": 5,
+      "national": 4.76
      },
      {
       "name": "적용·창의",
       "max": 21,
-      "got": 8,
-      "national": 10.36
+      "got": 10,
+      "national": 12.29
      }
     ],
     "수학": [
      {
       "name": "계산",
       "max": 4,
-      "got": 2,
-      "national": 2.34
+      "got": 4,
+      "national": 2.7
      },
      {
       "name": "이해",
       "max": 40,
-      "got": 16,
-      "national": 24.5
+      "got": 11,
+      "national": 20.12
      },
      {
       "name": "추론",
       "max": 24,
-      "got": 12,
-      "national": 16.84
+      "got": 8,
+      "national": 11.82
      },
      {
       "name": "문제해결",
       "max": 32,
-      "got": 20,
-      "national": 22.44
+      "got": 16,
+      "national": 17.08
      }
     ],
     "영어": [
      {
       "name": "듣기",
       "max": 36,
-      "got": 23,
-      "national": 23.71
+      "got": 21,
+      "national": 23.65
      },
      {
       "name": "말하기",
@@ -1695,68 +1695,68 @@
      {
       "name": "읽기",
       "max": 38,
-      "got": 16,
-      "national": 20.5
+      "got": 17,
+      "national": 25.79
      },
      {
       "name": "쓰기",
       "max": 26,
-      "got": 13,
-      "national": 13.8
+      "got": 14,
+      "national": 15.68
      }
     ]
    },
    "supplement": {
     "국어": [
+     1,
+     5,
      8,
      13,
-     34,
-     41,
-     4
+     34
     ],
     "수학": [
+     5,
      11,
-     12,
-     16,
-     1,
-     6
-    ],
-    "영어": [
-     10,
-     11,
-     13,
-     34,
-     7
-    ],
-    "한국사": [
-     3,
-     9,
-     11,
-     14,
-     16
-    ],
-    "사회탐구": [
-     7,
-     24,
-     19,
+     17,
      20,
      3
     ],
-    "과학탐구": [
+    "영어": [
      7,
-     18,
+     8,
+     9,
+     32,
+     36
+    ],
+    "한국사": [
+     4,
+     15,
+     8,
+     13,
+     16
+    ],
+    "사회탐구": [
      5,
+     23,
      14,
-     17
+     17,
+     1
+    ],
+    "과학탐구": [
+     10,
+     23,
+     5,
+     21,
+     6
     ]
    },
    "items": {
     "국어": [
      {
       "no": 1,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -1775,16 +1775,16 @@
      },
      {
       "no": 4,
-      "answer": "2",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 5,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -1831,9 +1831,9 @@
      },
      {
       "no": 12,
-      "answer": "4",
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -1852,9 +1852,9 @@
      },
      {
       "no": 15,
-      "answer": "3",
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -1866,23 +1866,23 @@
      },
      {
       "no": 17,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 18,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 19,
-      "answer": "5",
+      "answer": "2",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -1901,30 +1901,30 @@
      },
      {
       "no": 22,
-      "answer": "1",
+      "answer": "2",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
       "no": 23,
-      "answer": "7",
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
       "no": 24,
-      "answer": "1",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 25,
-      "answer": "4",
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -1943,30 +1943,30 @@
      },
      {
       "no": 28,
-      "answer": "4",
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
       "no": 29,
-      "answer": "2",
+      "answer": "4",
       "key": "1",
       "ok": false,
       "band": "D"
      },
      {
       "no": 30,
-      "answer": "4",
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 31,
-      "answer": "4",
+      "answer": "1",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -1978,21 +1978,21 @@
      },
      {
       "no": 33,
-      "answer": "2",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 34,
-      "answer": "5",
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "B"
      },
      {
       "no": 35,
-      "answer": "3",
+      "answer": "1",
       "key": "4",
       "ok": false,
       "band": "E"
@@ -2013,37 +2013,37 @@
      },
      {
       "no": 38,
-      "answer": "2",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 39,
-      "answer": "3",
+      "answer": "5",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 40,
-      "answer": "4",
+      "answer": "3",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
       "no": 41,
-      "answer": "5",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
       "no": 42,
-      "answer": "3",
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -2055,7 +2055,7 @@
      },
      {
       "no": 44,
-      "answer": "4",
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "C"
@@ -2071,9 +2071,9 @@
     "수학": [
      {
       "no": 1,
-      "answer": "5",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -2085,9 +2085,9 @@
      },
      {
       "no": 3,
-      "answer": "4",
+      "answer": "3",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -2099,30 +2099,30 @@
      },
      {
       "no": 5,
-      "answer": "1",
+      "answer": "7",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 6,
-      "answer": "5",
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
       "no": 7,
-      "answer": "4",
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
       "no": 8,
-      "answer": "4",
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -2134,63 +2134,63 @@
      },
      {
       "no": 10,
-      "answer": "2",
+      "answer": "3",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 11,
-      "answer": "3",
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "B"
      },
      {
       "no": 12,
-      "answer": "1",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
       "no": 13,
-      "answer": "1",
+      "answer": "5",
       "key": "4",
       "ok": false,
       "band": "C"
      },
      {
       "no": 14,
-      "answer": "1",
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 15,
-      "answer": "3",
+      "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
       "no": 16,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 17,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
+      "no": 17,
+      "answer": "1",
+      "key": "2",
+      "ok": false,
+      "band": "B"
+     },
+     {
       "no": 18,
-      "answer": "2",
+      "answer": "5",
       "key": "1",
       "ok": false,
       "band": "D"
@@ -2204,80 +2204,80 @@
      },
      {
       "no": 20,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 21,
-      "answer": "2",
+      "answer": "1",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 22,
-      "answer": "B40",
-      "key": "625",
+      "answer": "B06",
+      "key": "BB6",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 23,
+      "answer": "665",
+      "key": "BB9",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 24,
+      "answer": "675",
+      "key": "BB1",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 23,
-      "answer": "708",
-      "key": "708",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 24,
-      "answer": "797",
-      "key": "880",
-      "ok": false,
-      "band": "D"
-     },
-     {
       "no": 25,
-      "answer": "693",
-      "key": "693",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 26,
-      "answer": "758",
-      "key": "758",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 27,
-      "answer": "799",
-      "key": "799",
+      "answer": "975",
+      "key": "975",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 28,
-      "answer": "975",
-      "key": "975",
+      "no": 26,
+      "answer": "896",
+      "key": "896",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
-      "no": 29,
-      "answer": "782",
-      "key": "402",
+      "no": 27,
+      "answer": "634",
+      "key": "408",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 30,
-      "answer": "830",
-      "key": "408",
+      "no": 28,
+      "answer": "485",
+      "key": "409",
       "ok": false,
-      "band": "C"
+      "band": "D"
+     },
+     {
+      "no": 29,
+      "answer": "411",
+      "key": "411",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 30,
+      "answer": "B64",
+      "key": "B64",
+      "ok": true,
+      "band": "B"
      }
     ],
     "영어": [
@@ -2286,166 +2286,166 @@
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 2,
-      "answer": "1",
-      "key": "1",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "B"
      },
      {
       "no": 3,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 4,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 5,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
-      "answer": "2",
+      "no": 4,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
-      "no": 7,
-      "answer": "5",
+      "no": 5,
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "C"
+     },
+     {
+      "no": 6,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 7,
+      "answer": "1",
+      "key": "5",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 8,
       "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 9,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 10,
-      "answer": "1",
       "key": "4",
       "ok": false,
       "band": "B"
      },
      {
-      "no": 11,
-      "answer": "5",
+      "no": 9,
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "B"
      },
      {
-      "no": 12,
+      "no": 10,
       "answer": "2",
       "key": "5",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 13,
-      "answer": "2",
+      "no": 11,
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
-      "no": 14,
+      "no": 12,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "D"
      },
      {
-      "no": 15,
+      "no": 13,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 17,
-      "answer": "4",
+      "no": 15,
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "E"
      },
      {
-      "no": 18,
+      "no": 16,
       "answer": "3",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 19,
-      "answer": "2",
+      "no": 17,
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 20,
+      "no": 18,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
+     },
+     {
+      "no": 19,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 20,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "C"
      },
      {
       "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 22,
       "answer": "4",
-      "key": "5",
+      "key": "3",
       "ok": false,
-      "band": "C"
+      "band": "E"
      },
      {
       "no": 23,
       "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "A"
+      "key": "3",
+      "ok": false,
+      "band": "C"
      },
      {
       "no": 24,
-      "answer": "4",
-      "key": "3",
+      "answer": "5",
+      "key": "2",
       "ok": false,
       "band": "E"
      },
@@ -2458,24 +2458,24 @@
      },
      {
       "no": 26,
-      "answer": "1",
+      "answer": "3",
       "key": "2",
       "ok": false,
-      "band": "E"
+      "band": "D"
      },
      {
       "no": 27,
       "answer": "5",
-      "key": "3",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 28,
-      "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
+     },
+     {
+      "no": 28,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "B"
      },
      {
       "no": 29,
@@ -2486,227 +2486,227 @@
      },
      {
       "no": 30,
-      "answer": "2",
+      "answer": "4",
       "key": "2",
-      "ok": true,
-      "band": "B"
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 31,
+      "answer": "3",
+      "key": "1",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 32,
+      "answer": "5",
+      "key": "1",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 33,
       "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 32,
-      "answer": "4",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 33,
-      "answer": "4",
-      "key": "1",
-      "ok": false,
-      "band": "C"
-     },
-     {
       "no": 34,
-      "answer": "3",
-      "key": "1",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 35,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 36,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 37,
+      "no": 35,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 38,
-      "answer": "3",
+      "no": 36,
+      "answer": "8",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 39,
+      "no": 37,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 40,
-      "answer": "3",
+      "no": 38,
+      "answer": "4",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 41,
+      "no": 39,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 42,
-      "answer": "5",
+      "no": 40,
+      "answer": "3",
       "key": "1",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 43,
-      "answer": "1",
+      "no": 41,
+      "answer": "7",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 44,
+      "no": 42,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 45,
+      "no": 43,
       "answer": "2",
       "key": "2",
       "ok": true,
+      "band": "D"
+     },
+     {
+      "no": 44,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 45,
+      "answer": "1",
+      "key": "3",
+      "ok": false,
       "band": "D"
      }
     ],
     "한국사": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
+      "answer": "1",
+      "key": "1",
       "ok": true,
       "band": "B"
      },
      {
       "no": 2,
-      "answer": "1",
-      "key": "3",
+      "answer": "5",
+      "key": "4",
       "ok": false,
-      "band": "D"
+      "band": "E"
      },
      {
       "no": 3,
-      "answer": "4",
-      "key": "1",
+      "answer": "5",
+      "key": "4",
       "ok": false,
-      "band": "B"
+      "band": "E"
      },
      {
       "no": 4,
-      "answer": "5",
-      "key": "4",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 5,
       "answer": "1",
-      "key": "4",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 6,
-      "answer": "2",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "A"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "5",
       "key": "5",
       "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 7,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 8,
+      "answer": "2",
+      "key": "5",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 9,
-      "answer": "2",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 10,
-      "answer": "5",
+      "answer": "4",
       "key": "5",
-      "ok": true,
-      "band": "C"
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 11,
       "answer": "5",
-      "key": "4",
-      "ok": false,
+      "key": "5",
+      "ok": true,
       "band": "C"
      },
      {
       "no": 12,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 13,
-      "answer": "5",
-      "key": "5",
+      "answer": "1",
+      "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 14,
-      "answer": "5",
-      "key": "1",
+      "no": 13,
+      "answer": "4",
+      "key": "5",
       "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 14,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
       "band": "C"
      },
      {
       "no": 15,
       "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
+      "key": "2",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 16,
-      "answer": "5",
-      "key": "2",
+      "answer": "2",
+      "key": "5",
       "ok": false,
       "band": "C"
      },
@@ -2715,148 +2715,148 @@
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 18,
-      "answer": "3",
-      "key": "5",
-      "ok": false,
       "band": "C"
      },
      {
-      "no": 19,
-      "answer": "2",
-      "key": "2",
+      "no": 18,
+      "answer": "5",
+      "key": "5",
       "ok": true,
+      "band": "D"
+     },
+     {
+      "no": 19,
+      "answer": "3",
+      "key": "4",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 20,
       "answer": "3",
-      "key": "5",
-      "ok": false,
-      "band": "D"
+      "key": "3",
+      "ok": true,
+      "band": "C"
      }
     ],
     "사회탐구": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 2,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 3,
       "answer": "3",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 4,
+      "no": 2,
       "answer": "2",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
+      "no": 4,
       "answer": "3",
       "key": "2",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "3",
       "key": "5",
       "ok": false,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 9,
+      "no": 7,
       "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 10,
+      "no": 8,
       "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 11,
+      "no": 9,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 12,
+      "no": 10,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 14,
+      "no": 12,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 15,
-      "answer": "5",
+      "no": 13,
+      "answer": "1",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "E"
      },
      {
-      "no": 16,
-      "answer": "5",
+      "no": 14,
+      "answer": "2",
       "key": "5",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 15,
+      "answer": "1",
+      "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 16,
       "answer": "1",
       "key": "1",
       "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 17,
+      "answer": "1",
+      "key": "5",
+      "ok": false,
       "band": "C"
      },
      {
@@ -2864,231 +2864,231 @@
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 19,
       "answer": "1",
-      "key": "5",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 20,
-      "answer": "2",
-      "key": "1",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 21,
-      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 22,
+      "no": 20,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 23,
+      "no": 21,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 24,
-      "answer": "4",
+      "no": 22,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 23,
+      "answer": "1",
       "key": "5",
       "ok": false,
       "band": "B"
+     },
+     {
+      "no": 24,
+      "answer": "4",
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 25,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "B"
+      "band": "A"
      }
     ],
     "과학탐구": [
      {
       "no": 1,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "D"
+      "answer": "4",
+      "key": "3",
+      "ok": false,
+      "band": "E"
      },
      {
       "no": 2,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 3,
       "answer": "4",
-      "key": "3",
-      "ok": false,
-      "band": "E"
+      "key": "4",
+      "ok": true,
+      "band": "C"
      },
      {
       "no": 4,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "B"
+      "answer": "4",
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 5,
-      "answer": "3",
-      "key": "4",
+      "answer": "5",
+      "key": "3",
       "ok": false,
-      "band": "C"
+      "band": "B"
      },
      {
       "no": 6,
-      "answer": "1",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 7,
-      "answer": "1",
-      "key": "3",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 8,
-      "answer": "1",
+      "answer": "2",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 9,
-      "answer": "5",
+      "no": 7,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
-      "no": 10,
+      "no": 8,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 11,
-      "answer": "5",
+      "no": 9,
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 12,
-      "answer": "3",
+      "no": 10,
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "A"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 14,
+      "no": 12,
       "answer": "1",
       "key": "2",
       "ok": false,
       "band": "C"
+     },
+     {
+      "no": 13,
+      "answer": "8",
+      "key": "4",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 14,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "A"
      },
      {
       "no": 15,
       "answer": "4",
-      "key": "4",
-      "ok": true,
+      "key": "2",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 16,
-      "answer": "2",
-      "key": "2",
+      "answer": "4",
+      "key": "4",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 17,
-      "answer": "1",
-      "key": "2",
-      "ok": false,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
       "band": "C"
      },
      {
       "no": 18,
-      "answer": "8",
-      "key": "4",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 19,
-      "answer": "2",
-      "key": "4",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 20,
-      "answer": "4",
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 21,
+      "no": 19,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 22,
-      "answer": "3",
+      "no": 20,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 21,
+      "answer": "2",
       "key": "1",
       "ok": false,
-      "band": "C"
+      "band": "B"
+     },
+     {
+      "no": 22,
+      "answer": "5",
+      "key": "4",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 23,
       "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "B"
+      "key": "5",
+      "ok": false,
+      "band": "A"
      },
      {
       "no": 24,
-      "answer": "4",
-      "key": "4",
+      "answer": "1",
+      "key": "1",
       "ok": true,
-      "band": "D"
+      "band": "A"
      },
      {
       "no": 25,
-      "answer": "5",
-      "key": "5",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "A"
      }
@@ -3113,58 +3113,58 @@
    "areas": {
     "국어": {
      "max": 100,
-     "raw": 63,
+     "raw": 43,
      "std_range": "0~200",
-     "std": 112,
-     "class_rank": "1/4",
-     "school_rank": "12/16",
-     "percentile": 63.04,
-     "grade": 4,
-     "takers": 307592
+     "std": 95,
+     "class_rank": "4/4",
+     "school_rank": "2/16",
+     "percentile": 44.18,
+     "grade": 5,
+     "takers": 301655
     },
     "수학": {
      "max": 100,
-     "raw": 79,
+     "raw": 59,
      "std_range": "0~200",
-     "std": 123,
-     "class_rank": "1/4",
-     "school_rank": "12/16",
-     "percentile": 75.32,
-     "grade": 4,
-     "takers": 304596
+     "std": 107,
+     "class_rank": "2/4",
+     "school_rank": "10/16",
+     "percentile": 58.11,
+     "grade": 5,
+     "takers": 309663
     },
     "영어": {
      "max": 100,
-     "raw": 72,
-     "grade": 3,
+     "raw": 55,
+     "grade": 5,
      "takers": 300542
     },
     "한국사": {
      "max": 50,
-     "raw": 29,
-     "grade": 4,
+     "raw": 23,
+     "grade": 5,
      "takers": 299592
     },
     "사회": {
      "max": 50,
-     "raw": 40.0,
+     "raw": 22.0,
      "std_range": "0~100",
-     "std": 61,
-     "class_rank": "1/4",
+     "std": 48,
+     "class_rank": "4/4",
      "school_rank": "4/16",
-     "percentile": 74.87,
-     "grade": 4,
+     "percentile": 44.45,
+     "grade": 5,
      "takers": 297895
     },
     "과학": {
      "max": 50,
-     "raw": 26.0,
+     "raw": 22.0,
      "std_range": "0~100",
-     "std": 52,
+     "std": 46,
      "class_rank": "4/4",
-     "school_rank": "7/16",
-     "percentile": 55.36,
-     "grade": 5,
+     "school_rank": "4/16",
+     "percentile": 39.9,
+     "grade": 6,
      "takers": 297895
     }
    },
@@ -3174,65 +3174,65 @@
       "name": "어휘·개념",
       "max": 2,
       "got": 2,
-      "national": 1.01
+      "national": 1.1
      },
      {
       "name": "사실적이해",
       "max": 46,
-      "got": 31,
-      "national": 32.74
+      "got": 19,
+      "national": 25.39
      },
      {
       "name": "추론적이해",
       "max": 22,
-      "got": 9,
-      "national": 12.55
+      "got": 12,
+      "national": 12.68
      },
      {
       "name": "비판적이해",
       "max": 9,
-      "got": 4,
-      "national": 7.01
+      "got": 2,
+      "national": 6.51
      },
      {
       "name": "적용·창의",
       "max": 21,
-      "got": 17,
-      "national": 14.84
+      "got": 8,
+      "national": 16.08
      }
     ],
     "수학": [
      {
       "name": "계산",
       "max": 4,
-      "got": 4,
-      "national": 2.91
+      "got": 2,
+      "national": 3.03
      },
      {
       "name": "이해",
       "max": 40,
-      "got": 31,
-      "national": 31.42
+      "got": 25,
+      "national": 23.49
      },
      {
       "name": "추론",
       "max": 24,
-      "got": 16,
-      "national": 12.04
+      "got": 12,
+      "national": 18.36
      },
      {
       "name": "문제해결",
       "max": 32,
-      "got": 28,
-      "national": 13.28
+      "got": 20,
+      "national": 23.03
      }
     ],
     "영어": [
      {
       "name": "듣기",
       "max": 36,
-      "got": 28,
-      "national": 17.29
+      "got": 18,
+      "national": 16.66
      },
      {
       "name": "말하기",
@@ -3243,59 +3243,59 @@
      {
       "name": "읽기",
       "max": 38,
-      "got": 22,
-      "national": 17.95
+      "got": 23,
+      "national": 27.86
      },
      {
       "name": "쓰기",
       "max": 26,
-      "got": 22,
-      "national": 11.27
+      "got": 14,
+      "national": 11.21
      }
     ]
    },
    "supplement": {
     "국어": [
-     8,
-     10,
+     5,
+     13,
      16,
-     7,
-     12
+     34,
+     41
     ],
     "수학": [
-     20,
-     6,
-     7,
-     13,
-     24
+     22,
+     12,
+     30,
+     1,
+     13
     ],
     "영어": [
-     5,
-     38,
      7,
-     22,
-     25
+     11,
+     32,
+     36,
+     39
     ],
     "한국사": [
-     9,
-     11,
-     14,
-     16,
-     19
+     5,
+     7,
+     8,
+     12,
+     14
     ],
     "사회탐구": [
-     14,
-     3,
-     4,
-     10,
-     6
+     11,
+     5,
+     9,
+     12,
+     21
     ],
     "과학탐구": [
+     11,
+     23,
      25,
-     8,
-     15,
-     17,
-     19
+     2,
+     16
     ]
    },
    "items": {
@@ -3309,9 +3309,9 @@
      },
      {
       "no": 2,
-      "answer": "1",
+      "answer": "4",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -3323,37 +3323,37 @@
      },
      {
       "no": 4,
-      "answer": "5",
+      "answer": "3",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 5,
-      "answer": "1",
+      "answer": "2",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 6,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 7,
-      "answer": "2",
+      "answer": "3",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
       "no": 8,
-      "answer": "3",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
@@ -3365,9 +3365,9 @@
      },
      {
       "no": 10,
-      "answer": "4",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
@@ -3379,16 +3379,16 @@
      },
      {
       "no": 12,
-      "answer": "1",
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "C"
      },
      {
       "no": 13,
-      "answer": "1",
+      "answer": "5",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -3407,44 +3407,44 @@
      },
      {
       "no": 16,
-      "answer": "3",
+      "answer": "4",
       "key": "5",
       "ok": false,
       "band": "B"
      },
      {
       "no": 17,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 18,
-      "answer": "1",
+      "answer": "5",
       "key": "1",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 19,
-      "answer": "3",
-      "key": "5",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 20,
-      "answer": "1",
-      "key": "1",
+      "no": 19,
+      "answer": "5",
+      "key": "5",
       "ok": true,
       "band": "C"
      },
      {
+      "no": 20,
+      "answer": "3",
+      "key": "1",
+      "ok": false,
+      "band": "C"
+     },
+     {
       "no": 21,
-      "answer": "5",
+      "answer": "2",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -3456,7 +3456,7 @@
      },
      {
       "no": 23,
-      "answer": "5",
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "D"
@@ -3470,16 +3470,16 @@
      },
      {
       "no": 25,
-      "answer": "2",
+      "answer": "8",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
       "no": 26,
-      "answer": "5",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -3498,21 +3498,21 @@
      },
      {
       "no": 29,
-      "answer": "3",
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 30,
-      "answer": "3",
+      "answer": "5",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 31,
-      "answer": "5",
+      "answer": "3",
       "key": "4",
       "ok": false,
       "band": "C"
@@ -3526,16 +3526,16 @@
      },
      {
       "no": 33,
-      "answer": "3",
+      "answer": "2",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
       "no": 34,
-      "answer": "2",
+      "answer": "1",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -3554,16 +3554,16 @@
      },
      {
       "no": 37,
-      "answer": "2",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "E"
      },
      {
       "no": 38,
-      "answer": "3",
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -3575,16 +3575,16 @@
      },
      {
       "no": 40,
-      "answer": "3",
+      "answer": "2",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
       "no": 41,
-      "answer": "4",
+      "answer": "5",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -3596,16 +3596,16 @@
      },
      {
       "no": 43,
-      "answer": "4",
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 44,
-      "answer": "3",
+      "answer": "2",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -3619,9 +3619,9 @@
     "수학": [
      {
       "no": 1,
-      "answer": "3",
+      "answer": "5",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -3654,23 +3654,23 @@
      },
      {
       "no": 6,
-      "answer": "3",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 7,
-      "answer": "5",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 8,
-      "answer": "4",
+      "answer": "8",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -3682,9 +3682,9 @@
      },
      {
       "no": 10,
-      "answer": "2",
+      "answer": "1",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -3696,14 +3696,14 @@
      },
      {
       "no": 12,
-      "answer": "4",
+      "answer": "1",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 13,
-      "answer": "5",
+      "answer": "3",
       "key": "4",
       "ok": false,
       "band": "C"
@@ -3717,9 +3717,9 @@
      },
      {
       "no": 15,
-      "answer": "2",
+      "answer": "1",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -3738,9 +3738,9 @@
      },
      {
       "no": 18,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -3752,80 +3752,80 @@
      },
      {
       "no": 20,
-      "answer": "8",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
       "no": 21,
-      "answer": "3",
+      "answer": "1",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 22,
-      "answer": "B88",
-      "key": "625",
+      "answer": "859",
+      "key": "BB6",
+      "ok": false,
+      "band": "A"
+     },
+     {
+      "no": 23,
+      "answer": "B81",
+      "key": "BB9",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 24,
+      "answer": "BBB",
+      "key": "BB1",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 23,
-      "answer": "708",
-      "key": "708",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 24,
-      "answer": "848",
-      "key": "880",
-      "ok": false,
-      "band": "D"
-     },
-     {
       "no": 25,
-      "answer": "693",
-      "key": "693",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 26,
-      "answer": "758",
-      "key": "758",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 27,
-      "answer": "799",
-      "key": "799",
+      "answer": "975",
+      "key": "975",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 28,
-      "answer": "975",
-      "key": "975",
+      "no": 26,
+      "answer": "896",
+      "key": "896",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
-      "no": 29,
-      "answer": "402",
-      "key": "402",
+      "no": 27,
+      "answer": "408",
+      "key": "408",
       "ok": true,
       "band": "D"
      },
      {
-      "no": 30,
-      "answer": "408",
-      "key": "408",
+      "no": 28,
+      "answer": "409",
+      "key": "409",
       "ok": true,
-      "band": "C"
+      "band": "D"
+     },
+     {
+      "no": 29,
+      "answer": "411",
+      "key": "411",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 30,
+      "answer": "861",
+      "key": "B64",
+      "ok": false,
+      "band": "B"
      }
     ],
     "영어": [
@@ -3834,313 +3834,313 @@
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 2,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 3,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
       "band": "A"
      },
      {
-      "no": 4,
+      "no": 2,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 5,
-      "answer": "2",
+      "no": 3,
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
-      "answer": "4",
+      "no": 4,
+      "answer": "3",
       "key": "1",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "1",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 9,
-      "answer": "5",
+      "no": 7,
+      "answer": "1",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 10,
+      "no": 8,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 11,
+      "no": 9,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 12,
-      "answer": "5",
+      "no": 10,
+      "answer": "3",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 13,
-      "answer": "4",
+      "no": 11,
+      "answer": "3",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 14,
-      "answer": "4",
+      "no": 12,
+      "answer": "2",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
-      "no": 15,
+      "no": 13,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 15,
       "answer": "5",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 18,
-      "answer": "2",
+      "no": 16,
+      "answer": "4",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 19,
+      "no": 17,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 20,
+      "no": 18,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
+     },
+     {
+      "no": 19,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 20,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "C"
      },
      {
       "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 22,
-      "answer": "3",
-      "key": "5",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 23,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
       "band": "A"
      },
      {
-      "no": 24,
-      "answer": "2",
+      "no": 22,
+      "answer": "5",
       "key": "3",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 25,
+      "no": 23,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 24,
       "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "E"
+     },
+     {
+      "no": 25,
+      "answer": "1",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 26,
-      "answer": "4",
+      "answer": "5",
       "key": "2",
       "ok": false,
-      "band": "E"
+      "band": "D"
      },
      {
       "no": 27,
-      "answer": "2",
-      "key": "3",
+      "answer": "1",
+      "key": "2",
       "ok": false,
-      "band": "C"
+      "band": "D"
      },
      {
       "no": 28,
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 29,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 30,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
       "band": "B"
      },
      {
-      "no": 31,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 32,
-      "answer": "4",
+      "no": 29,
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 33,
-      "answer": "1",
+      "no": 30,
+      "answer": "5",
+      "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 31,
+      "answer": "2",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 34,
-      "answer": "1",
+      "no": 32,
+      "answer": "4",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 35,
+      "no": 33,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "D"
      },
      {
-      "no": 36,
+      "no": 34,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 37,
+      "no": 35,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 38,
+      "no": 36,
       "answer": "1",
       "key": "3",
       "ok": false,
       "band": "B"
      },
      {
-      "no": 39,
+      "no": 37,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 40,
+      "no": 38,
       "answer": "5",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 41,
-      "answer": "5",
+      "no": 39,
+      "answer": "4",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 42,
-      "answer": "5",
+      "no": 40,
+      "answer": "3",
       "key": "1",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 43,
+      "no": 41,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 44,
+      "no": 42,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 45,
+      "no": 43,
       "answer": "2",
       "key": "2",
+      "ok": true,
+      "band": "D"
+     },
+     {
+      "no": 44,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 45,
+      "answer": "3",
+      "key": "3",
       "ok": true,
       "band": "D"
      }
@@ -4148,87 +4148,87 @@
     "한국사": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 2,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 3,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 4,
+      "no": 2,
       "answer": "1",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 5,
-      "answer": "3",
+      "no": 3,
+      "answer": "5",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 6,
+      "no": 4,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 7,
-      "answer": "2",
+      "no": 5,
+      "answer": "3",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "5",
       "key": "5",
       "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 7,
+      "answer": "5",
+      "key": "4",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 8,
+      "answer": "1",
+      "key": "5",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 9,
-      "answer": "1",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 10,
+      "answer": "7",
+      "key": "5",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 11,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 11,
+      "no": 12,
       "answer": "5",
-      "key": "4",
+      "key": "1",
       "ok": false,
       "band": "C"
-     },
-     {
-      "no": 12,
-      "answer": "4",
-      "key": "5",
-      "ok": false,
-      "band": "D"
      },
      {
       "no": 13,
@@ -4239,137 +4239,137 @@
      },
      {
       "no": 14,
-      "answer": "3",
-      "key": "1",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 15,
       "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 16,
-      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 15,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 18,
+      "no": 16,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 19,
-      "answer": "1",
+      "no": 17,
+      "answer": "5",
       "key": "2",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 20,
-      "answer": "5",
+      "no": 18,
+      "answer": "4",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "D"
+     },
+     {
+      "no": 19,
+      "answer": "3",
+      "key": "4",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 20,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "C"
      }
     ],
     "사회탐구": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 2,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 3,
       "answer": "3",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 4,
-      "answer": "2",
+      "no": 2,
+      "answer": "1",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
-      "answer": "5",
+      "no": 4,
+      "answer": "3",
       "key": "2",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 7,
-      "answer": "5",
+      "no": 5,
+      "answer": "2",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 9,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "D"
-     },
-     {
-      "no": 10,
-      "answer": "1",
+      "no": 7,
+      "answer": "8",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 11,
+      "no": 8,
       "answer": "2",
       "key": "2",
+      "ok": true,
+      "band": "D"
+     },
+     {
+      "no": 9,
+      "answer": "1",
+      "key": "2",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 10,
+      "answer": "1",
+      "key": "1",
       "ok": true,
       "band": "B"
      },
      {
+      "no": 11,
+      "answer": "2",
+      "key": "5",
+      "ok": false,
+      "band": "A"
+     },
+     {
       "no": 12,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
+      "answer": "4",
+      "key": "5",
+      "ok": false,
       "band": "B"
      },
      {
@@ -4377,34 +4377,34 @@
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 14,
-      "answer": "4",
-      "key": "5",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 15,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
       "band": "E"
      },
      {
-      "no": 16,
-      "answer": "5",
+      "no": 14,
+      "answer": "2",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 15,
+      "answer": "3",
+      "key": "1",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 16,
       "answer": "1",
       "key": "1",
       "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 17,
+      "answer": "3",
+      "key": "5",
+      "ok": false,
       "band": "C"
      },
      {
@@ -4412,35 +4412,35 @@
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 19,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
+      "answer": "3",
+      "key": "4",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 20,
-      "answer": "1",
-      "key": "1",
+      "answer": "5",
+      "key": "5",
       "ok": true,
-      "band": "C"
+      "band": "A"
      },
      {
       "no": 21,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "D"
+      "answer": "3",
+      "key": "5",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 22,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 23,
@@ -4451,192 +4451,192 @@
      },
      {
       "no": 24,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "B"
+      "answer": "4",
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 25,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "B"
+      "band": "A"
      }
     ],
     "과학탐구": [
      {
       "no": 1,
-      "answer": "3",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 2,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 3,
-      "answer": "5",
+      "answer": "2",
       "key": "3",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 4,
-      "answer": "5",
+      "no": 2,
+      "answer": "3",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 6,
-      "answer": "1",
+      "no": 4,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 8,
-      "answer": "3",
+      "no": 6,
+      "answer": "2",
       "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 9,
+      "no": 7,
       "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
+     },
+     {
+      "no": 8,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 9,
+      "answer": "1",
+      "key": "2",
+      "ok": false,
+      "band": "E"
      },
      {
       "no": 10,
       "answer": "3",
       "key": "3",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 11,
       "answer": "3",
-      "key": "2",
+      "key": "4",
       "ok": false,
-      "band": "E"
+      "band": "A"
      },
      {
       "no": 12,
-      "answer": "3",
-      "key": "3",
+      "answer": "2",
+      "key": "2",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
       "no": 13,
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
       "no": 14,
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "C"
+      "band": "A"
      },
      {
       "no": 15,
-      "answer": "1",
-      "key": "4",
+      "answer": "5",
+      "key": "2",
       "ok": false,
       "band": "C"
      },
      {
       "no": 16,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "A"
+      "answer": "1",
+      "key": "4",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 17,
       "answer": "1",
-      "key": "2",
+      "key": "4",
       "ok": false,
       "band": "C"
      },
      {
       "no": 18,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 19,
-      "answer": "3",
-      "key": "4",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 20,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 21,
+      "no": 19,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 22,
-      "answer": "4",
+      "no": 20,
+      "answer": "5",
       "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 23,
-      "answer": "1",
+      "no": 21,
+      "answer": "4",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
-      "no": 24,
+      "no": 22,
       "answer": "2",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 25,
+      "no": 23,
       "answer": "3",
       "key": "5",
+      "ok": false,
+      "band": "A"
+     },
+     {
+      "no": 24,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 25,
+      "answer": "4",
+      "key": "2",
       "ok": false,
       "band": "A"
      }
@@ -4661,58 +4661,58 @@
    "areas": {
     "국어": {
      "max": 100,
-     "raw": 47,
+     "raw": 62,
      "std_range": "0~200",
-     "std": 95,
+     "std": 109,
      "class_rank": "2/4",
-     "school_rank": "7/16",
-     "percentile": 44.96,
+     "school_rank": "14/16",
+     "percentile": 59.49,
      "grade": 5,
-     "takers": 306735
+     "takers": 300572
     },
     "수학": {
      "max": 100,
-     "raw": 61,
+     "raw": 57,
      "std_range": "0~200",
      "std": 105,
-     "class_rank": "1/4",
-     "school_rank": "5/16",
-     "percentile": 55.38,
+     "class_rank": "3/4",
+     "school_rank": "1/16",
+     "percentile": 55.67,
      "grade": 5,
-     "takers": 302568
+     "takers": 305593
     },
     "영어": {
      "max": 100,
-     "raw": 78,
-     "grade": 3,
+     "raw": 53,
+     "grade": 5,
      "takers": 300542
     },
     "한국사": {
      "max": 50,
-     "raw": 38,
-     "grade": 2,
+     "raw": 33,
+     "grade": 3,
      "takers": 299592
     },
     "사회": {
      "max": 50,
-     "raw": 32.0,
+     "raw": 30.0,
      "std_range": "0~100",
      "std": 54,
-     "class_rank": "1/4",
-     "school_rank": "4/16",
-     "percentile": 58.43,
+     "class_rank": "2/4",
+     "school_rank": "3/16",
+     "percentile": 57.5,
      "grade": 5,
      "takers": 297895
     },
     "과학": {
      "max": 50,
-     "raw": 28.0,
+     "raw": 36.0,
      "std_range": "0~100",
-     "std": 52,
-     "class_rank": "1/4",
-     "school_rank": "6/16",
-     "percentile": 52.92,
-     "grade": 5,
+     "std": 58,
+     "class_rank": "2/4",
+     "school_rank": "9/16",
+     "percentile": 67.0,
+     "grade": 4,
      "takers": 297895
     }
    },
@@ -4722,31 +4722,31 @@
       "name": "어휘·개념",
       "max": 2,
       "got": 2,
-      "national": 1.56
+      "national": 1.24
      },
      {
       "name": "사실적이해",
       "max": 46,
-      "got": 22,
-      "national": 27.42
+      "got": 32,
+      "national": 32.89
      },
      {
       "name": "추론적이해",
       "max": 22,
-      "got": 4,
-      "national": 12.91
+      "got": 15,
+      "national": 13.68
      },
      {
       "name": "비판적이해",
       "max": 9,
-      "got": 7,
-      "national": 5.15
+      "got": 4,
+      "national": 5.28
      },
      {
       "name": "적용·창의",
       "max": 21,
-      "got": 12,
-      "national": 15.12
+      "got": 9,
+      "national": 15.08
      }
     ],
     "수학": [
@@ -4754,33 +4754,33 @@
       "name": "계산",
       "max": 4,
       "got": 4,
-      "national": 2.64
+      "national": 1.98
      },
      {
       "name": "이해",
       "max": 40,
-      "got": 29,
-      "national": 26.95
+      "got": 21,
+      "national": 21.89
      },
      {
       "name": "추론",
       "max": 24,
-      "got": 12,
-      "national": 15.16
+      "got": 16,
+      "national": 11.68
      },
      {
       "name": "문제해결",
       "max": 32,
       "got": 16,
-      "national": 14.64
+      "national": 17.99
      }
     ],
     "영어": [
      {
       "name": "듣기",
       "max": 36,
-      "got": 28,
-      "national": 17.83
+      "got": 21,
+      "national": 23.46
      },
      {
       "name": "말하기",
@@ -4791,59 +4791,59 @@
      {
       "name": "읽기",
       "max": 38,
-      "got": 27,
-      "national": 19.39
+      "got": 18,
+      "national": 24.03
      },
      {
       "name": "쓰기",
       "max": 26,
-      "got": 23,
-      "national": 10.74
+      "got": 14,
+      "national": 13.49
      }
     ]
    },
    "supplement": {
     "국어": [
      9,
-     8,
-     10,
-     16,
-     3
+     2,
+     12,
+     19,
+     20
     ],
     "수학": [
      4,
-     27,
-     19,
-     21,
-     25
+     5,
+     11,
+     12,
+     3
     ],
     "영어": [
-     13,
+     3,
+     7,
      34,
-     15,
-     18,
-     22
-    ],
-    "한국사": [
-     16,
-     18,
-     2,
-     4,
+     44,
      5
     ],
-    "사회탐구": [
-     7,
-     14,
-     3,
+    "한국사": [
      4,
-     9
+     8,
+     9,
+     11,
+     16
+    ],
+    "사회탐구": [
+     6,
+     15,
+     1,
+     2,
+     7
     ],
     "과학탐구": [
-     7,
-     21,
-     8,
-     14,
-     20
+     13,
+     15,
+     20,
+     4,
+     7
     ]
    },
    "items": {
@@ -4857,23 +4857,23 @@
      },
      {
       "no": 2,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 3,
       "answer": "2",
       "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 4,
+      "no": 3,
       "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 4,
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -4892,30 +4892,30 @@
      },
      {
       "no": 7,
-      "answer": "5",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 8,
-      "answer": "3",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
       "no": 9,
-      "answer": "2",
+      "answer": "5",
       "key": "4",
       "ok": false,
       "band": "A"
      },
      {
       "no": 10,
-      "answer": "4",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
@@ -4941,9 +4941,9 @@
      },
      {
       "no": 14,
-      "answer": "1",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -4955,37 +4955,37 @@
      },
      {
       "no": 16,
-      "answer": "7",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
       "no": 17,
-      "answer": "3",
+      "answer": "5",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 18,
-      "answer": "2",
+      "answer": "1",
       "key": "1",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 19,
-      "answer": "5",
+      "answer": "4",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 20,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -4997,37 +4997,37 @@
      },
      {
       "no": 22,
-      "answer": "1",
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 23,
-      "answer": "1",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 24,
-      "answer": "1",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
       "no": 25,
-      "answer": "2",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
       "no": 26,
-      "answer": "5",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -5039,7 +5039,7 @@
      },
      {
       "no": 28,
-      "answer": "3",
+      "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
@@ -5060,9 +5060,9 @@
      },
      {
       "no": 31,
-      "answer": "2",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -5074,9 +5074,9 @@
      },
      {
       "no": 33,
-      "answer": "5",
+      "answer": "3",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
@@ -5088,7 +5088,7 @@
      },
      {
       "no": 35,
-      "answer": "3",
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "E"
@@ -5102,28 +5102,28 @@
      },
      {
       "no": 37,
-      "answer": "5",
+      "answer": "4",
       "key": "5",
-      "ok": true,
+      "ok": false,
       "band": "E"
      },
      {
       "no": 38,
-      "answer": "3",
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 39,
-      "answer": "2",
+      "answer": "5",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 40,
-      "answer": "1",
+      "answer": "4",
       "key": "5",
       "ok": false,
       "band": "D"
@@ -5137,9 +5137,9 @@
      },
      {
       "no": 42,
-      "answer": "2",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -5181,9 +5181,9 @@
      },
      {
       "no": 3,
-      "answer": "4",
+      "answer": "5",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -5195,9 +5195,9 @@
      },
      {
       "no": 5,
-      "answer": "1",
+      "answer": "5",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
@@ -5216,9 +5216,9 @@
      },
      {
       "no": 8,
-      "answer": "2",
+      "answer": "4",
       "key": "4",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
@@ -5230,30 +5230,30 @@
      },
      {
       "no": 10,
-      "answer": "5",
+      "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
       "no": 11,
-      "answer": "2",
+      "answer": "3",
       "key": "2",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 12,
-      "answer": "4",
+      "answer": "5",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "B"
      },
      {
       "no": 13,
-      "answer": "4",
+      "answer": "1",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
@@ -5265,9 +5265,9 @@
      },
      {
       "no": 15,
-      "answer": "1",
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "D"
      },
      {
@@ -5286,16 +5286,16 @@
      },
      {
       "no": 18,
-      "answer": "1",
+      "answer": "3",
       "key": "1",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
       "no": 19,
-      "answer": "2",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
@@ -5307,73 +5307,73 @@
      },
      {
       "no": 21,
-      "answer": "4",
+      "answer": "5",
       "key": "3",
       "ok": false,
       "band": "C"
      },
      {
       "no": 22,
-      "answer": "879",
-      "key": "625",
+      "answer": "B06",
+      "key": "BB6",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 23,
+      "answer": "372",
+      "key": "BB9",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 24,
+      "answer": "447",
+      "key": "BB1",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 23,
-      "answer": "529",
-      "key": "708",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 24,
-      "answer": "880",
-      "key": "880",
-      "ok": true,
-      "band": "D"
-     },
-     {
       "no": 25,
-      "answer": "BBB",
-      "key": "693",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 26,
-      "answer": "758",
-      "key": "758",
-      "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 27,
-      "answer": "111",
-      "key": "799",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 28,
       "answer": "975",
       "key": "975",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
-      "no": 29,
-      "answer": "B22",
-      "key": "402",
+      "no": 26,
+      "answer": "896",
+      "key": "896",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 27,
+      "answer": "151",
+      "key": "408",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 30,
-      "answer": "408",
-      "key": "408",
+      "no": 28,
+      "answer": "433",
+      "key": "409",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 29,
+      "answer": "411",
+      "key": "411",
       "ok": true,
-      "band": "C"
+      "band": "B"
+     },
+     {
+      "no": 30,
+      "answer": "064",
+      "key": "B64",
+      "ok": true,
+      "band": "B"
      }
     ],
     "영어": [
@@ -5382,196 +5382,196 @@
       "answer": "4",
       "key": "4",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 2,
-      "answer": "1",
-      "key": "1",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "B"
      },
      {
       "no": 3,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "A"
+      "answer": "5",
+      "key": "1",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 4,
       "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 5,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 6,
-      "answer": "3",
       "key": "1",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 7,
-      "answer": "3",
+      "no": 5,
+      "answer": "4",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 9,
-      "answer": "5",
+      "no": 7,
+      "answer": "1",
       "key": "5",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 8,
+      "answer": "4",
+      "key": "4",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 9,
+      "answer": "3",
+      "key": "3",
       "ok": true,
       "band": "B"
      },
      {
       "no": 10,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 11,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 12,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 13,
-      "answer": "2",
-      "key": "4",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 14,
+      "no": 11,
       "answer": "4",
       "key": "4",
       "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 12,
+      "answer": "3",
+      "key": "4",
+      "ok": false,
       "band": "D"
      },
      {
-      "no": 15,
-      "answer": "1",
+      "no": 13,
+      "answer": "2",
       "key": "2",
-      "ok": false,
+      "ok": true,
       "band": "C"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 17,
-      "answer": "1",
+      "no": 15,
+      "answer": "5",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 18,
-      "answer": "4",
+      "no": 16,
+      "answer": "2",
       "key": "2",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 17,
+      "answer": "3",
+      "key": "5",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 19,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 20,
+      "no": 18,
       "answer": "3",
       "key": "3",
       "ok": true,
       "band": "B"
+     },
+     {
+      "no": 19,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 20,
+      "answer": "4",
+      "key": "5",
+      "ok": false,
+      "band": "C"
      },
      {
       "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "A"
      },
      {
       "no": 22,
       "answer": "1",
-      "key": "5",
+      "key": "3",
       "ok": false,
-      "band": "C"
+      "band": "E"
      },
      {
       "no": 23,
-      "answer": "1",
-      "key": "1",
+      "answer": "3",
+      "key": "3",
       "ok": true,
-      "band": "A"
+      "band": "C"
      },
      {
       "no": 24,
       "answer": "5",
-      "key": "3",
+      "key": "2",
       "ok": false,
       "band": "E"
      },
      {
       "no": 25,
-      "answer": "3",
+      "answer": "8",
       "key": "3",
-      "ok": true,
+      "ok": false,
       "band": "C"
      },
      {
       "no": 26,
-      "answer": "2",
+      "answer": "4",
       "key": "2",
-      "ok": true,
-      "band": "E"
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 27,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
+      "answer": "4",
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 28,
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "D"
+      "band": "B"
      },
      {
       "no": 29,
@@ -5582,179 +5582,179 @@
      },
      {
       "no": 30,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 31,
-      "answer": "1",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 32,
       "answer": "4",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 33,
+      "no": 31,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "C"
      },
      {
+      "no": 32,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 33,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "D"
+     },
+     {
       "no": 34,
       "answer": "2",
-      "key": "1",
+      "key": "5",
       "ok": false,
       "band": "B"
      },
      {
       "no": 35,
       "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "D"
+      "key": "3",
+      "ok": false,
+      "band": "C"
      },
      {
       "no": 36,
-      "answer": "5",
-      "key": "5",
+      "answer": "3",
+      "key": "3",
       "ok": true,
       "band": "B"
      },
      {
       "no": 37,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
+      "answer": "1",
+      "key": "4",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 38,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "B"
+      "answer": "5",
+      "key": "2",
+      "ok": false,
+      "band": "C"
      },
      {
       "no": 39,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 40,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 41,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "B"
+     },
+     {
+      "no": 40,
+      "answer": "5",
+      "key": "1",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 41,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "C"
      },
      {
       "no": 42,
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "D"
+      "band": "A"
      },
      {
       "no": 43,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "C"
+      "answer": "3",
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 44,
       "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "A"
+      "key": "4",
+      "ok": false,
+      "band": "B"
      },
      {
       "no": 45,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
+      "answer": "5",
+      "key": "3",
+      "ok": false,
       "band": "D"
      }
     ],
     "한국사": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 2,
-      "answer": "2",
-      "key": "3",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 3,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 4,
-      "answer": "3",
+      "no": 2,
+      "answer": "5",
       "key": "4",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 5,
-      "answer": "3",
+      "no": 3,
+      "answer": "4",
       "key": "4",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 6,
-      "answer": "2",
-      "key": "2",
       "ok": true,
+      "band": "E"
+     },
+     {
+      "no": 4,
+      "answer": "5",
+      "key": "2",
+      "ok": false,
       "band": "A"
      },
      {
-      "no": 7,
+      "no": 5,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 8,
+      "no": 6,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 9,
+      "no": 7,
       "answer": "4",
       "key": "4",
       "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 8,
+      "answer": "3",
+      "key": "5",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 9,
+      "answer": "2",
+      "key": "4",
+      "ok": false,
       "band": "C"
      },
      {
@@ -5762,21 +5762,21 @@
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "C"
+      "band": "D"
      },
      {
       "no": 11,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
+      "answer": "1",
+      "key": "5",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 12,
-      "answer": "5",
-      "key": "5",
+      "answer": "1",
+      "key": "1",
       "ok": true,
-      "band": "D"
+      "band": "C"
      },
      {
       "no": 13,
@@ -5787,22 +5787,22 @@
      },
      {
       "no": 14,
-      "answer": "1",
-      "key": "1",
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "C"
      },
      {
       "no": 15,
-      "answer": "5",
-      "key": "5",
+      "answer": "2",
+      "key": "2",
       "ok": true,
-      "band": "C"
+      "band": "B"
      },
      {
       "no": 16,
       "answer": "4",
-      "key": "2",
+      "key": "5",
       "ok": false,
       "band": "C"
      },
@@ -5811,147 +5811,147 @@
       "answer": "2",
       "key": "2",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 18,
-      "answer": "2",
-      "key": "5",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 19,
-      "answer": "2",
-      "key": "2",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 20,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "D"
+     },
+     {
+      "no": 19,
+      "answer": "2",
+      "key": "4",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 20,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "C"
      }
     ],
     "사회탐구": [
      {
       "no": 1,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 2,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 3,
-      "answer": "5",
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 4,
-      "answer": "2",
+      "no": 2,
+      "answer": "4",
       "key": "5",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 6,
+      "no": 4,
       "answer": "1",
       "key": "2",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 7,
-      "answer": "2",
+      "no": 5,
+      "answer": "5",
       "key": "5",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 8,
-      "answer": "4",
-      "key": "4",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 9,
+      "no": 6,
+      "answer": "2",
+      "key": "4",
+      "ok": false,
+      "band": "B"
+     },
+     {
+      "no": 7,
+      "answer": "4",
+      "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 8,
       "answer": "5",
       "key": "2",
       "ok": false,
       "band": "D"
      },
      {
-      "no": 10,
-      "answer": "4",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 11,
+      "no": 9,
       "answer": "2",
       "key": "2",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 12,
+      "no": 10,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 14,
-      "answer": "4",
+      "no": 12,
+      "answer": "5",
       "key": "5",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
-      "no": 15,
-      "answer": "3",
+      "no": 13,
+      "answer": "1",
       "key": "5",
       "ok": false,
       "band": "E"
      },
      {
-      "no": 16,
+      "no": 14,
       "answer": "5",
       "key": "5",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 17,
+      "no": 15,
+      "answer": "7",
+      "key": "1",
+      "ok": false,
+      "band": "C"
+     },
+     {
+      "no": 16,
       "answer": "1",
       "key": "1",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 17,
+      "answer": "5",
+      "key": "5",
       "ok": true,
       "band": "C"
      },
@@ -5960,35 +5960,35 @@
       "answer": "1",
       "key": "1",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 19,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 20,
-      "answer": "1",
-      "key": "1",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 21,
-      "answer": "1",
+      "answer": "2",
       "key": "4",
       "ok": false,
       "band": "D"
+     },
+     {
+      "no": 20,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 21,
+      "answer": "5",
+      "key": "5",
+      "ok": true,
+      "band": "B"
      },
      {
       "no": 22,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 23,
@@ -6000,191 +6000,191 @@
      {
       "no": 24,
       "answer": "5",
-      "key": "5",
-      "ok": true,
-      "band": "B"
+      "key": "2",
+      "ok": false,
+      "band": "D"
      },
      {
       "no": 25,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "B"
+      "band": "A"
      }
     ],
     "과학탐구": [
      {
       "no": 1,
-      "answer": "5",
-      "key": "2",
+      "answer": "8",
+      "key": "3",
       "ok": false,
-      "band": "D"
+      "band": "E"
      },
      {
       "no": 2,
       "answer": "5",
       "key": "5",
       "ok": true,
-      "band": "A"
-     },
-     {
-      "no": 3,
-      "answer": "1",
-      "key": "3",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 4,
-      "answer": "5",
-      "key": "5",
-      "ok": true,
       "band": "B"
      },
      {
-      "no": 5,
+      "no": 3,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "C"
      },
      {
-      "no": 6,
-      "answer": "3",
-      "key": "2",
-      "ok": false,
-      "band": "D"
-     },
-     {
-      "no": 7,
-      "answer": "5",
-      "key": "3",
-      "ok": false,
-      "band": "B"
-     },
-     {
-      "no": 8,
-      "answer": "4",
-      "key": "1",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 9,
+      "no": 4,
       "answer": "1",
       "key": "2",
       "ok": false,
       "band": "D"
+     },
+     {
+      "no": 5,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 6,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 7,
+      "answer": "1",
+      "key": "2",
+      "ok": false,
+      "band": "D"
+     },
+     {
+      "no": 8,
+      "answer": "3",
+      "key": "3",
+      "ok": true,
+      "band": "B"
+     },
+     {
+      "no": 9,
+      "answer": "2",
+      "key": "2",
+      "ok": true,
+      "band": "E"
      },
      {
       "no": 10,
       "answer": "3",
       "key": "3",
       "ok": true,
-      "band": "B"
-     },
-     {
-      "no": 11,
-      "answer": "3",
-      "key": "2",
-      "ok": false,
-      "band": "E"
-     },
-     {
-      "no": 12,
-      "answer": "3",
-      "key": "3",
-      "ok": true,
       "band": "A"
      },
      {
-      "no": 13,
+      "no": 11,
       "answer": "4",
       "key": "4",
       "ok": true,
       "band": "A"
      },
      {
-      "no": 14,
-      "answer": "5",
+      "no": 12,
+      "answer": "2",
       "key": "2",
+      "ok": true,
+      "band": "C"
+     },
+     {
+      "no": 13,
+      "answer": "5",
+      "key": "4",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 15,
-      "answer": "4",
-      "key": "4",
+      "no": 14,
+      "answer": "2",
+      "key": "2",
       "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 15,
+      "answer": "3",
+      "key": "2",
+      "ok": false,
       "band": "C"
      },
      {
       "no": 16,
-      "answer": "2",
-      "key": "2",
+      "answer": "4",
+      "key": "4",
       "ok": true,
-      "band": "A"
+      "band": "B"
      },
      {
       "no": 17,
-      "answer": "2",
-      "key": "2",
+      "answer": "4",
+      "key": "4",
       "ok": true,
       "band": "C"
      },
      {
       "no": 18,
-      "answer": "4",
-      "key": "4",
+      "answer": "2",
+      "key": "2",
       "ok": true,
-      "band": "B"
+      "band": "C"
      },
      {
       "no": 19,
-      "answer": "4",
-      "key": "4",
-      "ok": true,
-      "band": "C"
-     },
-     {
-      "no": 20,
-      "answer": "5",
-      "key": "2",
-      "ok": false,
-      "band": "C"
-     },
-     {
-      "no": 21,
-      "answer": "7",
+      "answer": "3",
       "key": "3",
-      "ok": false,
+      "ok": true,
       "band": "B"
      },
      {
-      "no": 22,
-      "answer": "2",
+      "no": 20,
+      "answer": "8",
       "key": "1",
       "ok": false,
       "band": "C"
      },
      {
-      "no": 23,
+      "no": 21,
       "answer": "1",
       "key": "1",
       "ok": true,
       "band": "B"
      },
      {
-      "no": 24,
-      "answer": "4",
+      "no": 22,
+      "answer": "3",
       "key": "4",
-      "ok": true,
+      "ok": false,
       "band": "D"
      },
      {
-      "no": 25,
+      "no": 23,
       "answer": "5",
       "key": "5",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 24,
+      "answer": "1",
+      "key": "1",
+      "ok": true,
+      "band": "A"
+     },
+     {
+      "no": 25,
+      "answer": "2",
+      "key": "2",
       "ok": true,
       "band": "A"
      }
