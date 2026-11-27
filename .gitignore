@@ -5,3 +5,8 @@ grade_lab/output/
 # 실제 학생 성적 PDF가 실수로 올라가지 않게 막는다 (가상 시험용 PDF만 예외)
 *.pdf
 !grade_lab/tests/fixtures/tongjipyo_*.pdf
+
+# 선생님 PC의 성적 저장 파일 (실제 학생 자료) — 절대 올리지 않는다
+grade_lab/local_data/
+*.db
+*.sqlite
