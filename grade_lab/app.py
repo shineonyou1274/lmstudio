@@ -1,0 +1,315 @@
+"""성적 상담실 (담임용). 선생님 PC 안에서만 열리는 화면 프로그램. AI는 쓰지 않는다.
+
+실행:
+  python grade_lab\\app.py              → 저장된 실제 자료(grade_lab\\local_data\\school.db)
+  python grade_lab\\app.py --demo       → 연습용 가상 자료
+브라우저가 자동으로 열린다(http://127.0.0.1:8765). 끝낼 때는 이 창에서 Ctrl+C.
+
+이 프로그램은 이 컴퓨터 안(127.0.0.1)에서만 접속을 받는다. 다른 컴퓨터에서는 열 수 없다.
+"""
+from __future__ import annotations
+
+import html
+import sqlite3
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+
+import insights  # noqa: E402
+import store  # noqa: E402
+
+E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
+
+CSS = """
+:root{--bg:#fbf8f6;--surface:#fff;--ink:#18233a;--ink-2:#4a5468;--muted:#7a8293;--line:#e6e0dc;--grid:#efeae6;
+  --accent:#c94f7c;--s1:#2f5bb0;--s2:#c94f7c;--tag:#f7e6ec;--tag-ink:#8a2f52;--warn-bg:#fff4e0;--warn-ink:#7a4a00;--up-bg:#e8eefa}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1420;--surface:#141a26;--ink:#eef1f7;--ink-2:#b8c0d0;
+  --muted:#8a93a6;--line:#2a3245;--grid:#222a3a;--accent:#e0608f;--s1:#5d8ae0;--s2:#e0608f;--tag:#3a1f2c;--tag-ink:#f2b3c9;
+  --warn-bg:#3a2d10;--warn-ink:#f3d79a;--up-bg:#1b2740}}
+:root[data-theme="dark"]{--bg:#0f1420;--surface:#141a26;--ink:#eef1f7;--ink-2:#b8c0d0;--muted:#8a93a6;--line:#2a3245;--grid:#222a3a;
+  --accent:#e0608f;--s1:#5d8ae0;--s2:#e0608f;--tag:#3a1f2c;--tag-ink:#f2b3c9;--warn-bg:#3a2d10;--warn-ink:#f3d79a;--up-bg:#1b2740}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.6}
+a{color:var(--s1)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.top b{font-family:"Noto Serif KR","Batang",serif;font-size:18px}.top .k{color:var(--accent);font-size:12px;letter-spacing:.15em;font-weight:700;margin-right:8px}
+.top small{color:var(--muted)}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font-family:"Noto Serif KR","Batang",serif;font-size:clamp(26px,5vw,38px);margin:4px 0 4px;letter-spacing:-.02em}
+h2{font-family:"Noto Serif KR","Batang",serif;font-size:21px;margin:32px 0 6px}h2 .no{color:var(--accent);margin-right:8px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.crumb{font-size:13px;color:var(--muted)}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;font-size:13px;margin:12px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;gap:12px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}td.l,th.l{text-align:left}tr:last-child td{border-bottom:0}
+.up{color:var(--s1);font-weight:700}.down{color:var(--accent);font-weight:700}.na{color:var(--muted)}
+.facts{list-style:none;padding:0;margin:0}.facts li{padding:8px 12px;border-radius:10px;margin:6px 0;font-size:14px}
+.facts li.down{background:var(--tag);color:var(--tag-ink);font-weight:400}.facts li.up{background:var(--up-bg);color:var(--ink);font-weight:400}
+.facts li.info{background:transparent;border:1px solid var(--line);color:var(--ink-2)}
+.facts li b{font-weight:700;margin-right:6px}
+.pill{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;background:var(--tag);color:var(--tag-ink);font-weight:700}
+.classlist{display:flex;flex-wrap:wrap;gap:10px}.classlist a{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-decoration:none;color:var(--ink);min-width:150px}
+.classlist a span{display:block;color:var(--muted);font-size:12px}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--muted);font-size:10px;font-family:inherit}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--ink-2);flex-wrap:wrap;margin-top:2px}
+.legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.bar{height:8px;border-radius:4px;background:var(--grid);position:relative;margin:4px 0 2px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--s1)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
+.placeholder{border:1px dashed var(--line);border-radius:14px;padding:16px;color:var(--muted);font-size:14px}
+"""
+
+
+def page(title, body, crumb=""):
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{E(title)}</title><style>{CSS}</style></head><body>
+<div class="top"><div><span class="k">담임용</span><b>성적 상담실</b></div><small>🔒 이 컴퓨터 안에서만 열립니다 · 인터넷으로 보내지 않습니다</small></div>
+<div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
+
+
+# ---------- 차트 ----------
+
+def grade_chart(title, labels, groups, values, medians, sub=""):
+    """등급 변화(위쪽이 1등급). values·medians: 시험 순서대로, 없으면 None."""
+    W, H, L, R, T, B = 300, 168, 24, 10, 22, 34
+    n = len(labels)
+    X = lambda i: L + (W - L - R) * (i + 0.5) / max(1, n)  # noqa: E731
+    Y = lambda g: T + (H - T - B) * (g - 1) / 8  # noqa: E731
+    s = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="{E(title)} 등급 변화">']
+    for g in (1, 3, 5, 7, 9):
+        s.append(f'<line x1="{L}" x2="{W - R}" y1="{Y(g)}" y2="{Y(g)}" stroke="var(--grid)"/><text x="{L - 6}" y="{Y(g) + 3}" text-anchor="end">{g}</text>')
+    for i, lab in enumerate(labels):
+        s.append(f'<text x="{X(i)}" y="{H - 20}" text-anchor="middle">{E(lab)}</text>')
+    for g, (start, end) in groups.items():
+        x0, x1 = X(start) - 8, X(end) + 8
+        s.append(f'<line x1="{x0}" x2="{x1}" y1="{H - 13}" y2="{H - 13}" stroke="var(--line)"/>'
+                 f'<text x="{(x0 + x1) / 2}" y="{H - 2}" text-anchor="middle" style="font-weight:700">{E(g)}</text>')
+
+    def path(vals, color, dash):
+        d, pen = "", False
+        for i, v in enumerate(vals):
+            if v is None:
+                pen = False
+                continue
+            d += ("L" if pen else "M") + f"{X(i):.1f},{Y(v):.1f}"
+            pen = True
+        return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2" {"stroke-dasharray=\'4 4\'" if dash else ""}/>' if d else ""
+    s.append(path(medians, "var(--s2)", True))
+    s.append(path(values, "var(--s1)", False))
+    for i, v in enumerate(values):
+        if v is None:
+            s.append(f'<text x="{X(i)}" y="{T - 8}" text-anchor="middle" style="fill:var(--accent);font-weight:700">결시</text>')
+            continue
+        s.append(f'<circle cx="{X(i)}" cy="{Y(v)}" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>{E(labels[i])}: {v}등급</title></circle>')
+    s.append("</svg>")
+    return f'<div class="card"><b>{E(title)}</b><div class="sub" style="margin:0">{E(sub)}</div>{"".join(s)}</div>'
+
+
+# ---------- 화면 ----------
+
+def view_home(con):
+    rows = insights.classes(con)
+    if not rows:
+        return page("성적 상담실", "<h1>성적 상담실</h1><div class='notice'>아직 저장된 자료가 없습니다. 먼저 명부와 통지표를 넣어 주세요 "
+                    "(<code>python grade_lab\\store.py roster …</code>, <code>… import …</code>).</div>")
+    by_year = {}
+    for y, g, c, n in rows:
+        by_year.setdefault(y, []).append(f'<a href="/class?y={y}&g={g}&c={c}"><b>{g}학년 {c}반</b><span>{n}명</span></a>')
+    body = "<h1>반 고르기</h1><p class='sub'>반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>"
+    for y, links in by_year.items():
+        body += f"<h2>{y}학년도</h2><div class='classlist'>{''.join(links)}</div>"
+    return page("성적 상담실", body)
+
+
+def _arrow(prev, cur):
+    if prev is None or cur is None or prev == cur:
+        return ""
+    return f' <span class="up">▲{prev - cur}</span>' if cur < prev else f' <span class="down">▼{cur - prev}</span>'
+
+
+def view_class(con, y, g, c):
+    members = insights.class_members(con, y, g, c)
+    year_exams = [e for e in insights.exams(con) if e["year"] == y]
+    head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
+    rows, near = [], []
+    for m in members:
+        ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] == y]
+        last = ex[-1] if ex else None
+        prev = ex[-2] if len(ex) > 1 else None
+        cells = ""
+        for a in insights.AREAS:
+            cur = last["areas"].get(a, {}).get("grade") if last else None
+            pg = prev["areas"].get(a, {}).get("grade") if prev else None
+            cells += f"<td>{cur if cur is not None else '<span class=na>—</span>'}{_arrow(pg, cur)}</td>"
+        fs = insights.facts(insights.student_exams(con, m["uid"]))
+        n_down = sum(1 for f in fs if f["tone"] == "down")
+        rows.append(f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a></td>{cells}"
+                    f"<td>{('<span class=pill>' + str(n_down) + '</span>') if n_down else ''}</td>"
+                    f"<td class='na'>{E(last['label']) if last else '없음'}</td></tr>")
+        if last and "영어" in last["areas"]:
+            a = last["areas"]["영어"]
+            if a["grade"] and a["grade"] > 1 and a["raw"] is not None:
+                need = insights.ABS_CUTS["영어"][a["grade"] - 2] - a["raw"]
+                if 0 < need <= insights.NEAR:
+                    near.append(f"<li><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a> {a['raw']:g}점 → {a['grade'] - 1}등급까지 <b>{need:g}점</b></li>")
+    last_label = year_exams[-1]["label"] if year_exams else "—"
+    body = (f"<h1>{g}학년 {c}반</h1><p class='sub'>{y}학년도 · {len(members)}명 · 가장 최근 시험: {E(last_label)} · "
+            "화살표는 바로 앞 시험과 비교(▲ 등급이 좋아짐, ▼ 나빠짐) · 분홍 숫자는 '살펴볼 것' 개수</p>"
+            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th><th>최근 시험</th></tr>{''.join(rows)}</table></div>"
+            "<h2><span class='no'>●</span>영어 다음 등급까지 4점 이내</h2><p class='sub'>영어는 절대평가라 다음 등급까지 남은 점수가 정확히 나옵니다.</p>"
+            f"<div class='card'><ul class='facts'>{''.join(near) or '<li class=info>해당 학생 없음</li>'}</ul></div>")
+    return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반")
+
+
+def view_student(con, uid):
+    pf = insights.profile(con, uid)
+    if not pf:
+        return page("없음", "<h1>학생을 찾을 수 없습니다</h1>")
+    ex = insights.student_exams(con, uid)
+    all_ex = insights.exams(con)
+    # 이 학생이 다닌 학년의 시험만 x축에 둔다(결시도 빈칸으로 보이게)
+    years = {e["year"] for e in pf["enrollments"]}
+    axis = [e for e in all_ex if e["year"] in years]
+    got = {e["exam_id"]: e for e in ex}
+    labels = [f"{e['month']}월" for e in axis]
+    groups = {}
+    for i, e in enumerate(axis):
+        k = f"고{e['grade']}"
+        groups[k] = (groups.get(k, (i, i))[0], i)
+    med = insights.peer_medians(con)
+    charts = ""
+    for a in insights.AREAS:
+        vals = [got[e["exam_id"]]["areas"].get(a, {}).get("grade") if e["exam_id"] in got else None for e in axis]
+        if all(v is None for v in vals) and not any(e["exam_id"] not in got for e in axis):
+            continue
+        meds = [med.get((e["exam_id"], a)) for e in axis]
+        sub = "절대평가 (원점수 기준)" if a in insights.ABS_CUTS else "상대평가 (표준점수 기준)"
+        names = {got[e["exam_id"]]["areas"].get(a, {}).get("subject_name") for e in axis if e["exam_id"] in got} - {None}
+        title = a + (f" · {', '.join(sorted(names))}" if names else "")
+        charts += grade_chart(title, labels, groups, vals, meds, sub)
+    # 점수 표
+    head = "".join(f"<th>{E(e['label'])}</th>" for e in axis)
+    trs = ""
+    for a in insights.AREAS:
+        tds = ""
+        for e in axis:
+            s = got.get(e["exam_id"], {}).get("areas", {}).get(a) if e["exam_id"] in got else None
+            if not s:
+                tds += "<td class='na'>결시</td>" if e["exam_id"] not in got else "<td class='na'>—</td>"
+                continue
+            detail = f"{s['raw']:g}점" if a in insights.ABS_CUTS else (f"백분위 {s['percentile']:g}" if s["percentile"] is not None else "")
+            tds += f"<td><b>{s['grade']}</b><br><span class='na' style='font-size:11px'>{detail}</span></td>"
+        trs += f"<tr><td class='l'>{a}</td>{tds}</tr>"
+    fs = insights.facts(ex)
+    tone_label = {"down": "살펴볼 것", "up": "잘한 점", "info": "참고"}
+    flist = "".join(f"<li class='{f['tone']}'><b>{tone_label[f['tone']]}</b>{E(f['text'])}</li>" for f in fs) \
+        or "<li class='info'>최근 시험에서 특별히 눈에 띄는 점이 없습니다.</li>"
+    # 최근 세부영역
+    sub_html = ""
+    if ex:
+        last = ex[-1]
+        for a in ("국어", "수학", "영어"):
+            rows = last["subareas"].get(a, [])
+            items = ""
+            for r in rows:
+                if not r["max"]:
+                    continue
+                w = 100 * r["got"] / r["max"]
+                nat = 100 * r["national"] / r["max"] if r["national"] is not None else None
+                items += (f"<div style='margin:6px 0'><div style='display:flex;justify-content:space-between;font-size:13px'><span>{E(r['name'])}</span>"
+                          f"<span>{r['got']:g}/{r['max']:g} <span class='na'>· 전국 {r['national']:g}</span></span></div>"
+                          f"<div class='bar'><i style='width:{w:.0f}%'></i>{f'<u style=left:{nat:.0f}%></u>' if nat is not None else ''}</div></div>")
+            if items:
+                sub_html += f"<div class='card'><b>{a}</b>{items}</div>"
+    cur = pf["enrollments"][-1]
+    hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
+    body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
+            f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
+            "<h2><span class='no'>1</span>눈에 띄는 점</h2><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
+            f"<div class='card'><ul class='facts'>{flist}</ul></div>"
+            "<h2><span class='no'>2</span>모의고사 성장 추이</h2>"
+            "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 저장된 같은 학년 학생들의 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가라 등급의 뜻이 다릅니다.</p>"
+            f"<div class='grid'>{charts}</div>"
+            f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
+            f"<h2><span class='no'>3</span>최근 시험 세부영역 ({E(ex[-1]['label']) if ex else '—'})</h2>"
+            "<p class='sub'>막대 = 이 학생 득점 비율 · 분홍 눈금 = 전국 평균</p>"
+            f"<div class='grid'>{sub_html or '<div class=placeholder>세부영역 자료 없음</div>'}</div>"
+            "<h2><span class='no'>4</span>내신</h2><div class='placeholder'>내신 자료가 들어오면 이 자리에 학기별 성취도·석차등급을 모의고사와 같은 시간 순서로 나란히 보여 줍니다. (섞지 않고 위아래로 비교)</div>"
+            "<h2><span class='no'>5</span>담임 의견 · 상담 기록</h2><div class='placeholder'>다음 단계에서 추가합니다. 근거 숫자를 옆에 두고 직접 쓰고, 학생·학부모용으로 출력할 수 있게 합니다.</div>")
+    crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a> › {E(pf['name'])}"
+    return page(pf["name"], body, crumb)
+
+
+# ---------- 서버 ----------
+
+def make_handler(db_path):
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            con = sqlite3.connect(db_path)
+            try:
+                if u.path == "/":
+                    out = view_home(con)
+                elif u.path == "/class":
+                    out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]))
+                elif u.path == "/student":
+                    out = view_student(con, q["uid"])
+                else:
+                    self.send_error(404)
+                    return
+            except (KeyError, ValueError):
+                self.send_error(400)
+                return
+            finally:
+                con.close()
+            data = out.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):  # 화면에 접속 기록을 남기지 않는다(학생 이름이 주소에 없지만 조용히)
+            pass
+    return H
+
+
+def main(argv):
+    port = 8765
+    db = store.DEFAULT_DB
+    if "--demo" in argv:
+        import demo_data
+        db = demo_data.DEMO_DB
+        if not db.exists():
+            demo_data.build(db)
+    if "--db" in argv:
+        db = Path(argv[argv.index("--db") + 1])
+    if "--port" in argv:
+        port = int(argv[argv.index("--port") + 1])
+    if not Path(db).exists():
+        store.connect(db).close()
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(str(db)))
+    url = f"http://127.0.0.1:{port}/"
+    print(f"성적 상담실을 열었습니다: {url}  (자료: {db})\n끝내려면 Ctrl+C")
+    if "--no-browser" not in argv:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

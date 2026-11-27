@@ -72,14 +72,17 @@ def fmt_subjective(v: str) -> str:
     return v.rjust(3, "B")
 
 
-def make_student(rng, exam, idx, total, n_class, n_school):
-    ability = rng.gauss(0, 1)
+def make_student(rng, exam, idx, total, n_class, n_school, ability=None, skill=None, student=None):
+    """ability·skill(과목별 보정)·student(학년·반·번호·이름)를 주면 그대로 쓴다(누적 가상 자료용)."""
+    if ability is None:
+        ability = rng.gauss(0, 1)
+    skill = skill or {}
     items, raw = {}, {}
     for subj, n in N_ITEMS.items():
         rows = []
         for i in range(n):
             rate = exam[subj]["rates"][i] / 100
-            p = max(0.03, min(0.98, rate + ability * 0.18))
+            p = max(0.03, min(0.98, rate + (ability + skill.get(subj, 0)) * 0.18))
             key = exam[subj]["keys"][i]
             subjective = subj == "수학" and i >= 21
             if rng.random() < 0.015 and not subjective:
@@ -143,7 +146,7 @@ def make_student(rng, exam, idx, total, n_class, n_school):
         supplement[subj] = [r["no"] for r in wrong[:5]]
 
     return {
-        "student": {"grade": 2, "class": 1, "number": idx, "name": f"가상학생{idx:02d}"},
+        "student": student or {"grade": 2, "class": 1, "number": idx, "name": f"가상학생{idx:02d}"},
         "areas": areas, "subareas": subareas, "supplement": supplement, "items": items,
         "inquiry_names": {"사회탐구": "통합사회", "과학탐구": "통합과학"},
         "page": {"index": idx, "total": total},
