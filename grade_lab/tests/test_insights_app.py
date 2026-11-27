@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 import app  # noqa: E402
 import demo_data  # noqa: E402
+import diagnosis  # noqa: E402
 import insights  # noqa: E402
 
 
@@ -60,15 +61,20 @@ class Facts(unittest.TestCase):
         self.assertFalse(any(t.startswith("국어 전국") for t in f))                          # 3/12 = 25% → 알리지 않음
         self.assertIn("답을 표시하지 않은 문항: 수학 2, 영어 1개", f)
 
-    def test_subarea_only_biggest_gaps(self):
+    def test_subarea_moved_to_diagnosis(self):
         sub = {"영어": [{"name": "듣기", "max": 37, "got": 37, "national": 28},     # +24%p
                         {"name": "쓰기", "max": 24, "got": 6, "national": 12},      # -25%p
-                        {"name": "읽기", "max": 39, "got": 20, "national": 26}],    # -15%p
+                        {"name": "읽기", "max": 39, "got": 20, "national": 26}],    # -15.4%p
                "국어": [{"name": "어휘·개념", "max": 2, "got": 0, "national": 1.5}]}  # 배점이 작아 제외
-        f = self.texts([ex("a", subareas=sub)])
-        self.assertIn("영어 쓰기 6/24점 (전국 평균 12점보다 낮음)", f)
-        self.assertIn("영어 듣기 37/37점 (전국 평균 28점보다 높음)", f)
-        self.assertEqual(sum("전국 평균" in t for t in f), 2)
+        exams = [ex("a", subareas=sub)]
+        # 세부영역은 이제 diagnosis가 여러 회 흐름으로 판단한다(시험이 한 번뿐이면 그 한 번으로)
+        self.assertFalse(any("전국 평균" in t for t in self.texts(exams)))
+        labels, rows = diagnosis.subarea_trend(exams, "영어")
+        weak, strong = diagnosis.subarea_flags(labels, rows)
+        self.assertEqual([w[1] for w in weak], ["쓰기", "읽기"])
+        self.assertEqual([x[1] for x in strong], ["듣기"])
+        labels, rows = diagnosis.subarea_trend(exams, "국어")
+        self.assertEqual(diagnosis.subarea_flags(labels, rows), ([], []))
 
 
 class Screens(unittest.TestCase):

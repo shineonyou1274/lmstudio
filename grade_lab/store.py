@@ -8,7 +8,7 @@
   python grade_lab\\store.py import 통지표.pdf              모의고사 성적통지표 넣기
   python grade_lab\\store.py link 2026 2103 2025-0007      명부에서 자동으로 못 이은 학생을 직접 잇기
   python grade_lab\\store.py status                        저장된 시험·인원 요약 (이름 없음)
-  --db 경로   를 붙이면 다른 저장 파일을 쓴다. 기본: grade_lab\\local_data\\school.db
+  --db 경로   를 붙이면 다른 저장 파일을 쓴다. 기본: 프로그램 폴더 옆의 성적자료\\school.db
 
 원칙
 - 이름만 같다고 자동으로 같은 학생으로 잇지 않는다. 같은 이름이 둘 이상이거나 못 찾으면 '확인 필요'로 남긴다.
@@ -27,7 +27,9 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).parent
-DEFAULT_DB = HERE / "local_data" / "school.db"
+# 실제 자료는 프로그램 폴더 밖에 둔다. 새 버전으로 프로그램 폴더를 바꿔도 쌓인 성적이 지워지지 않게.
+# 예: 프로그램이 C:\ai-lab\lmstudio 이면 자료는 C:\ai-lab\성적자료\school.db
+DEFAULT_DB = HERE.parent.parent / "성적자료" / "school.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS students (

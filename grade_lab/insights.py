@@ -13,8 +13,6 @@ ABS_CUTS = {"영어": [90, 80, 70, 60, 50, 40, 30, 20], "한국사": [40, 35, 30
 NEAR = 4          # 다음 등급까지 이 점수 이내면 알린다
 EASY_WRONG = 3        # 전국 정답률 80% 이상(A) 문항을 이만큼 이상,
 EASY_WRONG_SHARE = 0.3  # 그리고 그 시험 A 문항의 이 비율 이상 틀리면 알린다
-SUB_GAP = 20      # 세부영역이 전국 평균과 배점의 20% 이상 차이 날 때만(가장 큰 하나씩)
-SUB_MIN = 8       # 세부영역 비교는 배점이 이 이상인 영역만(배점이 작으면 한 문항으로 크게 흔들림)
 
 
 def exams(con) -> list[dict]:
@@ -97,8 +95,9 @@ def _trend(seq):
     return ("하락" if sign > 0 else "상승", k, gs[-k - 1:])
 
 
-def facts(exams_: list[dict]) -> list[dict]:
-    """사실만 담은 '눈에 띄는 점' 목록. tone: up(좋아짐) / down(살펴볼 것) / info."""
+def facts(exams_: list[dict], extra: list[dict] | None = None, easy_loss_areas=()) -> list[dict]:
+    """사실만 담은 '눈에 띄는 점' 목록. tone: up(좋아짐) / down(살펴볼 것) / info.
+    extra: diagnosis.diagnose가 찾은 난이도 경향·세부영역 문장(함께 정렬해 보여 준다)."""
     out = []
     if not exams_:
         return out
@@ -144,7 +143,8 @@ def facts(exams_: list[dict]) -> list[dict]:
             continue
         easy = [w for w in it["wrong"] if w["band"] == "A"]
         n_a = it.get("n_A", 0)
-        if len(easy) >= EASY_WRONG and n_a and len(easy) / n_a >= EASY_WRONG_SHARE:
+        # 같은 과목에 '쉬운 문항 놓침' 경향(diagnosis)이 이미 있으면 겹치므로 적지 않는다
+        if len(easy) >= EASY_WRONG and n_a and len(easy) / n_a >= EASY_WRONG_SHARE and area not in easy_loss_areas:
             nos = ", ".join(str(w["no"]) for w in easy[:6]) + (" …" if len(easy) > 6 else "")
             out.append({"area": area, "tone": "down",
                         "text": f"{area} 전국 정답률 80% 이상(A) 문항 {n_a}개 중 {len(easy)}개 틀림 ({nos}번)"})
@@ -156,20 +156,7 @@ def facts(exams_: list[dict]) -> list[dict]:
         out.append({"area": "", "tone": "info", "text": "답을 표시하지 않은 문항: " + ", ".join(blanks) + "개"})
     if doubles:
         out.append({"area": "", "tone": "info", "text": "두 개 이상 표시한 문항: " + ", ".join(doubles) + "개"})
-    cands = []
-    for area, rows in last["subareas"].items():
-        for r in rows:
-            if r["max"] and r["max"] >= SUB_MIN and r["national"] is not None and r["got"] is not None:
-                cands.append((area, r, (r["got"] - r["national"]) / r["max"] * 100))
-    if cands:
-        area, low, gap = min(cands, key=lambda c: c[2])
-        if gap <= -SUB_GAP:
-            out.append({"area": area, "tone": "down",
-                        "text": f"{area} {low['name']} {low['got']:g}/{low['max']:g}점 (전국 평균 {low['national']:g}점보다 낮음)"})
-        area, high, gap = max(cands, key=lambda c: c[2])
-        if gap >= SUB_GAP:
-            out.append({"area": area, "tone": "up",
-                        "text": f"{area} {high['name']} {high['got']:g}/{high['max']:g}점 (전국 평균 {high['national']:g}점보다 높음)"})
+    out += extra or []
     order = {"down": 0, "up": 1, "info": 2}
     return sorted(out, key=lambda f: (order[f["tone"]], AREAS.index(f["area"]) if f["area"] in AREAS else 9))
 

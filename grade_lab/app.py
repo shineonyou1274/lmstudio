@@ -1,7 +1,7 @@
 """성적 상담실 (담임용). 선생님 PC 안에서만 열리는 화면 프로그램. AI는 쓰지 않는다.
 
 실행:
-  python grade_lab\\app.py              → 저장된 실제 자료(grade_lab\\local_data\\school.db)
+  python grade_lab\\app.py              → 저장된 실제 자료(프로그램 폴더 옆의 성적자료\\school.db)
   python grade_lab\\app.py --demo       → 연습용 가상 자료
 브라우저가 자동으로 열린다(http://127.0.0.1:8765). 끝낼 때는 이 창에서 Ctrl+C.
 
@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
+import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import store  # noqa: E402
 
@@ -103,7 +104,8 @@ def grade_chart(title, labels, groups, values, medians, sub=""):
                 continue
             d += ("L" if pen else "M") + f"{X(i):.1f},{Y(v):.1f}"
             pen = True
-        return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2" {"stroke-dasharray=\'4 4\'" if dash else ""}/>' if d else ""
+        dash_attr = 'stroke-dasharray="4 4"' if dash else ""
+        return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2" {dash_attr}/>' if d else ""
     s.append(path(medians, "var(--s2)", True))
     s.append(path(values, "var(--s1)", False))
     for i, v in enumerate(values):
@@ -116,6 +118,66 @@ def grade_chart(title, labels, groups, values, medians, sub=""):
 
 
 # ---------- 화면 ----------
+
+SHOW_FACTS = 8   # 눈에 띄는 점은 처음에 이만큼만 보이고 나머지는 '더 보기'로
+
+BAND_NAME = {"A": "A 쉬움", "B": "B", "C": "C", "D": "D", "E": "E 어려움"}
+PATTERN = {"easy_loss": ("쉬운 문항에서 점수를 잃는 경향", "down"), "hard_block": ("어려운 문항에서 막히는 경향", "down")}
+
+
+def difficulty_svg(prof):
+    W, L, R, top, rh = 300, 96, 56, 16, 22
+    X = lambda v: L + (W - L - R) * v / 100  # noqa: E731
+    H = top + rh * 5 + 6
+    s = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="난이도별 정답률">']
+    for v in (0, 50, 100):
+        s.append(f'<line x1="{X(v)}" x2="{X(v)}" y1="{top - 4}" y2="{H - 6}" stroke="var(--grid)"/><text x="{X(v)}" y="10" text-anchor="middle">{v}%</text>')
+    for i, b in enumerate("ABCDE"):
+        r = prof["bands"][b]
+        y = top + rh * i + rh / 2
+        s.append(f'<text x="0" y="{y + 3}" style="fill:var(--ink-2)">{BAND_NAME[b]}</text>'
+                 f'<text x="{L - 8}" y="{y + 3}" text-anchor="end">{r["n"]}문항</text>'
+                 f'<line x1="{X(0)}" x2="{X(100)}" y1="{y}" y2="{y}" stroke="var(--line)"/>')
+        if r["me"] is None:
+            continue
+        s.append(f'<line x1="{X(r["peer"])}" x2="{X(r["peer"])}" y1="{y - 7}" y2="{y + 7}" stroke="var(--s2)" stroke-width="2.5">'
+                 f'<title>같은 점수대 {r["peer"]:.0f}%</title></line>'
+                 f'<circle cx="{X(r["me"])}" cy="{y}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="1.5"><title>이 학생 {r["me"]:.0f}%</title></circle>'
+                 f'<text x="{W}" y="{y + 3}" text-anchor="end" style="fill:var(--ink);font-weight:700">{r["me"]:.0f}'
+                 f'<tspan style="fill:var(--muted);font-weight:400"> / {r["peer"]:.0f}</tspan></text>')
+    s.append("</svg>")
+    return "".join(s)
+
+
+def diag_card(sd):
+    prof = sd["profile"]
+    pat = PATTERN.get(prof["pattern"])
+    badge = f"<ul class='facts' style='margin:6px 0'><li class='{pat[1]}'><b>경향</b>{pat[0]}</li></ul>" if pat else ""
+    span = f"최근 {len(prof['exams'])}회 · 같은 점수대 평균 {prof['peers']}명과 비교" if prof["exams"] else "비교할 같은 점수대 학생이 부족함"
+    gaps = ""
+    if prof["easy_gap"] is not None and prof["hard_gap"] is not None:
+        sign = lambda v: f"{v:+.0f}%p"  # noqa: E731
+        gaps = f"<p class='sub' style='margin:4px 0 0'>같은 점수대와 차이: 쉬운(A·B) {sign(prof['easy_gap'])} · 어려운(D·E) {sign(prof['hard_gap'])}</p>"
+    sub = ""
+    if sd["sub_rows"]:
+        head = "".join(f"<th>{E(l)}</th>" for l in sd["sub_labels"])
+        body = ""
+        for name, pts in sd["sub_rows"]:
+            tds = ""
+            for p in pts:
+                if p["got"] is None:
+                    tds += "<td class='na'>—</td>"
+                    continue
+                cls = "down" if p["gap"] <= -diagnosis.SUB_GAP and p["max"] >= diagnosis.SUB_MIN else (
+                    "up" if p["gap"] >= diagnosis.SUB_GAP and p["max"] >= diagnosis.SUB_MIN else "")
+                tds += f"<td><span class='{cls}'>{p['got']:g}/{p['max']:g}</span><br><span class='na' style='font-size:11px'>전국 {p['national']:g}</span></td>"
+            body += f"<tr><td class='l'>{E(name)}</td>{tds}</tr>"
+        sub = f"<div style='overflow-x:auto;margin-top:10px'><table style='font-size:13px'><tr><th class='l'>세부영역</th>{head}</tr>{body}</table></div>"
+    title = sd["subject"] if sd["subject"] == sd["area"] else f"{sd['area']}탐구"
+    return (f"<div class='card'><b>{E(title)}</b><p class='sub' style='margin:0'>{E(span)}</p>{badge}"
+            f"<p class='sub' style='margin:8px 0 2px'>난이도별 정답률 (● 이 학생 / ┃ 같은 점수대 · 오른쪽 숫자 = 이 학생 / 같은 점수대)</p>"
+            f"{difficulty_svg(prof)}{gaps}{sub}</div>")
+
 
 def view_home(con):
     rows = insights.classes(con)
@@ -142,6 +204,7 @@ def view_class(con, y, g, c):
     year_exams = [e for e in insights.exams(con) if e["year"] == y]
     head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
     rows, near = [], []
+    cache = diagnosis.ExamCache(con)
     for m in members:
         ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] == y]
         last = ex[-1] if ex else None
@@ -151,7 +214,9 @@ def view_class(con, y, g, c):
             cur = last["areas"].get(a, {}).get("grade") if last else None
             pg = prev["areas"].get(a, {}).get("grade") if prev else None
             cells += f"<td>{cur if cur is not None else '<span class=na>—</span>'}{_arrow(pg, cur)}</td>"
-        fs = insights.facts(insights.student_exams(con, m["uid"]))
+        all_ex = insights.student_exams(con, m["uid"])
+        dg = diagnosis.diagnose(con, m["uid"], all_ex, cache)
+        fs = insights.facts(all_ex, dg["facts"], dg["easy_loss_areas"])
         n_down = sum(1 for f in fs if f["tone"] == "down")
         rows.append(f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a></td>{cells}"
                     f"<td>{('<span class=pill>' + str(n_down) + '</span>') if n_down else ''}</td>"
@@ -210,42 +275,37 @@ def view_student(con, uid):
             detail = f"{s['raw']:g}점" if a in insights.ABS_CUTS else (f"백분위 {s['percentile']:g}" if s["percentile"] is not None else "")
             tds += f"<td><b>{s['grade']}</b><br><span class='na' style='font-size:11px'>{detail}</span></td>"
         trs += f"<tr><td class='l'>{a}</td>{tds}</tr>"
-    fs = insights.facts(ex)
+    dg = diagnosis.diagnose(con, uid, ex)
+    fs = insights.facts(ex, dg["facts"], dg["easy_loss_areas"])
     tone_label = {"down": "살펴볼 것", "up": "잘한 점", "info": "참고"}
-    flist = "".join(f"<li class='{f['tone']}'><b>{tone_label[f['tone']]}</b>{E(f['text'])}</li>" for f in fs) \
-        or "<li class='info'>최근 시험에서 특별히 눈에 띄는 점이 없습니다.</li>"
-    # 최근 세부영역
-    sub_html = ""
-    if ex:
-        last = ex[-1]
-        for a in ("국어", "수학", "영어"):
-            rows = last["subareas"].get(a, [])
-            items = ""
-            for r in rows:
-                if not r["max"]:
-                    continue
-                w = 100 * r["got"] / r["max"]
-                nat = 100 * r["national"] / r["max"] if r["national"] is not None else None
-                items += (f"<div style='margin:6px 0'><div style='display:flex;justify-content:space-between;font-size:13px'><span>{E(r['name'])}</span>"
-                          f"<span>{r['got']:g}/{r['max']:g} <span class='na'>· 전국 {r['national']:g}</span></span></div>"
-                          f"<div class='bar'><i style='width:{w:.0f}%'></i>{f'<u style=left:{nat:.0f}%></u>' if nat is not None else ''}</div></div>")
-            if items:
-                sub_html += f"<div class='card'><b>{a}</b>{items}</div>"
+    items = [f"<li class='{f['tone']}'><b>{tone_label[f['tone']]}</b>{E(f['text'])}</li>" for f in fs]
+    flist = "".join(items[:SHOW_FACTS]) or "<li class='info'>최근 시험에서 특별히 눈에 띄는 점이 없습니다.</li>"
+    if len(items) > SHOW_FACTS:
+        flist += (f"</ul><details><summary class='sub' style='cursor:pointer;margin-top:8px'>더 보기 ({len(items) - SHOW_FACTS}개)</summary>"
+                  f"<ul class='facts'>{''.join(items[SHOW_FACTS:])}")
+    qlist = "".join(f"<li class='info'>{E(q['text'])}" + ("<br>" + "<br>".join("· " + E(x) for x in q["lines"]) if q.get("lines") else "")
+                    + "</li>" for q in dg["questions"]) \
+        or "<li class='info'>특별히 확인할 점이 없습니다. 학생이 스스로 느끼는 어려움을 먼저 물어보세요.</li>"
+    diag_html = "".join(diag_card(s) for s in dg["subjects"])
     cur = pf["enrollments"][-1]
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
     body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
             "<h2><span class='no'>1</span>눈에 띄는 점</h2><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
             f"<div class='card'><ul class='facts'>{flist}</ul></div>"
-            "<h2><span class='no'>2</span>모의고사 성장 추이</h2>"
+            "<h2><span class='no'>2</span>상담 때 확인할 것</h2><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
+            f"<div class='card'><ul class='facts'>{qlist}</ul></div>"
+            "<h2><span class='no'>3</span>과목별 종합 진단</h2>"
+            "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(분홍 눈금)을 비교합니다. "
+            "점수가 비슷한 학생끼리 비교해야, 쉬운 문항을 더 놓치는지(실수 가능성) 어려운 문항에서 더 막히는지(심화·응용 가능성) 보입니다. "
+            "<b>세부영역</b>: 통지표의 영역 점수를 최근 3회 전국 평균과 비교합니다. 분홍 = 배점의 15% 이상 낮음, 파랑 = 15% 이상 높음.</p>"
+            f"<div class='grid'>{diag_html or '<div class=placeholder>문항 자료 없음</div>'}</div>"
+            "<h2><span class='no'>4</span>모의고사 성장 추이</h2>"
             "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 저장된 같은 학년 학생들의 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가라 등급의 뜻이 다릅니다.</p>"
             f"<div class='grid'>{charts}</div>"
             f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
-            f"<h2><span class='no'>3</span>최근 시험 세부영역 ({E(ex[-1]['label']) if ex else '—'})</h2>"
-            "<p class='sub'>막대 = 이 학생 득점 비율 · 분홍 눈금 = 전국 평균</p>"
-            f"<div class='grid'>{sub_html or '<div class=placeholder>세부영역 자료 없음</div>'}</div>"
-            "<h2><span class='no'>4</span>내신</h2><div class='placeholder'>내신 자료가 들어오면 이 자리에 학기별 성취도·석차등급을 모의고사와 같은 시간 순서로 나란히 보여 줍니다. (섞지 않고 위아래로 비교)</div>"
-            "<h2><span class='no'>5</span>담임 의견 · 상담 기록</h2><div class='placeholder'>다음 단계에서 추가합니다. 근거 숫자를 옆에 두고 직접 쓰고, 학생·학부모용으로 출력할 수 있게 합니다.</div>")
+            "<h2><span class='no'>5</span>내신</h2><div class='placeholder'>내신 자료가 들어오면 이 자리에 학기별 성취도·석차등급을 모의고사와 같은 시간 순서로 나란히 보여 줍니다. (섞지 않고 위아래로 비교)</div>"
+            "<h2><span class='no'>6</span>담임 의견 · 상담 기록</h2><div class='placeholder'>다음 단계에서 추가합니다. 근거 숫자를 옆에 두고 직접 쓰고, 학생·학부모용으로 출력할 수 있게 합니다.</div>")
     crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a> › {E(pf['name'])}"
     return page(pf["name"], body, crumb)
 

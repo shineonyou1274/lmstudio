@@ -72,8 +72,10 @@ def fmt_subjective(v: str) -> str:
     return v.rjust(3, "B")
 
 
-def make_student(rng, exam, idx, total, n_class, n_school, ability=None, skill=None, student=None):
-    """ability·skill(과목별 보정)·student(학년·반·번호·이름)를 주면 그대로 쓴다(누적 가상 자료용)."""
+def make_student(rng, exam, idx, total, n_class, n_school, ability=None, skill=None, student=None,
+                 slip=0.0, hard_drop=0.0):
+    """ability·skill(과목별 보정)·student(학년·반·번호·이름)를 주면 그대로 쓴다(누적 가상 자료용).
+    slip: 쉬운 문항(전국 정답률 60% 이상)을 알고도 틀릴 확률, hard_drop: 어려운 문항(40% 미만)에서 더 틀릴 확률."""
     if ability is None:
         ability = rng.gauss(0, 1)
     skill = skill or {}
@@ -83,6 +85,10 @@ def make_student(rng, exam, idx, total, n_class, n_school, ability=None, skill=N
         for i in range(n):
             rate = exam[subj]["rates"][i] / 100
             p = max(0.03, min(0.98, rate + (ability + skill.get(subj, 0)) * 0.18))
+            if rate >= 0.6:
+                p *= 1 - slip
+            elif rate < 0.4:
+                p *= 1 - hard_drop
             key = exam[subj]["keys"][i]
             subjective = subj == "수학" and i >= 21
             if rng.random() < 0.015 and not subjective:

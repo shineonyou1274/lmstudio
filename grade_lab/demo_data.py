@@ -36,7 +36,10 @@ def build(db_path=DEMO_DB) -> Path:
     for i in range(N_CLASS * PER):
         people.append({"name": f"가상학생{i + 1:03d}", "ability": rng.gauss(0, 1),
                        "growth": rng.gauss(0, 0.12),                      # 시험마다 조금씩 오르거나 내림
-                       "skill": {s: rng.gauss(0, 0.45) for s in SUBJ}})
+                       "skill": {s: rng.gauss(0, 0.45) for s in SUBJ},
+                       # 습관(가상): 몇 명은 쉬운 문항에서 자주 놓치고, 몇 명은 어려운 문항에서 막힌다
+                       "slip": 0.22 if i % 7 == 0 else 0.0,
+                       "hard_drop": 0.6 if i % 7 == 3 else 0.0})
     # 1학년 반 배정
     order = list(range(len(people)))
     seats = {}
@@ -66,7 +69,8 @@ def build(db_path=DEMO_DB) -> Path:
                 g, c, n = seats[(year, p)]
                 st = mk.make_student(rng, exam, n, PER, PER, N_CLASS * PER,
                                      ability=person["ability"] + person["growth"] * t, skill=person["skill"],
-                                     student={"grade": g, "class": c, "number": n, "name": person["name"]})
+                                     student={"grade": g, "class": c, "number": n, "name": person["name"]},
+                                     slip=person["slip"], hard_drop=person["hard_drop"])
                 st.update({"exam": {"year": year, "month": month, "grade": g, "school": "가상고등학교",
                                     "date": f"{year}-{month:02d}-15"}, "problems": []})
                 for rows in st["subareas"].values():
