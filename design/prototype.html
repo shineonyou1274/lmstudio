@@ -169,6 +169,14 @@ textarea{width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;bor
 .paper .foot{position:absolute;left:60px;right:60px;bottom:40px;display:flex;justify-content:space-between;font-size:11.5px;color:#868aa2;border-top:1px solid #e4e0e9;padding-top:10px}
 .paper .sign{margin-top:28px;display:flex;justify-content:flex-end;gap:24px;font-size:13px;color:#4a5070}
 .paper .sign span{border-bottom:1px solid #b7bbd0;min-width:120px;display:inline-block;padding-bottom:2px}
+.who-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:6px}
+.who-chip.hr{background:var(--navy-soft);color:var(--navy)} .who-chip.sb{background:var(--sunk);color:var(--ink-2)}
+.mins{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.mins div{border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;background:var(--sunk);color:var(--muted)}
+.mins div.ok{background:var(--navy);color:var(--gt-dark)}
+.mins div b{display:block;font-size:16px;font-family:var(--display)}
+.seg-pick button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:6px 12px;border-radius:99px;cursor:pointer}
+.seg-pick button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .08s;z-index:20;max-width:260px;line-height:1.45}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -220,11 +228,26 @@ textarea{width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;bor
     <label class="picker" for="who"><span class="sub" style="margin:0">학생</span><select id="who"></select></label>
   </div>
 
+  <div class="kpis" id="s-kpis"></div>
   <div class="summary" id="summary"></div>
 
   <div class="sec">
     <div class="sec-head"><div><h2>과목별 지금 위치</h2><p class="sub">모의고사 최근 등급과 고1 3월부터의 흐름. 과목을 누르면 아래 그래프가 바뀝니다.</p></div></div>
     <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="sec two">
+    <div class="panel">
+      <h2>학년 안에서의 위치</h2>
+      <p class="sub">2학년 95명 전체 속에서 이 학생(●)과 우리 반 학생(○)이 어디쯤인지 봅니다. 왼쪽이 좋은 쪽입니다.</p>
+      <div id="pos" style="margin-top:10px"></div>
+    </div>
+    <div class="panel">
+      <h2>수능 최저 미리 보기</h2>
+      <p class="sub">모의고사 등급으로 최저 기준 충족 여부를 회차마다 계산합니다. 탐구는 사회·과학 중 좋은 과목 하나로 셉니다.</p>
+      <div class="picker" style="margin-top:10px;flex-wrap:wrap" id="min-pick"></div>
+      <div id="minr" style="margin-top:12px"></div>
+    </div>
   </div>
 
   <div class="sec two">
@@ -256,11 +279,15 @@ textarea{width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;bor
 
   <div class="sec two">
     <div class="panel">
-      <div class="sec-head" style="margin-bottom:6px"><h2>담임 의견</h2><span class="sub" style="margin:0">2026학년도 2학기</span></div>
-      <p class="sub">근거를 눌러 넣고 선생님 말로 다듬어 주세요. 고쳐 써도 이전 글은 이력으로 남습니다.</p>
+      <div class="sec-head" style="margin-bottom:6px"><h2>누적 의견</h2><div class="tabs" id="op-filter" role="group" aria-label="의견 거르기">
+        <button type="button" aria-selected="true" data-f="all">전체</button><button type="button" aria-selected="false" data-f="담임">담임</button><button type="button" aria-selected="false" data-f="교과">교과</button></div></div>
+      <p class="sub">고1부터 쌓인 담임·교과 선생님 의견입니다. 학년이 바뀌면 다음 담임 선생님께 함께 넘어갑니다(인계 파일).</p>
+      <div class="picker" style="margin-top:12px;flex-wrap:wrap"><label for="op-role" class="sub" style="margin:0">쓰는 사람</label>
+        <select id="op-role"><option>담임</option><option>교과 · 국어</option><option>교과 · 수학</option><option>교과 · 영어</option><option>교과 · 사회</option><option>교과 · 과학</option></select></div>
       <div class="evid" id="evid"></div>
-      <textarea id="op" aria-label="담임 의견"></textarea>
+      <textarea id="op" aria-label="새 의견" placeholder="2026학년도 2학기 의견을 적어 주세요."></textarea>
       <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px"><span class="saved" id="saved"></span><button class="btn" id="save" type="button">의견 저장</button></div>
+      <ol class="timeline" id="ops" style="margin-top:18px"></ol>
     </div>
     <div class="panel">
       <div class="sec-head" style="margin-bottom:12px"><h2>상담 기록</h2><button class="btn ghost" type="button" id="add-c">새 상담 적기</button></div>
@@ -277,7 +304,8 @@ textarea{width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;bor
   <div class="rep-grid">
     <div class="panel opts" id="opts">
       <h3 style="margin-bottom:6px">넣을 항목</h3>
-      <label><input type="checkbox" id="o-chart" checked>성적 흐름 그래프</label>
+      <label><input type="checkbox" id="o-chart" checked>모의고사 흐름 그래프</label>
+      <label><input type="checkbox" id="o-naesin">내신 흐름 그래프</label>
       <label><input type="checkbox" id="o-good" checked>잘하고 있는 점</label>
       <label><input type="checkbox" id="o-try" checked>함께 노력할 점</label>
       <label><input type="checkbox" id="o-home" checked>가정에서 도와주실 일</label>
@@ -315,6 +343,11 @@ function makeStudent(i) {
   return { no: i + 1, name: `가상학생 ${String(i + 1).padStart(2, '0')}`, mock, naesin, quad, sub, followDue: i % 9 === 2 ? 2 : (i % 11 === 5 ? -1 : null) };
 }
 const STUDENTS = Array.from({ length: 20 }, (_, i) => makeStudent(i));
+// 학년 전체(95명): 우리 반 20명 + 다른 반 75명(분포만)
+const MID_PCT = [98, 92.5, 83, 68.5, 50, 31.5, 17, 7.5, 2];        // 등급 → 백분위(등급 구간 가운데, 시안용 근사)
+const naesinAvg = (st, k) => st.naesin.reduce((p, a) => p + a[k], 0) / st.naesin.length;
+const mockPct = (st, t) => [0, 1].map(i => MID_PCT[st.mock[i][t] - 1]).concat([MID_PCT[Math.min(st.mock[4][t], st.mock[5][t]) - 1]]).reduce((p, c) => p + c, 0) / 3;
+const OTHERS = Array.from({ length: 75 }, () => ({ nae: clamp(2.9 + gauss() * 0.85, 1, 5), pct: clamp(52 + gauss() * 22, 1, 99) }));
 // 학년 중앙값(점선)
 const MED = SUBJ.map((_, s) => EXAMS.map((_, t) => { const v = STUDENTS.map(x => x.mock[s][t]).sort((a, b) => a - b); return (v[9] + v[10]) / 2; }));
 
@@ -450,7 +483,8 @@ function renderStudent() {
       <div class="g num" style="margin-top:6px">${g}<small> 등급</small></div><div style="margin-top:6px">${spark(st.mock[i], 120, 28)}</div></button>`;
   }).join('');
   $('#tiles').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => { subjIdx = +t.dataset.s; renderStudent(); }));
-  renderSwim(st); renderQuad(st); renderBullets(st); renderQs(st, a); renderOpinion(st, S); renderTimeline(st);
+  renderKpis(st); renderPos(st); renderMin(st);
+  renderSwim(st); renderQuad(st); renderBullets(st); renderQs(st, a); renderOpinion(st, S); renderTimeline(st); renderOps();
 }
 $('#who').addEventListener('change', e => { current = +e.target.value; renderStudent(); });
 
@@ -537,15 +571,106 @@ function renderQs(st, a) {
   $('#qs').innerHTML = qs.map(([t, q], i) => `<li><label for="q${i}"><input type="checkbox" id="q${i}"><span><span class="tag">${t}</span>${esc(q)}</span></label></li>`).join('');
 }
 
+function gradePos(st) {
+  const me = naesinAvg(st, 2), pop = STUDENTS.map(x => naesinAvg(x, 2)).concat(OTHERS.map(o => o.nae));
+  const better = pop.filter(v => v < me).length, ties = pop.filter(v => v === me).length;
+  const rank = better + Math.ceil(ties / 2), top = 100 * rank / pop.length;
+  const band = [10, 34, 66, 90, 100].findIndex(c => top <= c) + 1;
+  const mp = mockPct(st, 7), mpop = STUDENTS.map(x => mockPct(x, 7)).concat(OTHERS.map(o => o.pct));
+  return { me, rank, n: pop.length, top, band, mp, mrank: mpop.filter(v => v > mp).length + 1 };
+}
+function renderKpis(st) {
+  const g = gradePos(st), now = naesinAvg(st, 2), prev = naesinAvg(st, 1);
+  const kor = [0, 1, 2].map(i => st.naesin[i][2]).reduce((p, c) => p + c, 0) / 3, d = prev - now;
+  $('#s-kpis').innerHTML = [
+    ['내신 평균 · 고2 1학기', now.toFixed(2), '', `${d > 0 ? '▲' : d < 0 ? '▼' : ''} 지난 학기 ${prev.toFixed(2)}에서 ${Math.abs(d).toFixed(2)} ${d > 0 ? '좋아짐' : d < 0 ? '내려감' : '같음'}`],
+    ['국·수·영 내신 평균', kor.toFixed(2), '', '5등급제 · 학점 같다고 보고 계산(시안)'],
+    ['모의 국·수·탐 백분위 · 10월', g.mp.toFixed(1), '', `학년 95명 중 ${g.mrank}번째`],
+    ['내신 학년 위치', '상위 ' + g.top.toFixed(0), '%', `95명 중 ${g.rank}번째 · 5등급 비율로는 ${g.band}등급 구간`],
+  ].map(([t, v, u, c]) => `<div class="kpi"><span class="eyebrow">${t}</span><b class="num">${v}<small>${u}</small></b><span class="sub" style="display:block">${c}</span></div>`).join('');
+}
+function strip(vals, mine, classVals, lo, hi, fmt, label) {
+  // 왼쪽이 좋은 쪽. 같은 칸에 몰린 점은 위로 쌓는다.
+  const W = 560, L = 10, R = 10, rowH = 7, X = v => L + (W - L - R) * (v - lo) / (hi - lo);
+  const bins = {}, pts = vals.map((v, i) => { const b = Math.round(X(v) / 9); bins[b] = (bins[b] || 0) + 1; return { x: X(v), k: bins[b] - 1, v, cls: classVals.includes(i) }; });
+  const maxK = Math.max(...pts.map(p => p.k)), H = 30 + (maxK + 1) * rowH + 26, base = H - 26;
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><line x1="${L}" x2="${W - R}" y1="${base}" y2="${base}" stroke="var(--line)"/>`;
+  pts.forEach(p => o += `<circle cx="${p.x}" cy="${base - 5 - p.k * rowH}" r="3" fill="${p.cls ? 'var(--surface)' : 'var(--g6)'}" stroke="${p.cls ? 'var(--navy)' : 'none'}" stroke-width="1.4"/>`);
+  const mx = X(mine);
+  o += `<line x1="${mx}" x2="${mx}" y1="14" y2="${base}" stroke="var(--rose)" stroke-width="1.5"/><circle cx="${mx}" cy="${base}" r="6" fill="var(--rose)" stroke="var(--surface)" stroke-width="2"/>
+    <text x="${Math.min(Math.max(mx, 40), W - 40)}" y="10" text-anchor="middle" style="fill:var(--ink);font-weight:700">${fmt(mine)}</text>`;
+  [lo, (lo + hi) / 2, hi].forEach(v => o += `<text x="${X(v)}" y="${H - 8}" text-anchor="${v === lo ? 'start' : v === hi ? 'end' : 'middle'}">${fmt(v)}</text>`);
+  return o + '</svg>';
+}
+function renderPos(st) {
+  const g = gradePos(st), ci = STUDENTS.map((_, i) => i);
+  const nae = STUDENTS.map(x => naesinAvg(x, 2)).concat(OTHERS.map(o => o.nae));
+  const mp = STUDENTS.map(x => mockPct(x, 7)).concat(OTHERS.map(o => o.pct));
+  const bands = [10, 24, 32, 24, 10];
+  let acc = 0;
+  const bandBar = `<div style="display:flex;height:22px;border-radius:7px;overflow:hidden;margin:6px 0 2px;font-size:11px;font-weight:700">` + bands.map((b, i) => {
+    const from = acc; acc += b; const on = g.top > from && g.top <= acc;
+    return `<div style="width:${b}%;background:${on ? 'var(--rose)' : rColor(i + 1)};color:${on || i < 2 ? 'var(--gt-dark)' : 'var(--gt-light)'};display:flex;align-items:center;justify-content:center" data-tip="${i + 1}등급: 상위 ${from}~${acc}%">${i + 1}</div>`;
+  }).join('') + '</div>';
+  $('#pos').innerHTML = `<h3>내신 평균 석차등급 · 고2 1학기</h3>${strip(nae, g.me, ci, 1, 5, v => v.toFixed(1), '학년 내신 분포')}
+    <p class="sub" style="margin:0 0 4px">학년 95명 중 <b style="color:var(--ink)">${g.rank}번째 (상위 ${g.top.toFixed(0)}%)</b> · 5등급 비율(10·24·32·24·10%)에 대 보면</p>${bandBar}
+    <p class="sub" style="margin:2px 0 14px">과목별 석차등급의 평균으로 줄 세운 참고 위치입니다. 학교 공식 석차가 아닙니다.</p>
+    <h3>모의 국·수·탐 백분위 · 고2 10월</h3>${strip(mp.map(v => 100 - v), 100 - g.mp, ci, 0, 100, v => (100 - v).toFixed(0), '학년 모의 분포')}
+    <div class="legend"><span><i class="sq" style="background:var(--rose);border-radius:50%"></i>이 학생</span><span><i class="sq" style="background:var(--surface);border:1.5px solid var(--navy);border-radius:50%"></i>우리 반</span><span><i class="sq" style="background:var(--g6);border-radius:50%"></i>다른 반</span></div>`;
+}
+let MIN = { n: 2, k: 5 };
+function renderMin(st) {
+  const rules = [[2, 4], [2, 5], [2, 6], [3, 6], [3, 7], [3, 9]];
+  $('#min-pick').innerHTML = `<div class="seg-pick" style="display:flex;gap:6px;flex-wrap:wrap">` + rules.map(([n, k]) =>
+    `<button type="button" aria-pressed="${n === MIN.n && k === MIN.k}" data-n="${n}" data-k="${k}">${n}합 ${k}</button>`).join('') + '</div>';
+  $('#min-pick').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { MIN = { n: +b.dataset.n, k: +b.dataset.k }; renderMin(st); }));
+  let hits = 0;
+  const cells = EXAMS.map((e, t) => {
+    const g = [['국어', st.mock[0][t]], ['수학', st.mock[1][t]], ['영어', st.mock[2][t]], ['탐구', Math.min(st.mock[4][t], st.mock[5][t])]].sort((a, b) => a[1] - b[1]);
+    const pick = g.slice(0, MIN.n), sum = pick.reduce((p, c) => p + c[1], 0), ok = sum <= MIN.k;
+    if (t >= 5 && ok) hits++;
+    return `<div class="${ok ? 'ok' : ''}" data-tip="${e[0]} ${e[1]}월: ${pick.map(x => x[0] + ' ' + x[1]).join(' + ')} = ${sum}<br>${ok ? '충족' : '미충족'}"><span>${e[0] === '고2' ? '' : '고1 '}${e[1]}월</span><b>${ok ? '✓' : '✗'}</b>${sum}</div>`;
+  });
+  $('#minr').innerHTML = `<div class="mins">${cells.join('')}</div><p style="margin:10px 0 0;font-size:15px"><b>${MIN.n}합 ${MIN.k}</b>: 최근 3회 중 <b style="color:${hits >= 2 ? 'var(--navy)' : 'var(--rose)'}">${hits}회 충족</b></p>
+    <p class="sub">국·수·영·탐(좋은 과목 1개) 중 좋은 ${MIN.n}과목 등급 합. 대학마다 계산법(탐구 2과목 평균, 한국사 등)이 달라 지원 대학 요강으로 다시 확인합니다.</p>`;
+}
+const OPLOG = {};
+function opLog(i) {
+  if (!OPLOG[i]) OPLOG[i] = i === 6 ? [
+    { when: '2026 1학기', role: '교과 · 영어', who: '가상교사 박', text: '듣기는 거의 실수가 없음. 서술형 영작에서 시제 일치를 자주 놓쳐 따로 연습지를 주었음.' },
+    { when: '2026 1학기', role: '담임', who: '가상교사 이', text: '학급 부반장. 수학 시험 뒤 "아는 건데 틀렸다"는 말을 자주 함. 검토 습관 지도 필요.' },
+    { when: '2026 1학기', role: '교과 · 수학', who: '가상교사 최', text: '개념 이해는 좋으나 계산 단계에서 부호 실수가 반복됨. 풀이를 끝까지 쓰게 하는 중.' },
+    { when: '2025 2학기', role: '담임', who: '가상교사 정', text: '2학기 들어 영어 성적이 오름. 이공계 진로를 생각하기 시작함.' },
+    { when: '2025 1학기', role: '담임', who: '가상교사 정', text: '성실하고 조용한 편. 국어 비문학 독해 시간이 부족하다고 함.' },
+  ] : [
+    { when: '2026 1학기', role: '담임', who: '가상교사 이', text: '학기 초 적응 양호. 2학기 진로 상담 예정.' },
+    { when: '2025 2학기', role: '담임', who: '가상교사 정', text: '꾸준히 성실함.' },
+  ];
+  return OPLOG[i];
+}
+let OPF = 'all';
+function renderOps() {
+  const list = opLog(current).filter(o => OPF === 'all' || (OPF === '담임' ? o.role === '담임' : o.role !== '담임'));
+  $('#ops').innerHTML = list.map(o => `<li><div class="when">${esc(o.when)} · ${esc(o.who)}</div><span class="who-chip ${o.role === '담임' ? 'hr' : 'sb'}">${esc(o.role)}</span>
+    <span style="color:var(--ink-2)">${esc(o.text)}</span></li>`).join('') || '<li>아직 의견이 없습니다.</li>';
+}
+document.querySelectorAll('#op-filter button').forEach(b => b.addEventListener('click', () => {
+  OPF = b.dataset.f; document.querySelectorAll('#op-filter button').forEach(x => x.setAttribute('aria-selected', x === b)); renderOps();
+}));
 const OPS = {};
 function renderOpinion(st, S) {
   const facts = [S.good, S.watch].concat(SUBJ.map((s, i) => S.a.delta[i] > 0 ? `${s} 지난 시험보다 ${S.a.delta[i]}등급 상승` : null).filter(Boolean)).slice(0, 5);
   $('#evid').innerHTML = facts.map(f => `<button type="button" data-t="${esc(f)}">+ ${esc(f.length > 34 ? f.slice(0, 33) + '…' : f)}</button>`).join('');
-  $('#op').value = OPS[current] ?? (current === 6 ? '영어는 고2 들어 꾸준히 올라 10월 2등급을 받았고, 듣기와 읽기가 특히 안정적입니다.\n수학은 아는 문제를 놓치는 경우가 있어, 틀린 쉬운 문항을 다시 풀며 실수인지 개념인지 함께 확인하기로 했습니다.' : '');
+  $('#op').value = '';
   $('#saved').textContent = '';
   $('#evid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const t = $('#op'); t.value += (t.value && !t.value.endsWith('\n') ? '\n' : '') + '· ' + b.dataset.t + '\n'; t.focus(); }));
 }
-$('#save').addEventListener('click', () => { OPS[current] = $('#op').value; $('#saved').textContent = '저장했습니다 (시안이라 이 화면에만 보관)'; });
+$('#save').addEventListener('click', () => {
+  const text = $('#op').value.trim(); if (!text) { $('#saved').textContent = '의견을 먼저 적어 주세요'; return; }
+  const role = $('#op-role').value;
+  opLog(current).unshift({ when: '2026 2학기', role, who: role === '담임' ? '가상교사 이(나)' : '가상교사(나)', text });
+  OPS[current] = text; $('#op').value = ''; $('#saved').textContent = '저장했습니다 (시안이라 이 화면에만 보관)'; renderOps();
+});
 
 function renderTimeline(st) {
   const items = [
@@ -571,18 +696,29 @@ function reportChart(st) {
   });
   return o + '</svg>';
 }
+function naesinChart(st) {
+  const W = 670, H = 130, L = 40, R = 90, T = 14, B = 26, X = k => L + (W - L - R) * k / 2, Y = g => T + (H - T - B) * (g - 1) / 4;
+  const v = [0, 1, 2].map(k => naesinAvg(st, k));
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="내신 평균 석차등급 흐름">`;
+  [1, 3, 5].forEach(g => o += `<line x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}" stroke="#eeebf1"/><text x="${L - 8}" y="${Y(g) + 4}" text-anchor="end">${g}</text>`);
+  o += `<path d="${v.map((g, k) => (k ? 'L' : 'M') + X(k) + ',' + Y(g)).join('')}" fill="none" stroke="#c23e70" stroke-width="2"/>`;
+  v.forEach((g, k) => o += `<circle cx="${X(k)}" cy="${Y(g)}" r="5" fill="#c23e70"/><text x="${X(k)}" y="${Y(g) - 10}" text-anchor="middle" style="fill:#1a2140;font-weight:700">${g.toFixed(2)}</text><text x="${X(k)}" y="${H - 6}" text-anchor="middle">${SEMS[k]}</text>`);
+  return o + '</svg>';
+}
 function renderReport() {
   const st = STUDENTS[current], S = summaryOf(st), a = S.a, on = id => $('#' + id).checked;
   const goods = [S.good, `${a.best[0]} 최근 ${a.best[1]}등급으로 강점 과목입니다.`, '모의고사 8회를 한 번도 빠지지 않고 응시했습니다.'];
   const tries = a.slips.length ? [`${a.slips.join('·')}: 아는 문제를 놓치는 경우가 있어, 틀린 쉬운 문항을 다시 풀어 보는 습관을 들이기로 했습니다.`, '시험 마지막 5분은 답안 표기와 계산을 다시 확인하는 시간으로 씁니다.']
             : a.deeps.length ? [`${a.deeps.join('·')}: 어려운 문항에서 막히는 단계를 찾아, 개념을 다시 정리하기로 했습니다.`, '한 주에 두 문제씩 풀이 과정을 끝까지 써 보는 연습을 합니다.']
             : ['지금의 공부 리듬을 기말까지 이어 갑니다.', '과목별로 범위 계획표를 먼저 만들어 봅니다.'];
-  const note = OPS[current] ?? $('#op').value ?? '';
+  const lastHr = opLog(current).find(o => o.role === '담임');
+  const note = OPS[current] ?? (current === 6 ? '영어는 고2 들어 꾸준히 올라 10월 2등급을 받았고, 듣기와 읽기가 특히 안정적입니다.\n수학은 아는 문제를 놓치는 경우가 있어, 틀린 쉬운 문항을 다시 풀며 실수인지 개념인지 함께 확인하기로 했습니다.' : (lastHr ? lastHr.text : ''));
   $('#paper').innerHTML = `
     <div class="p-top"><div><div class="k">2026학년도 2학기 · 성장 리포트</div><h4>${esc(st.name)}</h4></div>
       <div class="who">가상고등학교 2학년 1반 ${st.no}번<br>2026년 11월 28일 · 담임 가상교사</div></div>
     <p class="lead">${esc(S.good)} ${a.slips.length || a.deeps.length ? '다음 시험에서는 ' + (a.slips.length ? '아는 문제를 끝까지 지키는 것' : '어려운 문항에서 한 단계 더 나아가는 것') + '을 함께 목표로 삼았습니다.' : '지금처럼 꾸준히 이어 가는 것이 목표입니다.'}</p>
     ${on('o-chart') ? `<div class="p-sec"><h5>모의고사 흐름 (고1 3월 ~ 고2 10월, 위쪽이 1등급)</h5>${reportChart(st)}<p style="font-size:12px;color:#868aa2;margin:4px 0 0">국어·수학·영어만 실었습니다. 내신 석차등급은 학교 성적표를 함께 보아 주세요.</p></div>` : ''}
+    ${on('o-naesin') ? `<div class="p-sec"><h5>내신 평균 석차등급 흐름 (5등급제, 위쪽이 1등급)</h5>${naesinChart(st)}</div>` : ''}
     ${on('o-good') || on('o-try') ? `<div class="p-sec cols">
       ${on('o-good') ? `<div><h5>잘하고 있는 점</h5><ul class="good">${goods.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       ${on('o-try') ? `<div><h5>함께 노력할 점</h5><ul class="try">${tries.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
