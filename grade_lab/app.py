@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
+import naesin_view  # noqa: E402
 import store  # noqa: E402
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
@@ -179,6 +180,63 @@ def diag_card(sd):
             f"{difficulty_svg(prof)}{gaps}{sub}</div>")
 
 
+def _g(v):
+    return "—" if v is None else f"{v:g}"
+
+
+def naesin_html(con, uid, mock_exams):
+    sems = naesin_view.student_naesin(con, uid)
+    if not sems:
+        return "<div class='placeholder'>저장된 내신 자료가 없습니다. 나이스 '전과목 성적 일람표' 엑셀을 넣으면 학기별로 보입니다.</div>"
+    cards = ""
+    for S in sems:
+        rounds = sorted({k for r in S["subjects"] for k in r["rounds"]})
+        head = "".join(f"<th>지필 {k}회</th>" for k in rounds)
+        head += "<th>학기 합계</th><th>원점수</th><th>성취도</th><th>석차등급<br><span style='font-weight:400'>(수강자)</span></th>" if S["has_final"] else ""
+        trs = ""
+        for r in S["subjects"]:
+            tds = "".join(f"<td>{_g(r['rounds'].get(k))}</td>" for k in rounds)
+            if S["has_final"]:
+                if "total" in r:
+                    grade = ("<span class='na'>없음(체육·예술)</span>" if r["pe_arts"]
+                             else f"<b>{r['grade']}</b> <span class='na'>({r['takers']})</span>")
+                    tds += f"<td>{r['sum']:.2f}</td><td>{r['total']}</td><td>{r['achievement']}</td><td>{grade}</td>"
+                else:
+                    tds += "<td colspan=4 class='na'>학기말 자료 없음</td>"
+            trs += f"<tr><td class='l'>{E(r['subject'])} <span class='na'>{r['credits'] or ''}학점</span></td>{tds}</tr>"
+        foot = (f"<p class='sub' style='margin:8px 0 0'>학점을 반영한 평균 석차등급: <b>{S['weighted_grade']:.2f}</b> (체육·예술 제외)</p>"
+                if S.get("weighted_grade") else
+                "<p class='sub' style='margin:8px 0 0'>학기말 자료가 아직 없어 지필 점수만 보입니다.</p>")
+        cards += (f"<div class='card' style='grid-column:1/-1'><b>{E(S['label'])}</b> <span class='na'>({S['year']}학년도)</span>"
+                  f"<div style='overflow-x:auto;margin-top:6px'><table style='font-size:13px'><tr><th class='l'>과목</th>{head}</tr>{trs}</table></div>{foot}</div>")
+    # 나란히 보기
+    sb = naesin_view.side_by_side(sems, mock_exams)
+    per = sb["periods"]
+    head = "".join(f"<th>{y % 100}년 {sem}학기</th>" for y, sem in per)
+    trs = ""
+    for area in insights.AREAS:
+        row = sb["table"].get(area)
+        if not row:
+            continue
+        tds = ""
+        for p in per:
+            c = row.get(p)
+            if not c:
+                tds += "<td class='na'>—</td>"
+                continue
+            nae = "<br>".join(f"<b>{g}</b> <span class='na' style='font-size:11px'>{E(sj)}</span>" for sj, g, _ in c["naesin"]) or "<span class='na'>—</span>"
+            mk = " · ".join(f"{m}월 {g}" for m, g in c["mock"]) or "—"
+            tds += f"<td><div style='font-size:12px;color:var(--muted)'>내신</div>{nae}<div style='font-size:12px;color:var(--muted);margin-top:4px'>모의</div><span style='font-size:12px'>{mk}</span></td>"
+        trs += f"<tr><td class='l'>{area}</td>{tds}</tr>"
+    side = (f"<div class='card' style='grid-column:1/-1'><b>내신과 모의고사 나란히</b>"
+            f"<p class='sub' style='margin:0'>같은 학기끼리 위아래로만 놓았습니다. 내신은 5등급(우리 학교 수강자 안의 위치), "
+            f"모의고사는 9등급(전국 응시자 안의 위치)이라 숫자를 직접 비교하지 않습니다.</p>"
+            f"<div style='overflow-x:auto;margin-top:6px'><table style='font-size:13px'><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div></div>")
+    note = ("<p class='sub'>성취도와 석차등급은 일람표의 학기 합계로 이 프로그램이 계산한 값입니다. 계산 규칙(교육청 지침 기준, "
+            "석차를 원점수로 매기는 것은 가정)이 학교 규정과 다르면 나이스 성적표 값이 맞습니다. 체육·예술은 3단계 성취도(가정)로만 표시합니다.</p>")
+    return note + f"<div class='grid'>{cards}{side}</div>"
+
+
 def view_home(con):
     rows = insights.classes(con)
     if not rows:
@@ -304,7 +362,7 @@ def view_student(con, uid):
             "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 저장된 같은 학년 학생들의 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가라 등급의 뜻이 다릅니다.</p>"
             f"<div class='grid'>{charts}</div>"
             f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
-            "<h2><span class='no'>5</span>내신</h2><div class='placeholder'>내신 자료가 들어오면 이 자리에 학기별 성취도·석차등급을 모의고사와 같은 시간 순서로 나란히 보여 줍니다. (섞지 않고 위아래로 비교)</div>"
+            f"<h2><span class='no'>5</span>내신</h2>{naesin_html(con, uid, ex)}"
             "<h2><span class='no'>6</span>담임 의견 · 상담 기록</h2><div class='placeholder'>다음 단계에서 추가합니다. 근거 숫자를 옆에 두고 직접 쓰고, 학생·학부모용으로 출력할 수 있게 합니다.</div>")
     crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a> › {E(pf['name'])}"
     return page(pf["name"], body, crumb)

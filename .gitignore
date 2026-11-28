@@ -11,3 +11,8 @@ grade_lab/local_data/
 *.db
 *.sqlite
 
+
+# 실제 성적 일람표(엑셀)도 올리지 않는다
+*.xlsx
+*.xls
+*.csv.real

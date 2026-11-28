@@ -99,7 +99,8 @@ class Screens(unittest.TestCase):
         self.assertEqual(cls.count("<td class='l'><a href='/student?uid="), 20)   # 반 표에 20명
         uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
         card = app.view_student(self.con, uid)
-        for part in ("눈에 띄는 점", "모의고사 성장 추이", "세부영역", "고2 10월", "고1 3월"):
+        for part in ("눈에 띄는 점", "모의고사 성장 추이", "세부영역", "고2 10월", "고1 3월",
+                     "내신과 모의고사 나란히", "학점을 반영한 평균 석차등급", "학기말 자료가 아직 없어"):
             self.assertIn(part, card)
 
     def test_promotion_history_on_card(self):

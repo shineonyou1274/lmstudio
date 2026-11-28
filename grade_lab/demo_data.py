@@ -82,8 +82,57 @@ def build(db_path=DEMO_DB) -> Path:
                                        f"demo-{year}-{month}")
             assert not rep["held"], rep["held"]
             t += 1
+    add_naesin(con, people, seats, rng)
     con.close()
     return db_path
+
+
+# 가상 내신 과목: (과목, 학점, 영역)
+NAESIN_SUBJECTS = {
+    (2025, 1): [("공통국어1", 4, "국어"), ("공통수학1", 4, "수학"), ("공통영어1", 4, "영어"), ("한국사1", 3, "한국사"),
+                ("통합사회1", 4, "사회탐구"), ("통합과학1", 4, "과학탐구"), ("체육1", 2, None)],
+    (2025, 2): [("공통국어2", 4, "국어"), ("공통수학2", 4, "수학"), ("공통영어2", 4, "영어"), ("한국사2", 3, "한국사"),
+                ("통합사회2", 4, "사회탐구"), ("통합과학2", 4, "과학탐구"), ("체육2", 2, None)],
+    (2026, 1): [("문학", 4, "국어"), ("대수", 4, "수학"), ("영어Ⅰ", 4, "영어"), ("세계사", 3, "사회탐구"),
+                ("사회와 문화", 3, "사회탐구"), ("물리학", 3, "과학탐구"), ("화학", 3, "과학탐구"), ("운동과 건강", 2, None)],
+    (2026, 2): [("독서와 작문", 4, "국어"), ("미적분Ⅰ", 4, "수학"), ("영어Ⅱ", 4, "영어"), ("세계시민과 지리", 3, "사회탐구"),
+                ("생명과학", 3, "과학탐구"), ("지구과학", 3, "과학탐구")],
+}
+
+
+def add_naesin(con, people, seats, rng):
+    """가상 내신: 학기마다 지필 1·2회와 학기말(합계). 2026학년도 2학기는 지필 1회(중간)까지만."""
+    t = 0
+    for (year, sem), subjects in NAESIN_SUBJECTS.items():
+        rounds = [1] if (year, sem) == (2026, 2) else [1, 2]
+        scores = {}
+        for p, person in enumerate(people):
+            lv = person["ability"] + person["growth"] * t
+            sci = rng.random() < 0.5            # 과학 선택 과목은 둘 중 하나만 듣는다
+            for name, cr, area in subjects:
+                if name in ("화학", "지구과학") and sci or name in ("물리학", "생명과학") and not sci:
+                    continue
+                skill = person["skill"].get(area, 0) if area else 0
+                rs = [max(0, min(100, round(72 + 13 * (lv + skill) + rng.gauss(0, 7)))) for _ in rounds]
+                perf = max(0.4, min(1.0, 0.86 + 0.05 * lv + rng.gauss(0, 0.05)))
+                scores[(p, name)] = (rs, round(0.3 * rs[0] + 0.3 * rs[-1] + 40 * perf, 2))
+        kinds = [("지필", r) for r in rounds] + ([("학기말", None)] if len(rounds) == 2 else [])
+        for kind, rnd in kinds:
+            studs = []
+            for p, person in enumerate(people):
+                g, c, n = seats[(year, p)]
+                sc = {}
+                for name, cr, area in subjects:
+                    if (p, name) in scores:
+                        rs, fin = scores[(p, name)]
+                        sc[name] = float(rs[rnd - 1]) if kind == "지필" else fin
+                studs.append({"class": c, "number": n, "name": person["name"], "row": len(studs) + 6, "scores": sc})
+            res = {"meta": {"school_year": year, "semester": sem, "grade": seats[(year, 0)][0], "kind": kind, "round": rnd},
+                   "subjects": [{"name": nm, "credits": cr} for nm, cr, _ in subjects], "students": studs, "problems": []}
+            rep = store.import_ilram(con, res, f"demo-naesin-{year}-{sem}-{kind}{rnd or ''}.xlsx",
+                                     f"demo-naesin-{year}-{sem}-{kind}{rnd}")
+            assert not rep["held"], rep["held"][:3]
+        t += 2
 
 
 if __name__ == "__main__":

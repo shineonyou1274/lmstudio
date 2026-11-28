@@ -1,0 +1,108 @@
+"""저장된 내신 일람표로 학생의 학기별 성적을 만든다. AI는 쓰지 않는다.
+
+일람표 '학기말'에는 과목별 환산 합계(소수 둘째 자리)만 있다. 그래서 이 프로그램이
+  원점수(합계를 정수로 반올림) · 성취도(A~E) · 석차등급(5등급, 그 학년 수강자 안에서)
+을 naesin.py의 규칙(교육청 지침 기준, 확인 상태는 rules에 기록)으로 계산한다.
+나이스 성적표 값과 다르면 나이스가 맞다. 화면에 '이 프로그램이 계산한 값'이라고 밝힌다.
+
+체육·예술 과목은 석차등급을 내지 않고 성취도를 3단계(A 80 이상, B 60 이상, C)로 매긴다(가정, 학교 규정 확인 필요).
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+
+import naesin
+from naesin import D, round_half_up
+
+PE_ARTS = ("체육", "운동", "스포츠", "음악", "미술", "연극", "예술")
+AREA_KEYS = [("국어", ("국어", "문학", "독서", "화법", "작문", "언어", "매체")),
+             ("수학", ("수학", "대수", "기하", "미적분", "확률", "통계")),
+             ("영어", ("영어",)),
+             ("한국사", ("한국사",)),
+             ("사회", ("사회", "지리", "역사", "세계사", "윤리", "정치", "경제", "법", "동아시아")),
+             ("과학", ("과학", "물리", "화학", "생명", "지구"))]
+
+
+def is_pe_arts(subject: str) -> bool:
+    return any(k in subject for k in PE_ARTS)
+
+
+def area_of(subject: str) -> str | None:
+    if "한국사" in subject:
+        return "한국사"
+    for area, keys in AREA_KEYS:
+        if area != "한국사" and any(k in subject for k in keys):
+            return area
+    return None
+
+
+class NaesinCache:
+    def __init__(self, con, rules=None):
+        self.con, self.rules, self._rank = con, rules or naesin.DEFAULT_RULES, {}
+
+    def ranks(self, nid, subject):
+        """그 학기말·과목 수강자 전체의 석차등급(원점수 기준)."""
+        k = (nid, subject)
+        if k not in self._rank:
+            rnd = self.rules["total_rounding"]
+            tot = {u: round_half_up(D(sc), int(rnd["places"])) for u, sc in self.con.execute(
+                "SELECT uid, score FROM naesin_scores WHERE nexam_id=? AND subject=?", (nid, subject))}
+            self._rank[k] = (naesin.rank_grades(tot, self.rules), len(tot))
+        return self._rank[k]
+
+
+def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
+    """학기별: 과목마다 지필 회차 점수, 학기 합계, 원점수, 성취도, 석차등급, 수강자수."""
+    cache = cache or NaesinCache(con)
+    rules = cache.rules
+    rows = con.execute(
+        "SELECT e.nexam_id, e.school_year, e.semester, e.grade, e.kind, e.round, s.subject, s.credits, s.score "
+        "FROM naesin_scores s JOIN naesin_exams e USING (nexam_id) WHERE s.uid=? "
+        "ORDER BY e.school_year, e.semester", (uid,)).fetchall()
+    sems = {}
+    for nid, y, sem, g, kind, rnd, subj, cr, score in rows:
+        S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
+                                       "subjects": {}, "has_final": False})
+        r = S["subjects"].setdefault(subj, {"subject": subj, "credits": cr, "area": area_of(subj), "rounds": {},
+                                            "pe_arts": is_pe_arts(subj)})
+        if kind == "지필":
+            r["rounds"][rnd] = score
+        else:
+            S["has_final"] = True
+            total = round_half_up(D(score), int(rules["total_rounding"]["places"]))
+            r["sum"], r["total"] = score, total
+            if r["pe_arts"]:
+                r["achievement"] = "A" if total >= 80 else ("B" if total >= 60 else "C")
+            else:
+                r["achievement"] = naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60})
+                rk, n = cache.ranks(nid, subj)
+                r["grade"], r["rank"], r["ties"], r["takers"] = rk[uid]["grade"], rk[uid]["rank"], rk[uid]["ties"], n
+    out = []
+    for key in sorted(sems):
+        S = sems[key]
+        S["subjects"] = sorted(S["subjects"].values(), key=lambda r: ([a for a, _ in AREA_KEYS].index(r["area"])
+                                                                      if r["area"] else 9, r["subject"]))
+        graded = [r for r in S["subjects"] if r.get("grade")]
+        cr = sum(r["credits"] or 0 for r in graded)
+        S["weighted_grade"] = sum(r["grade"] * (r["credits"] or 0) for r in graded) / cr if cr else None
+        out.append(S)
+    return out
+
+
+def side_by_side(naesin_sems: list[dict], mock_exams: list[dict]) -> dict:
+    """영역별로 학기마다 내신 석차등급과 같은 학기 모의고사 등급을 나란히(섞지 않고) 놓는다.
+    모의고사는 3~7월 시험을 1학기, 8~2월 시험을 2학기로 본다."""
+    periods = sorted({(s["year"], s["semester"]) for s in naesin_sems} |
+                     {(e["year"], 1 if 3 <= e["month"] <= 7 else 2) for e in mock_exams})
+    table = defaultdict(dict)
+    for s in naesin_sems:
+        for r in s["subjects"]:
+            if r["area"] and r.get("grade"):
+                table[r["area"]].setdefault((s["year"], s["semester"]), {"naesin": [], "mock": []})["naesin"].append(
+                    (r["subject"], r["grade"], r.get("achievement")))
+    for e in mock_exams:
+        p = (e["year"], 1 if 3 <= e["month"] <= 7 else 2)
+        for area, a in e["areas"].items():
+            if a.get("grade") is not None:
+                table[area].setdefault(p, {"naesin": [], "mock": []})["mock"].append((e["month"], a["grade"]))
+    return {"periods": periods, "table": dict(table)}

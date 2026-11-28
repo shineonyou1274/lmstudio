@@ -5,7 +5,8 @@
 
 실행 (선생님 PC, 프로젝트 폴더에서):
   python grade_lab\\store.py roster 2026 명부2026.csv      그해 학년 명부 넣기 (학번, 이름 / 선택: 이전학번)
-  python grade_lab\\store.py import 통지표.pdf              모의고사 성적통지표 넣기
+  python grade_lab\\store.py import 통지표.pdf              모의고사 성적통지표(PDF) 넣기
+  python grade_lab\\store.py import 일람표.xlsx             내신 전과목 성적 일람표(엑셀, 지필 회차·학기말) 넣기
   python grade_lab\\store.py link 2026 2103 2025-0007      명부에서 자동으로 못 이은 학생을 직접 잇기
   python grade_lab\\store.py status                        저장된 시험·인원 요약 (이름 없음)
   --db 경로   를 붙이면 다른 저장 파일을 쓴다. 기본: 프로그램 폴더 옆의 성적자료\\school.db
@@ -85,6 +86,17 @@ CREATE TABLE IF NOT EXISTS mock_items (
   exam_id TEXT NOT NULL, uid TEXT NOT NULL, subject TEXT NOT NULL, item_no INTEGER NOT NULL,
   answer TEXT, key TEXT, ok INTEGER, band TEXT,
   PRIMARY KEY (exam_id, uid, subject, item_no)
+);
+CREATE TABLE IF NOT EXISTS naesin_exams (      -- 내신: 지필 회차 또는 학기말
+  nexam_id TEXT PRIMARY KEY,           -- 예: 2026-1-고2-지필2, 2026-1-고2-학기말
+  school_year INTEGER NOT NULL, semester INTEGER NOT NULL, grade INTEGER NOT NULL,
+  kind TEXT NOT NULL, round INTEGER
+);
+CREATE TABLE IF NOT EXISTS naesin_scores (
+  nexam_id TEXT NOT NULL REFERENCES naesin_exams(nexam_id),
+  uid TEXT NOT NULL REFERENCES students(uid),
+  subject TEXT NOT NULL, credits INTEGER, score REAL NOT NULL,
+  PRIMARY KEY (nexam_id, uid, subject)
 );
 CREATE TABLE IF NOT EXISTS mock_supplement (
   exam_id TEXT NOT NULL, uid TEXT NOT NULL, subject TEXT NOT NULL, item_nos TEXT NOT NULL,
@@ -326,6 +338,72 @@ def import_pdf(con, pdf_path, replace=False) -> dict:
     return import_records(con, res, Path(pdf_path).name, hashlib.sha256(data).hexdigest(), replace)
 
 
+def nexam_id_of(meta: dict) -> str:
+    tail = f"지필{meta['round']}" if meta["kind"] == "지필" else "학기말"
+    return f"{meta['school_year']}-{meta['semester']}-고{meta['grade']}-{tail}"
+
+
+def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) -> dict:
+    """ilramphyo.read_xlsx 결과(학년 전체 일람표)를 저장한다. 검산 문제가 있으면 아무것도 저장하지 않는다."""
+    rep = {"exam_id": None, "saved": 0, "same": 0, "replaced": 0, "held": [], "file_problems": list(res["problems"]),
+           "seen_before": None}
+    prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
+    if prev:
+        rep["seen_before"] = prev[0]
+    if res["problems"] or not res.get("meta"):
+        return rep
+    m = res["meta"]
+    nid = nexam_id_of(m)
+    rep["exam_id"] = nid
+    con.execute("INSERT OR IGNORE INTO naesin_exams VALUES (?,?,?,?,?,?)",
+                (nid, m["school_year"], m["semester"], m["grade"], m["kind"], m["round"]))
+    cur = con.execute("INSERT INTO imports (file_name, file_hash, imported_at, exam_id, n_pages) VALUES (?,?,?,?,?)",
+                      (file_name, file_hash, datetime.now().isoformat(timespec="seconds"), nid, len(res["students"])))
+    credits = {s["name"]: s["credits"] for s in res["subjects"]}
+    for st in res["students"]:
+        where = f"{st['row']}행"
+        enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                          (m["school_year"], m["grade"], st["class"], st["number"])).fetchone()
+        if not enr:
+            rep["held"].append((where, f"{m['school_year']}학년도 명부에 {m['grade']}학년 {st['class']}반 {st['number']}번이 없음"))
+            continue
+        uid = enr[0]
+        if norm_name(enr[1]) != norm_name(st["name"]):
+            rep["held"].append((where, f"{m['grade']}학년 {st['class']}반 {st['number']}번: 일람표 이름과 명부 이름이 다름"))
+            continue
+        new = {k: v for k, v in st["scores"].items() if v is not None}
+        old = dict(con.execute("SELECT subject, score FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, uid)).fetchall())
+        if old == new:
+            rep["same"] += 1
+            continue
+        if old and not replace:
+            rep["held"].append((where, "이미 저장된 같은 시험 값과 다름 (바꾸려면 --replace)"))
+            continue
+        if old:
+            con.execute("DELETE FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, uid))
+            rep["replaced"] += 1
+        con.executemany("INSERT INTO naesin_scores VALUES (?,?,?,?,?)",
+                        [(nid, uid, k, credits[k], v) for k, v in new.items()])
+        rep["saved"] += 1
+    con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
+                (rep["saved"], rep["same"], len(rep["held"]), cur.lastrowid))
+    con.commit()
+    return rep
+
+
+def import_file(con, path, replace=False) -> dict:
+    """PDF(모의고사 통지표)와 엑셀(내신 일람표)을 확장자로 구분해 넣는다."""
+    path = Path(path)
+    if path.suffix.lower() == ".pdf":
+        return import_pdf(con, path, replace)
+    if path.suffix.lower() in (".xlsx", ".xlsm"):
+        import ilramphyo
+        res = ilramphyo.read_xlsx(path)
+        return import_ilram(con, res, path.name, hashlib.sha256(path.read_bytes()).hexdigest(), replace)
+    return {"exam_id": None, "saved": 0, "same": 0, "replaced": 0, "held": [],
+            "file_problems": [f"{path.name}: PDF(모의고사 통지표)나 엑셀(내신 일람표)만 넣을 수 있음"], "seen_before": None}
+
+
 def status(con) -> str:
     lines = ["[학생]"]
     for y, g, n in con.execute("SELECT school_year, grade, COUNT(*) FROM enrollments GROUP BY school_year, grade ORDER BY 1, 2"):
@@ -336,6 +414,9 @@ def status(con) -> str:
     lines.append("[모의고사]")
     for eid, n in con.execute("SELECT exam_id, COUNT(*) FROM mock_sheets GROUP BY exam_id ORDER BY exam_id"):
         lines.append(f"  {eid}: {n}명")
+    lines.append("[내신]")
+    for nid, n in con.execute("SELECT nexam_id, COUNT(DISTINCT uid) FROM naesin_scores GROUP BY nexam_id ORDER BY nexam_id"):
+        lines.append(f"  {nid}: {n}명")
     return "\n".join(lines)
 
 
@@ -346,7 +427,7 @@ def _report_import(rep) -> str:
     for msg in rep["file_problems"]:
         out.append(f"  파일 전체: {msg}")
     for pg, why in rep["held"]:
-        out.append(f"  {pg}쪽 보류: {why}")
+        out.append(f"  {pg}{'쪽' if isinstance(pg, int) else ''} 보류: {why}")
     return "\n".join(out)
 
 
@@ -370,7 +451,7 @@ def main(argv):
             print(f"  {hb} {nm}: {why}")
     elif cmd == "import":
         for p in argv[1:]:
-            print(_report_import(import_pdf(con, p, replace)))
+            print(_report_import(import_file(con, p, replace)))
     elif cmd == "link":
         uid = link(con, int(argv[1]), argv[2], argv[3] if len(argv) > 3 else "new")
         print(f"이었습니다: {argv[2]} → {uid}")
