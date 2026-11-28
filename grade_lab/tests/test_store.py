@@ -83,6 +83,50 @@ class Roster(unittest.TestCase):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM students").fetchone()[0], 5)
 
 
+class RosterAnyStart(unittest.TestCase):
+    """명부는 어느 학년부터, 어떤 순서로 넣어도 같은 학생으로 이어져야 한다."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.con = store.connect(Path(self.tmp.name) / "t.db")
+
+    def tearDown(self):
+        self.con.close()
+        self.tmp.cleanup()
+
+    def uid(self, year, hakbun):
+        r = self.con.execute("SELECT uid FROM enrollments WHERE school_year=? AND hakbun=?", (year, hakbun)).fetchone()
+        return r and r[0]
+
+    def test_start_at_grade2_then_add_grade1_and_grade3(self):
+        rep = store.import_roster(self.con, 2026, [R("2101", "가"), R("2102", "나"), R("2103", "다")])
+        self.assertEqual((rep["new"], rep["pending"]), (3, []))               # 앞뒤 명부가 없으면 이 학년부터 시작
+        self.assertTrue(self.uid(2026, "2101").startswith("2025-"))           # 2학년이므로 2025학년도 입학
+        # 나중에 지난해 1학년 명부를 넣음: '다'는 1학년 때 없었고(전입), '라'는 2학년이 되기 전에 떠남
+        rep = store.import_roster(self.con, 2025, [R("1201", "나"), R("1305", "가"), R("1110", "라")])
+        self.assertEqual((rep["linked"], rep["new"]), (2, 1))
+        self.assertEqual(self.uid(2025, "1305"), self.uid(2026, "2101"))
+        self.assertEqual(self.uid(2025, "1201"), self.uid(2026, "2102"))
+        # 다음 해 3학년 명부
+        rep = store.import_roster(self.con, 2027, [R("3101", "다"), R("3102", "가")])
+        self.assertEqual(rep["linked"], 2)
+        self.assertEqual(self.uid(2027, "3102"), self.uid(2025, "1305"))
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM students").fetchone()[0], 4)
+
+    def test_start_at_grade1(self):
+        rep = store.import_roster(self.con, 2026, [R("1101", "가"), R("1102", "나")])
+        self.assertEqual(rep["new"], 2)
+        self.assertTrue(self.uid(2026, "1101").startswith("2026-"))
+
+    def test_backward_same_names_wait_for_teacher(self):
+        store.import_roster(self.con, 2026, [R("2101", "김가"), R("2201", "김가")])
+        rep = store.import_roster(self.con, 2025, [R("1101", "김가"), R("1201", "김가")])
+        self.assertEqual(len(rep["pending"]), 2)
+        self.assertIn("여러 명", rep["pending"][0][2])
+        store.link(self.con, 2025, "1101", self.uid(2026, "2201"))
+        self.assertEqual(self.uid(2025, "1101"), self.uid(2026, "2201"))
+
+
 @unittest.skipUnless(HAVE, "pdfplumber가 설치되어 있지 않음")
 class ImportPdf(unittest.TestCase):
     def setUp(self):

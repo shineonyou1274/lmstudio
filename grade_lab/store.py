@@ -167,6 +167,18 @@ def _enroll(con, year, uid, g, c, n, hakbun, name):
     con.execute("DELETE FROM roster_pending WHERE school_year = ? AND hakbun = ?", (year, hakbun))
 
 
+def _roster_exists(con, year, grade) -> bool:
+    return con.execute("SELECT 1 FROM enrollments WHERE school_year=? AND grade=? LIMIT 1", (year, grade)).fetchone() is not None
+
+
+def _candidates(con, other_year, other_grade, name, year) -> list[str]:
+    """다른 해 명부에서 이름이 같고, 아직 올해 명부에 이어지지 않은 학생."""
+    taken = {u for (u,) in con.execute("SELECT uid FROM enrollments WHERE school_year=?", (year,)).fetchall()}
+    return [u for (u, nm) in con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=?",
+                                         (other_year, other_grade)).fetchall()
+            if norm_name(nm) == name and u not in taken]
+
+
 def import_roster(con, year: int, rows: list[dict]) -> dict:
     """그해 명부를 넣는다. 같은 명부를 다시 넣어도 결과가 같다."""
     rep = {"new": 0, "linked": 0, "already": 0, "pending": []}
@@ -190,25 +202,35 @@ def import_roster(con, year: int, rows: list[dict]) -> dict:
                 why = f"이전학번 {r['prev_hakbun']}의 이름이 다름"
             else:
                 uid = prev[0]
-        elif g == 1:
-            uid = _next_uid(con, year)
-            con.execute("INSERT INTO students VALUES (?,?,?,?)", (uid, name, year, datetime.now().isoformat(timespec="seconds")))
-            rep["new"] += 1
-            created = True
         else:
-            # 작년 한 학년 아래 명부에서 같은 이름을 찾는다. 딱 한 명일 때만 잇는다.
-            cands = [u for (u, nm) in con.execute(
-                "SELECT uid, name FROM enrollments WHERE school_year=? AND grade=?", (year - 1, g - 1)).fetchall()
-                if norm_name(nm) == name]
-            taken = {u for (u,) in con.execute("SELECT uid FROM enrollments WHERE school_year=?", (year,)).fetchall()}
-            cands = [u for u in cands if u not in taken]
+            # 앞뒤 해 명부와 이름으로 잇는다. 어느 학년부터, 어떤 순서로 넣어도 된다.
+            #  - 작년(한 학년 아래) 명부가 있으면 거기서 찾는다.
+            #  - 작년 명부가 없거나 거기서 못 찾았고 내년(한 학년 위) 명부가 있으면 거기서 찾는다(나중에 지난 명부를 넣는 경우).
+            #  - 앞뒤 명부가 모두 없으면 이 학년부터 시작하는 학생으로 새로 등록한다.
+            # 같은 이름이 둘 이상이면 자동으로 잇지 않는다.
             same_now = sum(1 for x in rows if norm_name(x["name"]) == name and parse_hakbun(x["hakbun"])[0] == g)
-            if len(cands) == 1 and same_now == 1:
-                uid = cands[0]
-            elif not cands:
+            prev_exists = g > 1 and _roster_exists(con, year - 1, g - 1)
+            next_exists = _roster_exists(con, year + 1, g + 1)
+            prev_c = _candidates(con, year - 1, g - 1, name, year) if prev_exists else []
+            next_c = _candidates(con, year + 1, g + 1, name, year) if next_exists else []
+            if (prev_c or next_c) and same_now > 1:
+                why = "같은 이름이 여러 명 → 이전학번 열을 채우거나 link로 직접 잇기"
+            elif len(prev_c) == 1:
+                uid = prev_c[0]
+            elif len(prev_c) > 1:
+                why = "작년 명부에 같은 이름이 여러 명 → 이전학번 열을 채우거나 link로 직접 잇기"
+            elif len(next_c) == 1:
+                uid = next_c[0]
+            elif len(next_c) > 1:
+                why = "다음 해 명부에 같은 이름이 여러 명 → link로 직접 잇기"
+            elif prev_exists:
                 why = "작년 명부에서 같은 이름을 찾지 못함 (전입생이면 link로 새로 등록)"
             else:
-                why = "같은 이름이 여러 명 → 이전학번 열을 채우거나 link로 직접 잇기"
+                entry = year - (g - 1)
+                uid = _next_uid(con, entry)
+                con.execute("INSERT INTO students VALUES (?,?,?,?)", (uid, name, entry, datetime.now().isoformat(timespec="seconds")))
+                rep["new"] += 1
+                created = True
         if uid:
             if not created:
                 rep["linked"] += 1

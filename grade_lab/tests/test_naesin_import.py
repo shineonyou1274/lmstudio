@@ -105,9 +105,7 @@ class ReadIlram(unittest.TestCase):
                                         {"hakbun": "2102", "name": "가상나", "prev_hakbun": ""},
                                         {"hakbun": "2201", "name": "가상다", "prev_hakbun": ""},
                                         {"hakbun": "2202", "name": "다른이름", "prev_hakbun": ""}])
-        # 명부는 2학년인데 1학년 명부가 없어 모두 '확인 필요' → 직접 새로 등록
-        for hb in ("2101", "2102", "2201", "2202"):
-            store.link(con, 2026, hb, "new")
+
         rep = store.import_file(con, self.d / "a.xlsx")
         self.assertEqual((rep["saved"], len(rep["held"])), (3, 1))        # 이름이 다른 학생은 보류
         self.assertIn("이름", rep["held"][0][1])

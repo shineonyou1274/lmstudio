@@ -37,7 +37,9 @@ class DifficultyProfile(unittest.TestCase):
         self.tmp.cleanup()
 
     def prof(self, con):
-        return diagnosis.difficulty_profile(diagnosis.ExamCache(con), "T", "수학", ["X"])
+        p = diagnosis.difficulty_profile(diagnosis.ExamCache(con), "T", "수학", ["X"])
+        con.close()
+        return p
 
     def test_easy_loss(self):
         # 나: 쉬운 문항 4개 틀림(8/12), 어려운 문항 다 맞힘(8/8). 같은 점수대: 쉬운 것 다 맞힘, 어려운 것 절반(4/8)
