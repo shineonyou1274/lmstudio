@@ -1,6 +1,8 @@
-"""담임 의견과 상담 기록. AI는 쓰지 않는다. 선생님이 직접 쓴다.
+"""담임·교과 의견과 상담 기록. AI는 쓰지 않는다. 선생님이 직접 쓴다.
 
-- 담임 의견: 학생·학년도·학기마다. 고쳐 쓸 때마다 새 판으로 저장하고 이전 판은 지우지 않는다(이력).
+- 의견: 학생·학년도·학기마다. 담임 의견(반에 하나)과 교과 의견(과목·선생님마다)이 있다.
+  고쳐 쓸 때마다 새 판으로 저장하고 이전 판은 지우지 않는다(이력). 누가 썼는지 남긴다.
+  학년이 바뀌어도 그대로 남아, 다음 담임이 학생 카드에서 이어 본다(따로 넘기지 않는다).
 - 상담 기록: 날짜, 대상(학생/학부모/학생과 학부모), 방법(대면/전화/기타), 주제, 내용, 약속한 것, 다음 확인일.
   지울 때는 바로 없애지 않고 '지운 것'으로 표시한다(실수로 지운 것을 되살릴 수 있게).
 """
@@ -28,8 +30,19 @@ METHODS = ("대면", "전화", "기타")
 MAX_LEN = 5000
 
 
+def _add_col(con, table, col, decl):
+    if col not in {r[1] for r in con.execute(f"PRAGMA table_info({table})")}:
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+
 def ensure(con):
     con.executescript(SCHEMA)
+    # 교내 공유 이전에 만든 저장 파일에도 '누가 썼는지' 칸을 더한다(이전 글은 담임 의견, 쓴 사람 모름)
+    _add_col(con, "opinions", "kind", "TEXT NOT NULL DEFAULT '담임'")
+    _add_col(con, "opinions", "subject", "TEXT NOT NULL DEFAULT ''")
+    _add_col(con, "opinions", "author_id", "INTEGER")
+    _add_col(con, "counsels", "author_id", "INTEGER")
+    con.commit()
 
 
 def now():
@@ -61,36 +74,66 @@ def _day(s, required=True):
         raise ValueError(f"날짜 형식이 아닙니다: {s!r} (예: 2026-11-28)")
 
 
-# ---------- 담임 의견 ----------
+# ---------- 의견 ----------
 
-def save_opinion(con, uid, year, semester, text) -> int | None:
+KINDS = ("담임", "교과")
+
+
+def _who(kind, subject, author_id):
+    """같은 의견으로 이어지는 범위: 담임 의견은 반에 하나(담임이 바뀌어도 이어 씀), 교과 의견은 과목·선생님마다."""
+    if kind == "담임":
+        return "kind='담임'", ()
+    return "kind='교과' AND subject=? AND author_id IS ?", (subject or "", author_id)
+
+
+def save_opinion(con, uid, year, semester, text, kind="담임", subject="", author_id=None) -> int | None:
     """새 판으로 저장한다. 마지막 판과 같으면 저장하지 않는다."""
     text = _clean(text)
     if int(semester) not in (1, 2):
         raise ValueError("학기는 1 또는 2")
-    last = latest_opinion(con, uid, year, semester)
+    if kind not in KINDS:
+        raise ValueError("의견 구분이 잘못되었습니다")
+    if kind == "교과" and not subject:
+        raise ValueError("교과 의견은 과목이 필요합니다")
+    last = latest_opinion(con, uid, year, semester, kind, subject, author_id)
     if last and last["text"] == text:
         return None
-    cur = con.execute("INSERT INTO opinions (uid, school_year, semester, text, created_at) VALUES (?,?,?,?,?)",
-                      (uid, int(year), int(semester), text, now()))
+    cur = con.execute("INSERT INTO opinions (uid, school_year, semester, text, created_at, kind, subject, author_id) "
+                      "VALUES (?,?,?,?,?,?,?,?)",
+                      (uid, int(year), int(semester), text, now(), kind, subject if kind == "교과" else "", author_id))
     con.commit()
     return cur.lastrowid
 
 
-def latest_opinion(con, uid, year, semester):
-    r = con.execute("SELECT id, text, created_at FROM opinions WHERE uid=? AND school_year=? AND semester=? "
-                    "ORDER BY id DESC LIMIT 1", (uid, int(year), int(semester))).fetchone()
+def latest_opinion(con, uid, year, semester, kind="담임", subject="", author_id=None):
+    w, args = _who(kind, subject, author_id)
+    r = con.execute(f"SELECT id, text, created_at FROM opinions WHERE uid=? AND school_year=? AND semester=? AND {w} "
+                    "ORDER BY id DESC LIMIT 1", (uid, int(year), int(semester)) + args).fetchone()
     return {"id": r[0], "text": r[1], "created_at": r[2]} if r else None
 
 
 def opinion_history(con, uid):
-    return [{"id": i, "year": y, "semester": s, "text": t, "created_at": c} for i, y, s, t, c in con.execute(
-        "SELECT id, school_year, semester, text, created_at FROM opinions WHERE uid=? ORDER BY id DESC", (uid,))]
+    """모든 판(최근 것부터). 쓴 선생님 이름은 계정이 있으면 붙인다."""
+    rows = con.execute("SELECT o.id, o.school_year, o.semester, o.text, o.created_at, o.kind, o.subject, o.author_id, u.name "
+                       "FROM opinions o LEFT JOIN users u ON u.id=o.author_id WHERE o.uid=? ORDER BY o.id DESC", (uid,))
+    keys = ("id", "year", "semester", "text", "created_at", "kind", "subject", "author_id", "author")
+    return [dict(zip(keys, r)) for r in rows]
+
+
+def latest_opinions(con, uid):
+    """학기·구분·과목·선생님마다 마지막 판만(누적 의견 시간표용). 오래된 학기부터."""
+    seen, out = set(), []
+    for h in opinion_history(con, uid):
+        k = (h["year"], h["semester"], h["kind"], h["subject"], h["author_id"] if h["kind"] == "교과" else None)
+        if k not in seen:
+            seen.add(k)
+            out.append(h)
+    return sorted(out, key=lambda h: (h["year"], h["semester"], h["kind"] != "담임", h["subject"]))
 
 
 # ---------- 상담 기록 ----------
 
-def save_counsel(con, uid, form: dict, counsel_id=None) -> int:
+def save_counsel(con, uid, form: dict, counsel_id=None, author_id=None) -> int:
     target = form.get("target", "")
     method = form.get("method", "")
     if target not in TARGETS:
@@ -110,8 +153,8 @@ def save_counsel(con, uid, form: dict, counsel_id=None) -> int:
             raise ValueError("고칠 상담 기록을 찾지 못했습니다")
         con.commit()
         return int(counsel_id)
-    cur = con.execute("INSERT INTO counsels (uid, day, target, method, topic, content, agreed, next_day, created_at, updated_at) "
-                      "VALUES (?,?,?,?,?,?,?,?,?,?)", (uid,) + vals + (now(), now()))
+    cur = con.execute("INSERT INTO counsels (uid, day, target, method, topic, content, agreed, next_day, created_at, updated_at, author_id) "
+                      "VALUES (?,?,?,?,?,?,?,?,?,?,?)", (uid,) + vals + (now(), now(), author_id))
     con.commit()
     return cur.lastrowid
 

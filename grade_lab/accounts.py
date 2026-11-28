@@ -1,0 +1,371 @@
+"""선생님 계정, 로그인, 권한, 열람 기록. 교내 공유(학교 안 컴퓨터 한 대에 두고 여러 선생님이 접속)를 위한 것.
+
+권한(기본값, 학교 사정에 맞게 바꿀 수 있다):
+  관리자(정보부장 등)  모든 학생. 계정 관리.
+  학년(학년부장·진학부) 그 학년도·학년의 모든 학생. 상담 기록은 보지 않는다.
+  담임                 그 학년도에 맡은 반 학생. 지난해에 맡았던 학생도 계속 본다. 상담 기록을 보고 쓴다.
+  교과                 그 학년도에 가르치는 반 학생. 교과 의견만 쓴다. 상담 기록은 보지 않는다.
+학생 카드는 고1부터 모든 학년 자료를 보여 준다(지금 담임이 지난 담임의 의견을 이어 보도록).
+
+비밀번호는 원문을 저장하지 않는다(PBKDF2-SHA256, 학생 자료와 같은 저장 파일 안).
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import hmac
+import secrets
+import threading
+import time
+from datetime import datetime
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  login TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+  pw_hash TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0,
+  must_change INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assignments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  school_year INTEGER NOT NULL, kind TEXT NOT NULL,      -- 담임 / 교과 / 학년
+  grade INTEGER NOT NULL, class INTEGER, subject TEXT,
+  UNIQUE (user_id, school_year, kind, grade, class, subject)
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL, user_id INTEGER, action TEXT NOT NULL, uid TEXT, detail TEXT
+);
+"""
+KINDS = ("담임", "교과", "학년")
+ITER = 200_000
+MIN_PW = 8
+IDLE_SECONDS = 60 * 60          # 한 시간 동안 아무것도 안 하면 다시 로그인
+LOCK_AFTER, LOCK_SECONDS = 5, 5 * 60
+
+
+def ensure(con):
+    con.executescript(SCHEMA)
+
+
+def now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+# ---------- 비밀번호 ----------
+
+def hash_pw(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITER)
+    return f"pbkdf2${ITER}${salt.hex()}${dk.hex()}"
+
+
+def check_pw(pw: str, stored: str) -> bool:
+    try:
+        _, it, salt, dk = stored.split("$")
+        got = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), int(it))
+        return hmac.compare_digest(got.hex(), dk)
+    except (ValueError, TypeError):
+        return False
+
+
+def _valid_pw(pw: str):
+    if len(pw or "") < MIN_PW:
+        raise ValueError(f"비밀번호는 {MIN_PW}자 이상이어야 합니다")
+
+
+def temp_password() -> str:
+    # 헷갈리는 글자(0/O, 1/l/I)는 뺀다
+    abc = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "".join(secrets.choice(abc) for _ in range(10))
+
+
+# ---------- 계정 ----------
+
+def add_user(con, login, name, password, is_admin=False, must_change=True) -> int:
+    login = (login or "").strip()
+    if not login or not (name or "").strip():
+        raise ValueError("아이디와 이름을 적어 주세요")
+    _valid_pw(password)
+    if con.execute("SELECT 1 FROM users WHERE login=?", (login,)).fetchone():
+        raise ValueError(f"이미 있는 아이디입니다: {login}")
+    cur = con.execute("INSERT INTO users (login, name, pw_hash, is_admin, must_change, created_at) VALUES (?,?,?,?,?,?)",
+                      (login, name.strip(), hash_pw(password), int(is_admin), int(must_change), now()))
+    con.commit()
+    return cur.lastrowid
+
+
+def set_password(con, user_id, password, must_change=False):
+    _valid_pw(password)
+    con.execute("UPDATE users SET pw_hash=?, must_change=? WHERE id=?", (hash_pw(password), int(must_change), user_id))
+    con.commit()
+
+
+def get_user(con, user_id):
+    r = con.execute("SELECT id, login, name, is_admin, must_change, active FROM users WHERE id=?", (user_id,)).fetchone()
+    if not r:
+        return None
+    u = dict(zip(("id", "login", "name", "is_admin", "must_change", "active"), r))
+    u["assignments"] = [dict(zip(("year", "kind", "grade", "class", "subject"), a)) for a in con.execute(
+        "SELECT school_year, kind, grade, class, subject FROM assignments WHERE user_id=? ORDER BY school_year, kind, grade, class",
+        (user_id,))]
+    return u
+
+
+def users(con):
+    return [get_user(con, i) for (i,) in con.execute("SELECT id FROM users ORDER BY id")]
+
+
+def assign(con, user_id, year, kind, grade, cls=None, subject=None):
+    if kind not in KINDS:
+        raise ValueError(f"구분은 {', '.join(KINDS)} 중 하나입니다: {kind}")
+    if kind in ("담임", "교과") and cls is None:
+        raise ValueError(f"{kind}은(는) 반을 적어야 합니다")
+    if kind == "교과" and not subject:
+        raise ValueError("교과는 과목을 적어야 합니다")
+    if kind != "교과":
+        subject = None
+    if kind == "학년":
+        cls = None
+    con.execute("INSERT OR IGNORE INTO assignments (user_id, school_year, kind, grade, class, subject) VALUES (?,?,?,?,?,?)",
+                (user_id, int(year), kind, int(grade), None if cls is None else int(cls), subject))
+    con.commit()
+
+
+TEACHER_COLS = ("아이디", "이름", "학년도", "구분", "학년", "반", "과목")
+
+
+def import_teachers(con, rows: list[dict]) -> dict:
+    """교사 명단(한 줄에 맡은 일 하나). 처음 보는 아이디는 계정을 만들고 임시 비밀번호를 돌려준다.
+    반 칸에는 '1,3,5'처럼 여러 반을 적을 수 있다(교과)."""
+    created, assigned, problems = [], 0, []
+    for i, r in enumerate(rows, start=2):
+        r = {k: (v or "").strip() for k, v in r.items() if k}
+        login, name = r.get("아이디", ""), r.get("이름", "")
+        if not login:
+            continue
+        try:
+            row = con.execute("SELECT id FROM users WHERE login=?", (login,)).fetchone()
+            if row:
+                uid_ = row[0]
+            else:
+                pw = temp_password()
+                uid_ = add_user(con, login, name or login, pw)
+                created.append({"아이디": login, "이름": name, "임시비밀번호": pw})
+            if r.get("구분"):
+                classes = [c for c in r.get("반", "").replace(" ", "").split(",") if c] or [None]
+                for c in classes:
+                    assign(con, uid_, int(r["학년도"]), r["구분"], int(r["학년"]), None if c is None else int(c), r.get("과목") or None)
+                    assigned += 1
+        except (ValueError, KeyError) as e:
+            problems.append(f"{i}번째 줄({login}): {e}")
+    return {"created": created, "assigned": assigned, "problems": problems}
+
+
+def read_teacher_csv(path) -> list[dict]:
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            with open(path, encoding=enc, newline="") as f:
+                return list(csv.DictReader(f))
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("CSV 글자 형식을 읽지 못했습니다(UTF-8 또는 엑셀 기본 형식으로 저장해 주세요)")
+
+
+# ---------- 로그인과 세션 ----------
+
+class Sessions:
+    """로그인한 선생님을 기억한다. 메모리에만 두므로 프로그램을 다시 켜면 모두 다시 로그인한다."""
+
+    def __init__(self, clock=time.monotonic):
+        self._s, self._fail, self._lock, self.clock = {}, {}, threading.Lock(), clock
+
+    def login(self, con, login, password):
+        """성공하면 (세션값, 사용자), 실패하면 ValueError(안내 문장)."""
+        login = (login or "").strip()
+        t = self.clock()
+        with self._lock:
+            n, until = self._fail.get(login, (0, 0))
+            if until > t:
+                raise ValueError(f"비밀번호를 여러 번 틀려 잠시 잠겼습니다. {int(until - t) // 60 + 1}분 뒤에 다시 해 주세요.")
+        r = con.execute("SELECT id, pw_hash, active FROM users WHERE login=?", (login,)).fetchone()
+        if not r or not r[2] or not check_pw(password or "", r[1]):
+            with self._lock:
+                n += 1
+                self._fail[login] = (0, t + LOCK_SECONDS) if n >= LOCK_AFTER else (n, 0)
+            log(con, r[0] if r else None, "login_fail", detail=login)
+            raise ValueError("아이디 또는 비밀번호가 맞지 않습니다.")
+        with self._lock:
+            self._fail.pop(login, None)
+            sid = secrets.token_urlsafe(32)
+            self._s[sid] = {"user_id": r[0], "csrf": secrets.token_urlsafe(24), "seen": t}
+        log(con, r[0], "login")
+        return sid, get_user(con, r[0])
+
+    def get(self, sid):
+        """살아 있는 세션이면 {'user_id', 'csrf'}."""
+        if not sid:
+            return None
+        t = self.clock()
+        with self._lock:
+            s = self._s.get(sid)
+            if not s:
+                return None
+            if t - s["seen"] > IDLE_SECONDS:
+                del self._s[sid]
+                return None
+            s["seen"] = t
+            return dict(s)
+
+    def logout(self, sid):
+        with self._lock:
+            self._s.pop(sid, None)
+
+    def drop_user(self, user_id):
+        with self._lock:
+            for k in [k for k, v in self._s.items() if v["user_id"] == user_id]:
+                del self._s[k]
+
+
+def log(con, user_id, action, uid=None, detail=None):
+    con.execute("INSERT INTO audit (at, user_id, action, uid, detail) VALUES (?,?,?,?,?)", (now(), user_id, action, uid, detail))
+    con.commit()
+
+
+def audit_rows(con, limit=200, uid=None):
+    q = ("SELECT a.at, u.name, a.action, a.uid, a.detail FROM audit a LEFT JOIN users u ON u.id=a.user_id "
+         + ("WHERE a.uid=? " if uid else "") + "ORDER BY a.id DESC LIMIT ?")
+    return [dict(zip(("at", "name", "action", "uid", "detail"), r)) for r in con.execute(q, ((uid,) if uid else ()) + (limit,))]
+
+
+# ---------- 권한 ----------
+
+def _enrollments(con, uid):
+    return con.execute("SELECT school_year, grade, class FROM enrollments WHERE uid=?", (uid,)).fetchall()
+
+
+def _matches(a, y, g, c):
+    if a["year"] != y or a["grade"] != g:
+        return False
+    return a["kind"] == "학년" or a["class"] == c
+
+
+def roles_for_student(con, user, uid) -> set[str]:
+    """이 선생님이 이 학생에 대해 가진 역할들: {'관리자','학년','담임','교과'} 중."""
+    if not user:
+        return set()
+    out = {"관리자"} if user["is_admin"] else set()
+    for y, g, c in _enrollments(con, uid):
+        for a in user["assignments"]:
+            if _matches(a, y, g, c):
+                out.add(a["kind"])
+    return out
+
+
+def can_view_student(con, user, uid) -> bool:
+    return bool(roles_for_student(con, user, uid))
+
+
+def can_see_counsels(con, user, uid) -> bool:
+    r = roles_for_student(con, user, uid)
+    return "관리자" in r or "담임" in r
+
+
+def can_view_class(user, y, g, c) -> bool:
+    if not user:
+        return False
+    return bool(user["is_admin"]) or any(_matches(a, y, g, c) for a in user["assignments"])
+
+
+def is_homeroom(user, y, g, c) -> bool:
+    return bool(user) and any(a["kind"] == "담임" and _matches(a, y, g, c) for a in user["assignments"])
+
+
+def opinion_roles(con, user, uid, year) -> list[tuple[str, str | None]]:
+    """이 학년도에 이 학생에게 쓸 수 있는 의견: [('담임', None)] 또는 [('교과', '수학'), …]."""
+    if not user:
+        return []
+    out = []
+    for y, g, c in _enrollments(con, uid):
+        if y != int(year):
+            continue
+        for a in user["assignments"]:
+            if a["kind"] in ("담임", "교과") and _matches(a, y, g, c):
+                k = (a["kind"], a["subject"])
+                if k not in out:
+                    out.append(k)
+    return sorted(out, key=lambda k: (k[0] != "담임", k[1] or ""))
+
+
+def visible_classes(con, user, rows):
+    """insights.classes 결과 중 이 선생님이 볼 수 있는 반만."""
+    return [r for r in rows if can_view_class(user, r[0], r[1], r[2])]
+
+
+# ---------- 명령줄: 관리자 계정·교사 명단 ----------
+
+def _main(argv):
+    import getpass
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    import store
+    db = store.DEFAULT_DB
+    if "--db" in argv:
+        i = argv.index("--db")
+        db = Path(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
+    con = store.connect(db)
+    cmd = argv[0] if argv else ""
+    if cmd == "admin":
+        print("관리자 계정을 만듭니다(정보부장 등). 학생 자료 전체와 계정 관리 권한이 있습니다.")
+        login = input("아이디: ").strip()
+        name = input("이름: ").strip()
+        pw = getpass.getpass(f"비밀번호({MIN_PW}자 이상, 화면에 보이지 않음): ")
+        if pw != getpass.getpass("비밀번호 한 번 더: "):
+            print("두 비밀번호가 다릅니다. 다시 해 주세요.")
+            return 1
+        try:
+            add_user(con, login, name, pw, is_admin=True, must_change=False)
+        except ValueError as e:
+            print(f"만들지 못했습니다: {e}")
+            return 1
+        print(f"관리자 계정을 만들었습니다: {login}")
+    elif cmd == "teachers":
+        rows = read_teacher_csv(argv[1])
+        rep = import_teachers(con, rows)
+        print(f"맡은 일 {rep['assigned']}건 저장, 새 계정 {len(rep['created'])}개")
+        for p in rep["problems"]:
+            print("  확인 필요:", p)
+        if rep["created"]:
+            out = Path(db).parent / f"임시비밀번호_{datetime.now():%Y%m%d_%H%M%S}.csv"
+            with open(out, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=["아이디", "이름", "임시비밀번호"])
+                w.writeheader()
+                w.writerows(rep["created"])
+            print(f"새 계정의 임시 비밀번호를 저장했습니다: {out}")
+            print("선생님마다 따로 전하고, 다 전했으면 이 파일을 지워 주세요. 첫 로그인 때 비밀번호를 바꾸게 됩니다.")
+    elif cmd == "reset":
+        r = con.execute("SELECT id FROM users WHERE login=?", (argv[1],)).fetchone()
+        if not r:
+            print("그런 아이디가 없습니다.")
+            return 1
+        pw = temp_password()
+        set_password(con, r[0], pw, must_change=True)
+        print(f"{argv[1]} 임시 비밀번호: {pw}  (첫 로그인 때 바꾸게 됩니다)")
+    elif cmd == "list":
+        for u in users(con):
+            jobs = ", ".join(f"{a['year']} {a['kind']} {a['grade']}학년" + (f" {a['class']}반" if a["class"] else "")
+                             + (f" {a['subject']}" if a["subject"] else "") for a in u["assignments"])
+            print(f"{u['login']:12} {u['name']:6} {'관리자 ' if u['is_admin'] else ''}{jobs}")
+    else:
+        print("사용법: accounts.py admin | teachers 명단.csv | reset 아이디 | list   [--db 경로]")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(_main(sys.argv[1:]))

@@ -16,3 +16,6 @@ grade_lab/local_data/
 *.xlsx
 *.xls
 *.csv.real
+*.db-wal
+*.db-shm
+임시비밀번호_*.csv

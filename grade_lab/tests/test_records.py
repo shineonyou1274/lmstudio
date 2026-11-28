@@ -1,5 +1,6 @@
-"""담임 의견·상담 기록 검증. 실행:  python -m unittest discover -s grade_lab/tests -v"""
+"""담임·교과 의견, 상담 기록, 로그인·권한 검증. 실행:  python -m unittest discover -s grade_lab/tests -v"""
 import http.client
+import re
 import sqlite3
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import accounts  # noqa: E402
 import app  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
@@ -73,21 +75,34 @@ class Records(unittest.TestCase):
         self.assertEqual(records.current_term(date(2027, 2, 10)), (2026, 2))
 
 
+PW = "pass-word-123"
+
+
 class Server(unittest.TestCase):
-    """실제 화면 프로그램을 띄워 저장 요청을 보내 본다."""
+    """실제 화면 프로그램을 띄워 로그인하고 저장 요청을 보내 본다."""
 
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         db = Path(cls.tmp.name) / "t.db"
         con = store.connect(db)
-        store.import_roster(con, 2026, [{"hakbun": "2101", "name": "가", "prev_hakbun": ""}])
-        cls.uid = con.execute("SELECT uid FROM students").fetchone()[0]
+        store.import_roster(con, 2026, [{"hakbun": "2101", "name": "가", "prev_hakbun": ""},
+                                        {"hakbun": "2201", "name": "나", "prev_hakbun": ""}])
+        cls.uid = con.execute("SELECT uid FROM enrollments WHERE hakbun='2101'").fetchone()[0]
+        cls.uid2 = con.execute("SELECT uid FROM enrollments WHERE hakbun='2201'").fetchone()[0]
+        hr = accounts.add_user(con, "hr21", "담임", PW, must_change=False)
+        accounts.assign(con, hr, 2026, "담임", 2, 1)
+        m = accounts.add_user(con, "math", "수학", PW, must_change=False)
+        accounts.assign(con, m, 2026, "교과", 2, 1, "수학")
+        accounts.add_user(con, "new", "새 선생님", PW, must_change=True)
+        accounts.add_user(con, "lock", "잠김", PW, must_change=False)
         con.close()
         cls.db = db
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(str(db)))
         cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.hr = cls.login_as("hr21")
+        cls.math = cls.login_as("math")
 
     @classmethod
     def tearDownClass(cls):
@@ -95,20 +110,32 @@ class Server(unittest.TestCase):
         cls.srv.server_close()
         cls.tmp.cleanup()
 
-    def post(self, path, form, headers=None):
-        c = http.client.HTTPConnection("127.0.0.1", self.port)
-        body = urlencode(form)
+    @classmethod
+    def raw(cls, method, path, form=None, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", cls.port)
         h = {"Content-Type": "application/x-www-form-urlencoded"}
         h.update(headers or {})
-        c.request("POST", path, body, h)
+        c.request(method, path, urlencode(form) if form is not None else None, h)
         r = c.getresponse()
-        return r.status, r.read().decode("utf-8"), r.getheader("Location")
+        return r.status, r.read().decode("utf-8"), r.getheader("Location"), r.getheader("Set-Cookie")
 
-    def get(self, path):
-        c = http.client.HTTPConnection("127.0.0.1", self.port)
-        c.request("GET", path)
-        r = c.getresponse()
-        return r.status, r.read().decode("utf-8")
+    @classmethod
+    def login_as(cls, login, pw=PW):
+        st, _, _, ck = cls.raw("POST", "/login", {"login": login, "password": pw})
+        assert st == 303, st
+        sid = ck.split(";")[0]
+        # 화면에서 저장 요청용 비밀값을 읽는다
+        _, html_, _, _ = cls.raw("GET", "/", headers={"Cookie": sid})
+        tok = re.search(r"name='token' value='([^']+)'", html_).group(1)
+        return {"Cookie": sid, "token": tok}
+
+    def post(self, who, path, form, headers=None):
+        st, html_, loc, _ = self.raw("POST", path, dict(form, token=who["token"]), dict({"Cookie": who["Cookie"]}, **(headers or {})))
+        return st, html_, loc
+
+    def get(self, who, path):
+        st, html_, loc, _ = self.raw("GET", path, headers={"Cookie": who["Cookie"]} if who else {})
+        return st, html_, loc
 
     def count(self, sql):
         con = sqlite3.connect(self.db)
@@ -117,37 +144,99 @@ class Server(unittest.TestCase):
         finally:
             con.close()
 
+    def test_must_log_in(self):
+        st, _, loc = self.get(None, f"/student?uid={self.uid}")
+        self.assertEqual(st, 303)
+        self.assertTrue(loc.startswith("/login"))
+        st, html_, _, _ = self.raw("POST", "/login", {"login": "hr21", "password": "틀림"})
+        self.assertEqual(st, 401)
+        self.assertIn("맞지 않습니다", html_)
+
+    def test_homeroom_sees_only_own_class(self):
+        st, html_, _ = self.get(self.hr, "/")
+        self.assertIn("2학년 1반", html_)
+        self.assertNotIn("2학년 2반", html_)
+        self.assertEqual(self.get(self.hr, f"/student?uid={self.uid}")[0], 200)
+        self.assertEqual(self.get(self.hr, f"/student?uid={self.uid2}")[0], 403)
+        self.assertEqual(self.get(self.hr, "/class?y=2026&g=2&c=2")[0], 403)
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='denied'"), 1)
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='view'"), 1)
+
     def test_save_opinion_and_counsel(self):
-        st, _, loc = self.post("/opinion", {"token": app.TOKEN, "uid": self.uid, "year": 2026, "semester": 2, "text": "성실함"})
+        st, _, loc = self.post(self.hr, "/opinion", {"uid": self.uid, "year": 2026, "semester": 2, "kind": "담임", "subject": "", "text": "성실함"})
         self.assertEqual(st, 303)
         self.assertIn("#records", loc)
-        st, html_ = self.get(loc.split("#")[0])
+        st, html_, _ = self.get(self.hr, loc.split("#")[0])
         self.assertIn("성실함", html_)
         self.assertIn("담임 의견을 저장했습니다", html_)
-        st, _, _ = self.post("/counsel", dict(counsel_form(), token=app.TOKEN, uid=self.uid))
+        st, _, _ = self.post(self.hr, "/counsel", dict(counsel_form(), uid=self.uid))
         self.assertEqual(st, 303)
-        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM counsels"), 1)
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM counsels WHERE author_id IS NOT NULL"), 1)
+
+    def test_subject_teacher_writes_subject_opinion_only(self):
+        st, _, _ = self.post(self.math, "/opinion", {"uid": self.uid, "year": 2026, "semester": 2, "kind": "교과", "subject": "수학", "text": "풀이 과정이 꼼꼼함"})
+        self.assertEqual(st, 303)
+        before = self.count("SELECT COUNT(*) FROM opinions")
+        self.assertEqual(self.post(self.math, "/opinion", {"uid": self.uid, "year": 2026, "semester": 2, "kind": "담임", "subject": "", "text": "x"})[0], 403)
+        self.assertEqual(self.post(self.math, "/opinion", {"uid": self.uid, "year": 2026, "semester": 2, "kind": "교과", "subject": "영어", "text": "x"})[0], 403)
+        self.assertEqual(self.post(self.math, "/counsel", dict(counsel_form(), uid=self.uid))[0], 403)
+        self.assertEqual(self.count("SELECT COUNT(*) FROM opinions"), before)
+        _, html_, _ = self.get(self.math, f"/student?uid={self.uid}")
+        self.assertNotIn("<b>상담 기록</b>", html_)          # 교과 선생님에게는 상담 기록이 보이지 않음
+        self.assertIn("교과 · 수학", html_)
+        _, html_, _ = self.get(self.hr, f"/student?uid={self.uid}")
+        self.assertIn("풀이 과정이 꼼꼼함", html_)          # 담임은 교과 의견을 함께 본다
 
     def test_other_sites_cannot_save(self):
         before = self.count("SELECT COUNT(*) FROM opinions")
-        st, _, _ = self.post("/opinion", {"token": "틀린값", "uid": self.uid, "year": 2026, "semester": 2, "text": "x"})
+        form = {"uid": self.uid, "year": 2026, "semester": 2, "kind": "담임", "subject": "", "text": "x"}
+        st, _, _, _ = self.raw("POST", "/opinion", dict(form, token="틀린값"), {"Cookie": self.hr["Cookie"]})
         self.assertEqual(st, 403)
-        st, _, _ = self.post("/opinion", {"token": app.TOKEN, "uid": self.uid, "year": 2026, "semester": 2, "text": "x"},
-                             {"Origin": "https://evil.example"})
+        self.assertEqual(self.post(self.hr, "/opinion", form, {"Origin": "https://evil.example"})[0], 403)
+        st, _, _, _ = self.raw("POST", "/opinion", dict(form, token=self.hr["token"]))    # 로그인 없이
         self.assertEqual(st, 403)
         self.assertEqual(self.count("SELECT COUNT(*) FROM opinions"), before)
 
+    def test_browser_origin_is_accepted(self):
+        # 실제 브라우저처럼 Origin을 붙여도 로그인·저장이 되어야 한다
+        here = {"Origin": f"http://127.0.0.1:{self.port}"}
+        self.assertEqual(self.raw("POST", "/login", {"login": "hr21", "password": PW}, here)[0], 303)
+        form = {"uid": self.uid, "year": 2026, "semester": 1, "kind": "담임", "subject": "", "text": "브라우저에서 저장"}
+        self.assertEqual(self.post(self.hr, "/opinion", form, here)[0], 303)
+        self.assertEqual(self.raw("POST", "/login", {"login": "hr21", "password": PW}, {"Origin": "null"})[0], 403)
+
     def test_bad_input_keeps_typed_text(self):
-        st, html_, _ = self.post("/counsel", dict(counsel_form(day="어제", content="지우면 안 되는 긴 상담 내용"), token=app.TOKEN, uid=self.uid))
+        st, html_, _ = self.post(self.hr, "/counsel", dict(counsel_form(day="어제", content="지우면 안 되는 긴 상담 내용"), uid=self.uid))
         self.assertEqual(st, 200)
         self.assertIn("저장하지 못했습니다", html_)
         self.assertIn("지우면 안 되는 긴 상담 내용", html_)
 
     def test_typed_text_is_escaped(self):
-        self.post("/counsel", dict(counsel_form(content="<script>alert(1)</script>"), token=app.TOKEN, uid=self.uid))
-        _, html_ = self.get(f"/student?uid={self.uid}")
+        self.post(self.hr, "/counsel", dict(counsel_form(content="<script>alert(1)</script>"), uid=self.uid))
+        _, html_, _ = self.get(self.hr, f"/student?uid={self.uid}")
         self.assertNotIn("<script>alert(1)", html_)
         self.assertIn("&lt;script&gt;alert(1)", html_)
+
+    def test_first_login_must_change_password(self):
+        who = {"Cookie": self.raw("POST", "/login", {"login": "new", "password": PW})[3].split(";")[0]}
+        st, html_, loc = self.get(who, "/")
+        self.assertEqual((st, loc), (303, "/password"))
+        _, html_, _ = self.get(who, "/password")
+        who["token"] = re.search(r"name='token' value='([^']+)'", html_).group(1)
+        self.assertEqual(self.post(who, "/password", {"old": PW, "new": "short", "new2": "short"})[0], 400)
+        self.assertEqual(self.post(who, "/password", {"old": PW, "new": "new-pass-456", "new2": "new-pass-456"})[0], 303)
+        self.assertEqual(self.get(who, "/")[0], 200)
+
+    def test_lock_after_failures_and_logout(self):
+        for _ in range(accounts.LOCK_AFTER):
+            self.raw("POST", "/login", {"login": "lock", "password": "틀림"})
+        st, html_, _, _ = self.raw("POST", "/login", {"login": "lock", "password": PW})
+        self.assertEqual(st, 401)
+        self.assertIn("잠시 잠겼습니다", html_)
+        who = self.login_as("hr21")
+        self.assertEqual(self.post(who, "/logout", {})[0], 303)
+        self.assertEqual(self.get(who, "/")[0], 303)         # 로그아웃하면 다시 로그인해야 함
+        self.assertEqual(self.get(self.hr, "/")[0], 200)      # 다른 로그인은 그대로
 
 
 if __name__ == "__main__":

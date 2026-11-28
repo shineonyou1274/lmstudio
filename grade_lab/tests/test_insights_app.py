@@ -22,6 +22,10 @@ def g(grade, raw=None):
     return {"grade": grade, "raw": raw, "max": 100, "percentile": None}
 
 
+# 관리자(모든 학생을 볼 수 있음)로 화면을 그려 본다
+ADMIN = {"id": None, "name": "관리자", "is_admin": 1, "must_change": 0, "active": 1, "assignments": [], "csrf": "t"}
+
+
 class Trend(unittest.TestCase):
     def t(self, gs):
         return insights._trend([(str(i), x) for i, x in enumerate(gs)])
@@ -94,11 +98,11 @@ class Screens(unittest.TestCase):
         self.con.close()
 
     def test_pages_render(self):
-        self.assertIn("2026학년도", app.view_home(self.con))
-        cls = app.view_class(self.con, 2026, 2, 1)
+        self.assertIn("2026학년도", app.view_home(self.con, ADMIN))
+        cls = app.view_class(self.con, 2026, 2, 1, ADMIN)
         self.assertEqual(cls.count("<td class='l'><a href='/student?uid="), 20)   # 반 표에 20명
         uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
-        card = app.view_student(self.con, uid)
+        card = app.view_student(self.con, uid, ADMIN)
         for part in ("눈에 띄는 점", "모의고사 성장 추이", "세부영역", "고2 10월", "고1 3월",
                      "내신과 모의고사 나란히", "학점을 반영한 평균 석차등급", "학기말 자료가 아직 없어"):
             self.assertIn(part, card)
@@ -116,18 +120,19 @@ class Screens(unittest.TestCase):
 
     def test_absence_shown(self):
         uid = next(iter(self._absent()))
-        self.assertIn("결시", app.view_student(self.con, uid))
+        self.assertIn("결시", app.view_student(self.con, uid, ADMIN))
 
     def test_names_are_escaped(self):
         self.con.execute("UPDATE enrollments SET name='<script>x</script>' WHERE school_year=2026 AND hakbun='2101'")
         self.con.execute("UPDATE students SET name='<script>x</script>' WHERE uid=(SELECT uid FROM enrollments WHERE school_year=2026 AND hakbun='2101')")
-        out = app.view_class(self.con, 2026, 2, 1)
+        out = app.view_class(self.con, 2026, 2, 1, ADMIN)
         self.assertNotIn("<script>x", out)
         self.assertIn("&lt;script&gt;", out)
 
-    def test_server_listens_only_on_this_computer(self):
+    def test_server_listens_only_on_this_computer_unless_shared(self):
         src = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('ThreadingHTTPServer(("127.0.0.1", port)', src)
+        self.assertIn('host = "0.0.0.0" if SHARED else "127.0.0.1"', src)
+        self.assertIn("ThreadingHTTPServer((host, port)", src)
 
 
 if __name__ == "__main__":

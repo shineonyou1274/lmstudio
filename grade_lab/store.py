@@ -112,8 +112,12 @@ def connect(db_path=DEFAULT_DB) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
     con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA busy_timeout = 5000")   # 여러 선생님이 동시에 저장할 때 잠깐 기다린다
+    con.execute("PRAGMA journal_mode = WAL")    # 읽는 사람과 저장하는 사람이 서로 막지 않게
     con.executescript(SCHEMA)
-    import records  # 담임 의견·상담 기록 표
+    import accounts  # 선생님 계정·맡은 일·열람 기록 표
+    import records  # 담임·교과 의견, 상담 기록 표
+    accounts.ensure(con)
     records.ensure(con)
     return con
 

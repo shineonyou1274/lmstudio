@@ -28,8 +28,9 @@ SUBJ = ["국어", "수학", "영어", "한국사", "사회탐구", "과학탐구
 
 def build(db_path=DEMO_DB) -> Path:
     db_path = Path(db_path)
-    if db_path.exists():
-        db_path.unlink()
+    for p in (db_path, Path(str(db_path) + "-wal"), Path(str(db_path) + "-shm")):
+        if p.exists():
+            p.unlink()
     con = store.connect(db_path)
     rng = random.Random(SEED)
     people = []

@@ -1,20 +1,23 @@
-"""성적 상담실 (담임용). 선생님 PC 안에서만 열리는 화면 프로그램. AI는 쓰지 않는다.
+"""성적 상담실. 학교 안 컴퓨터에서 돌리는 화면 프로그램. AI는 쓰지 않는다.
 
 실행:
-  python grade_lab\\app.py              → 저장된 실제 자료(프로그램 폴더 옆의 성적자료\\school.db)
-  python grade_lab\\app.py --demo       → 연습용 가상 자료
-브라우저가 자동으로 열린다(http://127.0.0.1:8765). 끝낼 때는 이 창에서 Ctrl+C.
+  python grade_lab\\app.py              → 저장된 실제 자료(프로그램 폴더 옆의 성적자료\\school.db), 이 컴퓨터에서만
+  python grade_lab\\app.py --share      → 교내 공유: 같은 학교 망의 다른 선생님 PC에서도 접속
+  python grade_lab\\app.py --demo       → 연습용 가상 자료(연습용 계정이 로그인 화면에 나온다)
+끝낼 때는 이 창에서 Ctrl+C.
 
-이 프로그램은 이 컴퓨터 안(127.0.0.1)에서만 접속을 받는다. 다른 컴퓨터에서는 열 수 없다.
+선생님마다 계정으로 로그인하고, 맡은 반·과목의 학생만 본다(accounts.py). 누가 어느 학생을 봤는지 기록이 남는다.
+--share 없이 켜면 이 컴퓨터 안(127.0.0.1)에서만 접속을 받는다.
 """
 from __future__ import annotations
 
 import html
-import secrets
+import socket
 import sqlite3
 import sys
 import threading
 import webbrowser
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -22,6 +25,7 @@ from urllib.parse import parse_qs, quote, urlparse
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
+import accounts  # noqa: E402
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
@@ -29,9 +33,9 @@ import records  # noqa: E402
 import store  # noqa: E402
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
-# 저장 요청 확인용 비밀값. 프로그램을 켤 때마다 새로 만든다. 이 화면의 입력 칸에만 들어 있어서,
-# 다른 인터넷 사이트가 이 컴퓨터의 상담실로 몰래 저장 요청을 보내도 거절된다.
-TOKEN = secrets.token_urlsafe(24)
+# 저장 요청 확인용 비밀값(token)은 로그인할 때마다 새로 만든다(accounts.Sessions). 이 화면의 입력 칸에만 들어 있어서,
+# 다른 인터넷 사이트가 상담실로 몰래 저장 요청을 보내도 거절된다.
+SHARED = False   # --share로 켰는지(머리말 안내에만 쓴다)
 
 CSS = """
 :root{--bg:#fbf8f6;--surface:#fff;--ink:#18233a;--ink-2:#4a5468;--muted:#7a8293;--line:#e6e0dc;--grid:#efeae6;
@@ -84,10 +88,16 @@ form label{display:block;font-size:12px;color:var(--muted);margin:6px 0}
 """
 
 
-def page(title, body, crumb=""):
+def page(title, body, crumb="", user=None):
+    where = "🔒 학교 안에서만 열립니다" if SHARED else "🔒 이 컴퓨터 안에서만 열립니다"
+    who = ""
+    if user:
+        who = (f"<span>{E(user['name'])} 선생님</span> · <a href='/password'>비밀번호 바꾸기</a> · "
+               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
+               "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><style>{CSS}</style></head><body>
-<div class="top"><div><span class="k">담임용</span><b>성적 상담실</b></div><small>🔒 이 컴퓨터 안에서만 열립니다 · 인터넷으로 보내지 않습니다</small></div>
+<div class="top"><div><span class="k">성적 상담</span><b>성적 상담실</b></div><small>{who}{where} · 인터넷으로 보내지 않습니다</small></div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
 
 
@@ -268,73 +278,121 @@ def _opt(values, current):
     return "".join(f"<option value='{E(v)}'{' selected' if str(v) == str(current) else ''}>{E(v)}</option>" for v in values)
 
 
-def records_html(con, pf, fs, term, msg, edit_id, draft=None):
+def _role_label(kind, subject):
+    return "담임" if kind == "담임" else f"교과 · {subject}"
+
+
+def opinions_html(con, user, pf, fs, y, sem, draft, tok, as_role):
+    """누적 의견(고1부터, 담임·교과 모두)과 이 선생님이 쓸 수 있는 의견 칸."""
+    uid = pf["uid"]
+    years = [e["year"] for e in pf["enrollments"]]
+    roles = accounts.opinion_roles(con, user, uid, y)
+    kind, subject = as_role if as_role in roles else (roles[0] if roles else (None, None))
+    if draft.get("_kind") == "opinion" and (draft.get("kind"), draft.get("subject") or None) in roles:
+        kind, subject = draft.get("kind"), draft.get("subject") or None
+
+    def link(yy, ss, k=None, sj=None, label=""):
+        q = f"/student?uid={quote(uid)}&term={yy}-{ss}" + (f"&as={quote(k + ':' + (sj or ''))}" if k else "")
+        return f"<a href='{q}#records' style='margin-right:10px;{'font-weight:700' if label.startswith('★') else ''}'>{E(label.lstrip('★'))}</a>"
+
+    terms = "".join(link(yy, ss, label=('★' if (yy, ss) == (y, sem) else '') + f"{yy}학년도 {ss}학기") for yy in years for ss in (1, 2))
+    # 누적 의견 시간표
+    cur_year = pf["enrollments"][-1]["year"]
+    grade_of = {e["year"]: e["grade"] for e in pf["enrollments"]}
+    tl = ""
+    for h in records.latest_opinions(con, uid):
+        who = _role_label(h["kind"], h["subject"]) + (f" · {E(h['author'])}" if h["author"] else "")
+        old = " <span class='pill'>지난 학년</span>" if h["year"] < cur_year else ""
+        tl += (f"<li class='info'><b>고{grade_of.get(h['year'], '?')} {h['semester']}학기 · {who}</b>{old} "
+               f"<span class='na'>{E(h['created_at'][:10])}</span><br><span style='white-space:pre-wrap'>{E(h['text'])}</span></li>")
+    timeline = (f"<p class='sub' style='margin:4px 0'>고1부터 쌓인 의견입니다. 담임이 바뀌어도 그대로 이어집니다.</p>"
+                f"<ul class='facts'>{tl or '<li class=info>아직 저장된 의견이 없습니다.</li>'}</ul>")
+    if not kind:
+        form = f"<p class='sub'>{y}학년도에 이 학생의 담임·교과 담당이 아니어서 의견을 쓸 수 없습니다(읽기만 가능).</p>"
+    else:
+        last = records.latest_opinion(con, uid, y, sem, kind, subject or "", user["id"])
+        op_text = draft["text"] if draft.get("_kind") == "opinion" else (last["text"] if last else "")
+        pick = ""
+        if len(roles) > 1:
+            pick = "<p class='sub' style='margin:4px 0'>쓰는 의견: " + "".join(
+                link(y, sem, k, sj, ('★' if (k, sj) == (kind, subject) else '') + _role_label(k, sj)) for k, sj in roles) + "</p>"
+        evid = "".join(f"<li class='{f['tone']}'><button type='button' class='ins' data-text='{E(f['text'])}'>넣기</button> {E(f['text'])}</li>"
+                       for f in fs[:10]) or "<li class='info'>근거로 쓸 '눈에 띄는 점'이 없습니다.</li>"
+        form = (f"<p class='sub' style='margin:12px 0 4px'><b>{E(_role_label(kind, subject))} 의견 쓰기</b> · {y}학년도 {sem}학기</p>{pick}"
+                f"<form method='post' action='/opinion'>{tok}<input type='hidden' name='year' value='{y}'><input type='hidden' name='semester' value='{sem}'>"
+                f"<input type='hidden' name='kind' value='{E(kind)}'><input type='hidden' name='subject' value='{E(subject or '')}'>"
+                f"<textarea id='op' name='text' rows='7' style='width:100%' placeholder='학생의 성장과 앞으로의 방향을 선생님의 말로 적어 주세요.'>{E(op_text)}</textarea>"
+                f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
+                f"<span class='sub' style='margin:0'>{'마지막 저장: ' + E(last['created_at'].replace('T', ' ')) if last else '아직 저장하지 않음'}</span>"
+                f"<button class='btn' type='submit'>의견 저장</button></div></form>"
+                f"<p class='sub' style='margin:12px 0 4px'><b>근거로 쓸 수 있는 사실</b> · '넣기'를 누르면 의견 칸에 들어갑니다. 그대로 두지 말고 선생님 말로 다듬어 주세요.</p>"
+                f"<ul class='facts evid'>{evid}</ul>")
+    hist_rows = records.opinion_history(con, uid)
+    hist = "".join(f"<li class='info'><b>{h['year']}-{h['semester']}학기 · {E(_role_label(h['kind'], h['subject']))}"
+                   f"{' · ' + E(h['author']) if h['author'] else ''} · {E(h['created_at'].replace('T', ' '))}</b><br>"
+                   f"<span style='white-space:pre-wrap'>{E(h['text'])}</span></li>" for h in hist_rows)
+    return (f"<div class='card'><b>누적 의견</b><p class='sub' style='margin:4px 0'>{terms}</p>{timeline}{form}"
+            f"<details><summary class='sub' style='cursor:pointer'>모든 저장 이력 ({len(hist_rows)}개 · 고쳐 써도 이전 글은 남습니다)</summary>"
+            f"<ul class='facts'>{hist}</ul></details></div>")
+
+
+def counsels_html(con, uid, edit_id, draft, tok, can_write):
+    items = records.counsels(con, uid)
+    editing = next((c for c in items if str(c["id"]) == str(edit_id)), None) if (edit_id and can_write) else None
+    c = editing or {"day": records.date.today().isoformat(), "target": "학생", "method": "대면", "topic": "", "content": "", "agreed": "", "next_day": ""}
+    if draft.get("_kind") == "counsel":
+        c = dict(c, **{k: draft.get(k, "") for k in ("day", "target", "method", "topic", "content", "agreed", "next_day")})
+    form = ""
+    if can_write:
+        form = (f"<p class='sub' style='margin:4px 0 8px'>{'기록을 고치는 중입니다.' if editing else '새 상담을 적습니다.'}</p>"
+                f"<form method='post' action='/counsel'>{tok}{('<input type=hidden name=id value=' + str(c['id']) + '>') if editing else ''}"
+                f"<div class='formgrid'><label>날짜<input type='date' name='day' value='{E(c['day'])}' required></label>"
+                f"<label>대상<select name='target'>{_opt(records.TARGETS, c['target'])}</select></label>"
+                f"<label>방법<select name='method'>{_opt(records.METHODS, c['method'])}</select></label>"
+                f"<label>다음 확인일<input type='date' name='next_day' value='{E(c['next_day'] or '')}'></label></div>"
+                f"<label>주제<input type='text' name='topic' value='{E(c['topic'])}' maxlength='200' required placeholder='예: 2학기 기말 준비, 진로'></label>"
+                f"<label>내용<textarea name='content' rows='5' required>{E(c['content'])}</textarea></label>"
+                f"<label>약속한 것<textarea name='agreed' rows='2' placeholder='예: 수학 쉬운 문항 다시 풀기 노트 매주 확인'>{E(c['agreed'])}</textarea></label>"
+                f"<div style='display:flex;gap:8px;justify-content:flex-end'>"
+                f"{('<a class=btn href=/student?uid=' + quote(uid) + '#records>고치기 취소</a>') if editing else ''}"
+                f"<button class='btn' type='submit'>{'고친 내용 저장' if editing else '상담 기록 저장'}</button></div></form>")
+    else:
+        form = "<p class='sub' style='margin:4px 0 8px'>상담 기록은 담임 선생님만 씁니다(읽기만 가능).</p>"
+    lst = ""
+    for it in items:
+        tools = (f"<span><a href='/student?uid={quote(uid)}&edit={it['id']}#records'>고치기</a> "
+                 f"<form method='post' action='/counsel/delete' style='display:inline' class='confirm' data-msg='이 상담 기록을 지울까요?'>{tok}"
+                 f"<input type='hidden' name='id' value='{it['id']}'><button class='linkbtn' type='submit'>지우기</button></form></span>") if can_write else ""
+        lst += (f"<li class='info'><div style='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'>"
+                f"<b>{E(it['day'])} · {E(it['target'])} · {E(it['method'])} · {E(it['topic'])}</b>{tools}</div>"
+                f"<div style='white-space:pre-wrap;margin-top:4px'>{E(it['content'])}</div>"
+                + (f"<div style='margin-top:4px'><b>약속한 것</b> <span style='white-space:pre-wrap'>{E(it['agreed'])}</span></div>" if it["agreed"] else "")
+                + (f"<div class='na' style='margin-top:2px'>다음 확인일 {E(it['next_day'])}</div>" if it["next_day"] else "")
+                + "</li>")
+    deleted = [x for x in records.counsels(con, uid, include_deleted=True) if x["deleted"]] if can_write else []
+    restore = "".join(f"<li class='info'>{E(d['day'])} · {E(d['topic'])} <form method='post' action='/counsel/restore' style='display:inline'>{tok}"
+                      f"<input type='hidden' name='id' value='{d['id']}'><button class='linkbtn' type='submit'>되살리기</button></form></li>" for d in deleted)
+    return (f"<div class='card'><b>상담 기록</b> <span class='na'>· {len(items)}건</span>{form}"
+            f"<ul class='facts' style='margin-top:12px'>{lst or '<li class=info>아직 상담 기록이 없습니다.</li>'}</ul>"
+            + (f"<details><summary class='sub' style='cursor:pointer'>지운 기록 {len(deleted)}건</summary><ul class='facts'>{restore}</ul></details>" if deleted else "")
+            + "</div>")
+
+
+def records_html(con, user, pf, fs, term, msg, edit_id, draft=None, as_role=None):
     """draft: 저장하지 못한 입력(쓴 내용이 사라지지 않게 다시 채워 넣는다)."""
     draft = draft or {}
     uid = pf["uid"]
     years = [e["year"] for e in pf["enrollments"]]
     cy, cs = records.current_term()
     y, sem = term or ((cy, cs) if cy in years else (years[-1], 2))
-    tok = f"<input type='hidden' name='token' value='{TOKEN}'><input type='hidden' name='uid' value='{E(uid)}'>"
-    banner = f"<div class='notice'>{E(msg)}</div>" if msg else ""
-    # 학기 고르기
-    terms = "".join(
-        f"<a href='/student?uid={E(uid)}&term={yy}-{ss}#records' style='margin-right:10px;{'font-weight:700' if (yy, ss) == (y, sem) else ''}'>{yy}학년도 {ss}학기</a>"
-        for yy in years for ss in (1, 2))
     if draft.get("_kind") == "opinion":
         y, sem = int(draft.get("year", y)), int(draft.get("semester", sem))
-    last = records.latest_opinion(con, uid, y, sem)
-    op_text = draft["text"] if draft.get("_kind") == "opinion" else (last["text"] if last else "")
-    evid = "".join(f"<li class='{f['tone']}'><button type='button' class='ins' data-text='{E(f['text'])}'>넣기</button> {E(f['text'])}</li>"
-                   for f in fs[:10]) or "<li class='info'>근거로 쓸 '눈에 띄는 점'이 없습니다.</li>"
-    hist = "".join(f"<li class='info'><b>{h['year']}-{h['semester']}학기 · {E(h['created_at'].replace('T', ' '))}</b><br>"
-                   f"<span style='white-space:pre-wrap'>{E(h['text'])}</span></li>" for h in records.opinion_history(con, uid))
-    opinion = (f"<div class='card'><b>담임 의견</b> <span class='na'>· {y}학년도 {sem}학기</span>"
-               f"<p class='sub' style='margin:4px 0'>{terms}</p>"
-               f"<form method='post' action='/opinion'>{tok}<input type='hidden' name='year' value='{y}'><input type='hidden' name='semester' value='{sem}'>"
-               f"<textarea id='op' name='text' rows='9' style='width:100%' placeholder='학생의 성장과 앞으로의 방향을 선생님의 말로 적어 주세요.'>{E(op_text)}</textarea>"
-               f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
-               f"<span class='sub' style='margin:0'>{'마지막 저장: ' + E(last['created_at'].replace('T', ' ')) if last else '아직 저장하지 않음'}</span>"
-               f"<button class='btn' type='submit'>의견 저장</button></div></form>"
-               f"<p class='sub' style='margin:12px 0 4px'><b>근거로 쓸 수 있는 사실</b> · '넣기'를 누르면 의견 칸에 들어갑니다. 그대로 두지 말고 선생님 말로 다듬어 주세요.</p>"
-               f"<ul class='facts evid'>{evid}</ul>"
-               f"<details><summary class='sub' style='cursor:pointer'>저장 이력 ({len(records.opinion_history(con, uid))}개 · 고쳐 써도 이전 글은 남습니다)</summary><ul class='facts'>{hist}</ul></details></div>")
-    # 상담 기록
-    items = records.counsels(con, uid)
-    editing = next((c for c in items if str(c["id"]) == str(edit_id)), None) if edit_id else None
-    c = editing or {"day": records.date.today().isoformat(), "target": "학생", "method": "대면", "topic": "", "content": "", "agreed": "", "next_day": ""}
-    if draft.get("_kind") == "counsel":
-        c = dict(c, **{k: draft.get(k, "") for k in ("day", "target", "method", "topic", "content", "agreed", "next_day")})
-    form = (f"<form method='post' action='/counsel'>{tok}{('<input type=hidden name=id value=' + str(c['id']) + '>') if editing else ''}"
-            f"<div class='formgrid'><label>날짜<input type='date' name='day' value='{E(c['day'])}' required></label>"
-            f"<label>대상<select name='target'>{_opt(records.TARGETS, c['target'])}</select></label>"
-            f"<label>방법<select name='method'>{_opt(records.METHODS, c['method'])}</select></label>"
-            f"<label>다음 확인일<input type='date' name='next_day' value='{E(c['next_day'] or '')}'></label></div>"
-            f"<label>주제<input type='text' name='topic' value='{E(c['topic'])}' maxlength='200' required placeholder='예: 2학기 기말 준비, 진로'></label>"
-            f"<label>내용<textarea name='content' rows='5' required>{E(c['content'])}</textarea></label>"
-            f"<label>약속한 것<textarea name='agreed' rows='2' placeholder='예: 수학 쉬운 문항 다시 풀기 노트 매주 확인'>{E(c['agreed'])}</textarea></label>"
-            f"<div style='display:flex;gap:8px;justify-content:flex-end'>"
-            f"{('<a class=btn href=/student?uid=' + quote(uid) + '#records>고치기 취소</a>') if editing else ''}"
-            f"<button class='btn' type='submit'>{'고친 내용 저장' if editing else '상담 기록 저장'}</button></div></form>")
-    lst = ""
-    for it in items:
-        lst += (f"<li class='info'><div style='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'>"
-                f"<b>{E(it['day'])} · {E(it['target'])} · {E(it['method'])} · {E(it['topic'])}</b>"
-                f"<span><a href='/student?uid={quote(uid)}&edit={it['id']}#records'>고치기</a> "
-                f"<form method='post' action='/counsel/delete' style='display:inline' onsubmit=\"return confirm('이 상담 기록을 지울까요?')\">{tok}"
-                f"<input type='hidden' name='id' value='{it['id']}'><button class='linkbtn' type='submit'>지우기</button></form></span></div>"
-                f"<div style='white-space:pre-wrap;margin-top:4px'>{E(it['content'])}</div>"
-                + (f"<div style='margin-top:4px'><b>약속한 것</b> <span style='white-space:pre-wrap'>{E(it['agreed'])}</span></div>" if it["agreed"] else "")
-                + (f"<div class='na' style='margin-top:2px'>다음 확인일 {E(it['next_day'])}</div>" if it["next_day"] else "")
-                + "</li>")
-    deleted = [x for x in records.counsels(con, uid, include_deleted=True) if x["deleted"]]
-    restore = "".join(f"<li class='info'>{E(d['day'])} · {E(d['topic'])} <form method='post' action='/counsel/restore' style='display:inline'>{tok}"
-                      f"<input type='hidden' name='id' value='{d['id']}'><button class='linkbtn' type='submit'>되살리기</button></form></li>" for d in deleted)
-    counsel = (f"<div class='card'><b>상담 기록</b> <span class='na'>· {len(items)}건</span>"
-               f"<p class='sub' style='margin:4px 0 8px'>{'기록을 고치는 중입니다.' if editing else '새 상담을 적습니다.'}</p>{form}"
-               f"<ul class='facts' style='margin-top:12px'>{lst or '<li class=info>아직 상담 기록이 없습니다.</li>'}</ul>"
-               + (f"<details><summary class='sub' style='cursor:pointer'>지운 기록 {len(deleted)}건</summary><ul class='facts'>{restore}</ul></details>" if deleted else "")
-               + "</div>")
+    tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'><input type='hidden' name='uid' value='{E(uid)}'>"
+    banner = f"<div class='notice'>{E(msg)}</div>" if msg else ""
+    opinion = opinions_html(con, user, pf, fs, y, sem, draft, tok, as_role)
+    counsel = ""
+    if accounts.can_see_counsels(con, user, uid):
+        counsel = counsels_html(con, uid, edit_id, draft, tok, "담임" in accounts.roles_for_student(con, user, uid))
     script = r"""<script>
 document.querySelectorAll('.ins').forEach(b => b.addEventListener('click', () => {
   const t = document.getElementById('op'); const add = '· ' + b.dataset.text + '\n';
@@ -342,23 +400,26 @@ document.querySelectorAll('.ins').forEach(b => b.addEventListener('click', () =>
   t.value = t.value.slice(0, s) + (s && t.value[s - 1] !== '\n' ? '\n' : '') + add + t.value.slice(s);
   t.focus();
 }));
+document.querySelectorAll('form.confirm').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.msg)) e.preventDefault(); }));
 </script>"""
-    return (banner + "<p class='sub'>여기 적는 내용은 이 컴퓨터의 성적 저장 파일에만 저장됩니다. 학생·학부모용 출력에는 선생님이 고른 내용만 넣게 할 예정입니다.</p>"
+    return (banner + "<p class='sub'>여기 적는 내용은 학교 안 성적 저장 파일에만 저장되고, 누가 언제 썼는지 함께 남습니다. "
+            "학생·학부모용 출력에는 선생님이 고른 내용만 넣습니다.</p>"
             f"<div class='grid'>{opinion}{counsel}</div>{script}")
 
 
-def view_home(con):
-    rows = insights.classes(con)
+def view_home(con, user):
+    rows = accounts.visible_classes(con, user, insights.classes(con))
     if not rows:
-        return page("성적 상담실", "<h1>성적 상담실</h1><div class='notice'>아직 저장된 자료가 없습니다. 먼저 명부와 통지표를 넣어 주세요 "
-                    "(<code>python grade_lab\\store.py roster …</code>, <code>… import …</code>).</div>")
+        msg = ("아직 저장된 자료가 없습니다. 먼저 명부와 통지표를 넣어 주세요." if not insights.classes(con) else
+               "선생님께 맡겨진 반이 아직 없습니다. 관리자(정보부장)에게 담임·교과 배정을 요청해 주세요.")
+        return page("성적 상담실", f"<h1>성적 상담실</h1><div class='notice'>{msg}</div>", user=user)
     by_year = {}
     for y, g, c, n in rows:
         by_year.setdefault(y, []).append(f'<a href="/class?y={y}&g={g}&c={c}"><b>{g}학년 {c}반</b><span>{n}명</span></a>')
     body = "<h1>반 고르기</h1><p class='sub'>반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>"
     for y, links in by_year.items():
         body += f"<h2>{y}학년도</h2><div class='classlist'>{''.join(links)}</div>"
-    return page("성적 상담실", body)
+    return page("성적 상담실", body, user=user)
 
 
 def _arrow(prev, cur):
@@ -367,13 +428,16 @@ def _arrow(prev, cur):
     return f' <span class="up">▲{prev - cur}</span>' if cur < prev else f' <span class="down">▼{cur - prev}</span>'
 
 
-def view_class(con, y, g, c):
+def view_class(con, y, g, c, user):
+    if not accounts.can_view_class(user, y, g, c):
+        return None
+    counsel_ok = bool(user["is_admin"]) or accounts.is_homeroom(user, y, g, c)
     members = insights.class_members(con, y, g, c)
     year_exams = [e for e in insights.exams(con) if e["year"] == y]
     head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
     rows, near = [], []
     cache = diagnosis.ExamCache(con)
-    n_counsel = records.counsel_counts(con, [m["uid"] for m in members])
+    n_counsel = records.counsel_counts(con, [m["uid"] for m in members]) if counsel_ok else {}
     for m in members:
         ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] == y]
         last = ex[-1] if ex else None
@@ -389,8 +453,8 @@ def view_class(con, y, g, c):
         n_down = sum(1 for f in fs if f["tone"] == "down")
         rows.append(f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a></td>{cells}"
                     f"<td>{('<span class=pill>' + str(n_down) + '</span>') if n_down else ''}</td>"
-                    f"<td>{n_counsel.get(m['uid'], '') or ''}</td>"
-                    f"<td class='na'>{E(last['label']) if last else '없음'}</td></tr>")
+                    + (f"<td>{n_counsel.get(m['uid'], '') or ''}</td>" if counsel_ok else "")
+                    + f"<td class='na'>{E(last['label']) if last else '없음'}</td></tr>")
         if last and "영어" in last["areas"]:
             a = last["areas"]["영어"]
             if a["grade"] and a["grade"] > 1 and a["raw"] is not None:
@@ -400,17 +464,17 @@ def view_class(con, y, g, c):
     last_label = year_exams[-1]["label"] if year_exams else "—"
     body = (f"<h1>{g}학년 {c}반</h1><p class='sub'>{y}학년도 · {len(members)}명 · 가장 최근 시험: {E(last_label)} · "
             "화살표는 바로 앞 시험과 비교(▲ 등급이 좋아짐, ▼ 나빠짐) · 분홍 숫자는 '살펴볼 것' 개수</p>"
-            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th><th>상담</th><th>최근 시험</th></tr>{''.join(rows)}</table></div>"
-            f"{followups_html(con, members)}"
+            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th>{'<th>상담</th>' if counsel_ok else ''}<th>최근 시험</th></tr>{''.join(rows)}</table></div>"
+            f"{followups_html(con, members) if counsel_ok else ''}"
             "<h2><span class='no'>●</span>영어 다음 등급까지 4점 이내</h2><p class='sub'>영어는 절대평가라 다음 등급까지 남은 점수가 정확히 나옵니다.</p>"
             f"<div class='card'><ul class='facts'>{''.join(near) or '<li class=info>해당 학생 없음</li>'}</ul></div>")
-    return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반")
+    return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
 
 
-def view_student(con, uid, msg=None, term=None, edit_id=None, draft=None):
+def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None):
     pf = insights.profile(con, uid)
-    if not pf:
-        return page("없음", "<h1>학생을 찾을 수 없습니다</h1>")
+    if not pf or not accounts.can_view_student(con, user, uid):
+        return None
     ex = insights.student_exams(con, uid)
     all_ex = insights.exams(con)
     # 이 학생이 다닌 학년의 시험만 x축에 둔다(결시도 빈칸으로 보이게)
@@ -476,49 +540,168 @@ def view_student(con, uid, msg=None, term=None, edit_id=None, draft=None):
             f"<div class='grid'>{charts}</div>"
             f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
             f"<h2><span class='no'>5</span>내신</h2>{naesin_html(con, uid, ex)}"
-            f"<h2 id='records'><span class='no'>6</span>담임 의견 · 상담 기록</h2>{records_html(con, pf, fs, term, msg, edit_id, draft)}")
-    crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a> › {E(pf['name'])}"
-    return page(pf["name"], body, crumb)
+            f"<h2 id='records'><span class='no'>6</span>의견 · 상담 기록</h2>{records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)}")
+    cls_link = (f"<a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a>"
+                if accounts.can_view_class(user, cur["year"], cur["grade"], cur["class"]) else f"{cur['grade']}학년 {cur['class']}반")
+    crumb = f"<a href='/'>반 고르기</a> › {cls_link} › {E(pf['name'])}"
+    return page(pf["name"], body, crumb, user=user)
+
+
+# ---------- 로그인 화면 ----------
+
+DEMO_PW = "demo-pass-2026"
+DEMO_USERS = [  # (아이디, 이름, 관리자, [(학년도, 구분, 학년, 반, 과목)])
+    ("demo-admin", "연습 관리자", True, []),
+    ("demo-hr21", "연습 2-1 담임", False, [(2026, "담임", 2, 1, None)]),
+    ("demo-math", "연습 수학", False, [(2026, "교과", 2, 1, "수학"), (2026, "교과", 2, 2, "수학")]),
+    ("demo-grade2", "연습 2학년부장", False, [(2026, "학년", 2, None, None)]),
+    ("demo-hr11", "연습 작년 1-1 담임", False, [(2025, "담임", 1, 1, None)]),
+]
+
+
+def ensure_demo_users(con):
+    if con.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
+        return
+    for login, name, admin, jobs in DEMO_USERS:
+        i = accounts.add_user(con, login, name, DEMO_PW, is_admin=admin, must_change=False)
+        for y, k, g, c, sj in jobs:
+            accounts.assign(con, i, y, k, g, c, sj)
+
+
+def view_login(msg="", demo=False, next_=""):
+    hint = ""
+    if demo:
+        hint = ("<div class='notice'><b>연습용 계정</b> (비밀번호는 모두 <code>" + DEMO_PW + "</code>)<br>"
+                + "<br>".join(f"<code>{lg}</code> {E(nm)}" for lg, nm, _, _ in DEMO_USERS)
+                + "<br>계정마다 볼 수 있는 학생이 다릅니다.</div>")
+    body = (f"<h1>로그인</h1><p class='sub'>선생님 계정으로 들어갑니다. 맡은 반·과목의 학생만 보입니다.</p>"
+            + (f"<div class='notice'>{E(msg)}</div>" if msg else "") + hint
+            + f"<div class='card' style='max-width:420px'><form method='post' action='/login'>"
+            f"<input type='hidden' name='next' value='{E(next_)}'>"
+            "<label>아이디<input type='text' name='login' autocomplete='username' required autofocus></label>"
+            "<label>비밀번호<input type='password' name='password' autocomplete='current-password' required></label>"
+            "<div style='margin-top:10px'><button class='btn' type='submit'>들어가기</button></div></form>"
+            "<p class='sub' style='margin-top:10px'>비밀번호를 잊었으면 관리자(정보부장)에게 임시 비밀번호를 받으세요.</p></div>")
+    return page("로그인", body)
+
+
+def view_password(user, msg=""):
+    first = "<div class='notice'>처음 로그인했습니다. 다른 사람이 모르는 비밀번호로 바꿔 주세요.</div>" if user["must_change"] else ""
+    body = (f"<h1>비밀번호 바꾸기</h1>{first}" + (f"<div class='notice'>{E(msg)}</div>" if msg else "")
+            + f"<div class='card' style='max-width:420px'><form method='post' action='/password'>"
+            f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
+            "<label>지금 비밀번호<input type='password' name='old' autocomplete='current-password' required></label>"
+            f"<label>새 비밀번호({accounts.MIN_PW}자 이상)<input type='password' name='new' autocomplete='new-password' required></label>"
+            "<label>새 비밀번호 한 번 더<input type='password' name='new2' autocomplete='new-password' required></label>"
+            "<div style='margin-top:10px'><button class='btn' type='submit'>바꾸기</button></div></form></div>")
+    return page("비밀번호 바꾸기", body, user=user)
+
+
+def view_denied(user):
+    return page("볼 수 없음", "<h1>볼 수 없는 화면입니다</h1><p class='sub'>선생님께 맡겨진 반·과목의 학생만 볼 수 있습니다. "
+                "배정이 잘못되었으면 관리자(정보부장)에게 알려 주세요.</p><p><a class='btn' href='/'>처음으로</a></p>", user=user)
 
 
 # ---------- 서버 ----------
 
-def make_handler(db_path):
+COOKIE = "gl_sid"
+SECURITY_HEADERS = {
+    "Cache-Control": "no-store",                       # 공용 PC 브라우저에 학생 화면을 남기지 않는다
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    # no-referrer로 두면 크롬이 저장 요청에 Origin: null을 붙여 같은 화면에서 보낸 요청인지 확인할 수 없다
+    "Referrer-Policy": "same-origin",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; "
+                               "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+}
+
+
+def make_handler(db_path, sessions=None, demo=False):
+    sessions = sessions or accounts.Sessions()
+
     class H(BaseHTTPRequestHandler):
-        def do_GET(self):
-            u = urlparse(self.path)
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}
-            con = sqlite3.connect(db_path)
-            try:
-                if u.path == "/":
-                    out = view_home(con)
-                elif u.path == "/class":
-                    out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]))
-                elif u.path == "/student":
-                    term = tuple(int(x) for x in q["term"].split("-")) if q.get("term") else None
-                    out = view_student(con, q["uid"], msg=q.get("msg"), term=term, edit_id=q.get("edit"))
-                else:
-                    self.send_error(404)
-                    return
-            except (KeyError, ValueError):
-                self.send_error(400)
-                return
-            finally:
-                con.close()
+        # --- 공통 ---
+        def _sid(self):
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            return c[COOKIE].value if COOKIE in c else None
+
+        def _user(self, con):
+            s = sessions.get(self._sid())
+            if not s:
+                return None
+            u = accounts.get_user(con, s["user_id"])
+            if not u or not u["active"]:
+                return None
+            u["csrf"] = s["csrf"]
+            return u
+
+        def _send(self, out, status=200, cookie=None):
             data = out.encode("utf-8")
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
+            for k, v in SECURITY_HEADERS.items():
+                self.send_header(k, v)
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
             self.end_headers()
             self.wfile.write(data)
 
-        def _send(self, out):
-            data = out.encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
+        def _redirect(self, loc, cookie=None):
+            self.send_response(303)
+            self.send_header("Location", loc)
+            self.send_header("Cache-Control", "no-store")
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
             self.end_headers()
-            self.wfile.write(data)
+
+        def _same_origin(self):
+            # 다른 사이트에서 보낸 저장 요청을 거절한다(브라우저가 붙이는 Origin과 접속한 주소가 같아야 함)
+            origin = self.headers.get("Origin")
+            return not origin or urlparse(origin).netloc == (self.headers.get("Host") or "")
+
+        # --- 화면 ---
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            con = store.connect(db_path)
+            try:
+                if u.path == "/login":
+                    self._send(view_login(demo=demo, next_=q.get("next", "")))
+                    return
+                user = self._user(con)
+                if not user:
+                    self._redirect("/login" + (f"?next={quote(self.path)}" if u.path != "/" else ""))
+                    return
+                if u.path == "/password":
+                    self._send(view_password(user, q.get("msg", "")))
+                    return
+                if user["must_change"]:
+                    self._redirect("/password")
+                    return
+                if u.path == "/":
+                    out = view_home(con, user)
+                elif u.path == "/class":
+                    out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user)
+                elif u.path == "/student":
+                    term = tuple(int(x) for x in q["term"].split("-")) if q.get("term") else None
+                    as_role = None
+                    if q.get("as"):
+                        k, _, sj = q["as"].partition(":")
+                        as_role = (k, sj or None)
+                    out = view_student(con, q["uid"], user, msg=q.get("msg"), term=term, edit_id=q.get("edit"), as_role=as_role)
+                    accounts.log(con, user["id"], "view" if out else "denied", uid=q["uid"])
+                else:
+                    self.send_error(404)
+                    return
+                if out is None:
+                    self._send(view_denied(user), 403)
+                    return
+                self._send(out)
+            except (KeyError, ValueError):
+                self.send_error(400)
+            finally:
+                con.close()
 
         def do_POST(self):
             u = urlparse(self.path)
@@ -527,56 +710,117 @@ def make_handler(db_path):
                 self.send_error(413)
                 return
             form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True).items()}
-            origin = self.headers.get("Origin")
-            if form.get("token") != TOKEN or (origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost")):
-                # 상태 줄에는 영어만 쓸 수 있어 한국어 안내는 본문에 넣는다
-                self.send_error(403, "Forbidden", "이 화면에서 보낸 저장 요청이 아닙니다. 화면을 새로 고친 뒤 다시 저장해 주세요.")
+            if not self._same_origin():
+                self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
                 return
-            uid = form.get("uid", "")
             con = store.connect(db_path)
             try:
-                if not insights.profile(con, uid):
-                    self.send_error(404)
-                    return
-                msg, extra = "저장했습니다.", ""
-                try:
-                    if u.path == "/opinion":
-                        saved = records.save_opinion(con, uid, form.get("year"), form.get("semester"), form.get("text"))
-                        msg = "담임 의견을 저장했습니다." if saved else "바뀐 내용이 없어 저장하지 않았습니다."
-                        extra = f"&term={int(form['year'])}-{int(form['semester'])}"
-                    elif u.path == "/counsel":
-                        records.save_counsel(con, uid, form, form.get("id") or None)
-                        msg = "상담 기록을 저장했습니다."
-                    elif u.path == "/counsel/delete":
-                        records.delete_counsel(con, uid, form["id"])
-                        msg = "상담 기록을 지웠습니다. 아래 '지운 기록'에서 되살릴 수 있습니다."
-                    elif u.path == "/counsel/restore":
-                        records.delete_counsel(con, uid, form["id"], restore=True)
-                        msg = "상담 기록을 되살렸습니다."
-                    else:
-                        self.send_error(404)
+                if u.path == "/login":
+                    try:
+                        sid, _ = sessions.login(con, form.get("login"), form.get("password"))
+                    except ValueError as e:
+                        self._send(view_login(str(e), demo=demo, next_=form.get("next", "")), 401)
                         return
-                except ValueError as e:
-                    # 입력이 잘못되면 저장하지 않고, 쓴 내용이 사라지지 않게 그대로 다시 보여 준다
-                    kind = "opinion" if u.path == "/opinion" else "counsel"
-                    self._send(view_student(con, uid, msg=f"저장하지 못했습니다: {e} (쓴 내용은 아래에 그대로 있습니다)",
-                                            edit_id=form.get("id"), draft=dict(form, _kind=kind)))
+                    nxt = form.get("next") or "/"
+                    if not nxt.startswith("/") or nxt.startswith("//"):
+                        nxt = "/"
+                    self._redirect(nxt, cookie=f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict")
                     return
+                user = self._user(con)
+                if not user or form.get("token") != user["csrf"]:
+                    # 상태 줄에는 영어만 쓸 수 있어 한국어 안내는 본문에 넣는다
+                    self.send_error(403, "Forbidden", "로그인이 끝났거나 이 화면에서 보낸 요청이 아닙니다. 화면을 새로 고친 뒤 다시 해 주세요.")
+                    return
+                if u.path == "/logout":
+                    sessions.logout(self._sid())
+                    accounts.log(con, user["id"], "logout")
+                    self._redirect("/login", cookie=f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+                    return
+                if u.path == "/password":
+                    try:
+                        if not accounts.check_pw(form.get("old", ""), con.execute("SELECT pw_hash FROM users WHERE id=?", (user["id"],)).fetchone()[0]):
+                            raise ValueError("지금 비밀번호가 맞지 않습니다")
+                        if form.get("new") != form.get("new2"):
+                            raise ValueError("새 비밀번호 두 개가 다릅니다")
+                        if form.get("new") == form.get("old"):
+                            raise ValueError("지금과 다른 비밀번호를 써 주세요")
+                        accounts.set_password(con, user["id"], form.get("new", ""))
+                    except ValueError as e:
+                        self._send(view_password(user, f"바꾸지 못했습니다: {e}"), 400)
+                        return
+                    accounts.log(con, user["id"], "password")
+                    self._redirect("/")
+                    return
+                if user["must_change"]:
+                    self._redirect("/password")
+                    return
+                self._post_record(con, user, u.path, form)
             finally:
                 con.close()
-            self.send_response(303)
-            self.send_header("Location", f"/student?uid={quote(uid)}&msg={quote(msg)}{extra}#records")
-            self.end_headers()
 
-        def log_message(self, *a):  # 화면에 접속 기록을 남기지 않는다(학생 이름이 주소에 없지만 조용히)
+        def _post_record(self, con, user, path, form):
+            uid = form.get("uid", "")
+            if not insights.profile(con, uid):
+                self.send_error(404)
+                return
+            roles = accounts.roles_for_student(con, user, uid)
+            msg, extra = "저장했습니다.", ""
+            try:
+                if path == "/opinion":
+                    kind, subject = form.get("kind", ""), form.get("subject") or None
+                    if (kind, subject) not in accounts.opinion_roles(con, user, uid, int(form.get("year") or 0)):
+                        self._send(view_denied(user), 403)
+                        return
+                    saved = records.save_opinion(con, uid, form.get("year"), form.get("semester"), form.get("text"),
+                                                 kind=kind, subject=subject or "", author_id=user["id"])
+                    msg = f"{kind} 의견을 저장했습니다." if saved else "바뀐 내용이 없어 저장하지 않았습니다."
+                    extra = f"&term={int(form['year'])}-{int(form['semester'])}&as={quote(kind + ':' + (subject or ''))}"
+                elif path in ("/counsel", "/counsel/delete", "/counsel/restore"):
+                    if "담임" not in roles:
+                        self._send(view_denied(user), 403)
+                        return
+                    if path == "/counsel":
+                        records.save_counsel(con, uid, form, form.get("id") or None, author_id=user["id"])
+                        msg = "상담 기록을 저장했습니다."
+                    elif path == "/counsel/delete":
+                        records.delete_counsel(con, uid, form["id"])
+                        msg = "상담 기록을 지웠습니다. 아래 '지운 기록'에서 되살릴 수 있습니다."
+                    else:
+                        records.delete_counsel(con, uid, form["id"], restore=True)
+                        msg = "상담 기록을 되살렸습니다."
+                else:
+                    self.send_error(404)
+                    return
+            except ValueError as e:
+                # 입력이 잘못되면 저장하지 않고, 쓴 내용이 사라지지 않게 그대로 다시 보여 준다
+                kind = "opinion" if path == "/opinion" else "counsel"
+                self._send(view_student(con, uid, user, msg=f"저장하지 못했습니다: {e} (쓴 내용은 아래에 그대로 있습니다)",
+                                        edit_id=form.get("id"), draft=dict(form, _kind=kind)))
+                return
+            accounts.log(con, user["id"], path.strip("/").replace("/", "_"), uid=uid)
+            self._redirect(f"/student?uid={quote(uid)}&msg={quote(msg)}{extra}#records")
+
+        def log_message(self, *a):  # 화면에 접속 기록을 남기지 않는다(열람 기록은 저장 파일의 audit 표에 남긴다)
             pass
     return H
 
 
+def lan_addresses():
+    """이 컴퓨터의 학교 망 주소(다른 선생님이 접속할 주소). 바깥으로 아무것도 보내지 않는다."""
+    out = set()
+    try:
+        out.update(a for a in socket.gethostbyname_ex(socket.gethostname())[2] if not a.startswith("127."))
+    except OSError:
+        pass
+    return sorted(out)
+
+
 def main(argv):
+    global SHARED
     port = 8765
     db = store.DEFAULT_DB
-    if "--demo" in argv:
+    demo = "--demo" in argv
+    if demo:
         import demo_data
         db = demo_data.DEMO_DB
         if not db.exists():
@@ -585,10 +829,26 @@ def main(argv):
         db = Path(argv[argv.index("--db") + 1])
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
-    store.connect(db).close()   # 새 표(담임 의견·상담 기록)가 없으면 만든다
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(str(db)))
+    SHARED = "--share" in argv
+    con = store.connect(db)   # 새 표(계정·의견·상담 기록)가 없으면 만든다
+    if demo:
+        ensure_demo_users(con)
+    n_admin = con.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND active=1").fetchone()[0]
+    con.close()
+    if not n_admin:
+        print("아직 관리자 계정이 없습니다. 먼저 '8_관리자_계정_만들기.bat'을 실행해 주세요.")
+        return 1
+    host = "0.0.0.0" if SHARED else "127.0.0.1"
+    srv = ThreadingHTTPServer((host, port), make_handler(str(db), demo=demo))
     url = f"http://127.0.0.1:{port}/"
-    print(f"성적 상담실을 열었습니다: {url}  (자료: {db})\n끝내려면 Ctrl+C")
+    print(f"성적 상담실을 열었습니다: {url}  (자료: {db})")
+    if SHARED:
+        addrs = lan_addresses()
+        print("교내 공유 중입니다. 다른 선생님은 인터넷 창 주소칸에 아래 주소를 넣으면 됩니다:")
+        for a in addrs or ["(이 컴퓨터의 학교 망 주소를 찾지 못했습니다. 정보부에서 IP를 확인해 주세요)"]:
+            print(f"   http://{a}:{port}/")
+        print("윈도 방화벽 창이 뜨면 '개인/도메인 네트워크'만 허용하고 '공용 네트워크'는 허용하지 마세요.")
+    print("끝내려면 Ctrl+C")
     if "--no-browser" not in argv:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
