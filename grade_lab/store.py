@@ -113,6 +113,8 @@ def connect(db_path=DEFAULT_DB) -> sqlite3.Connection:
     con = sqlite3.connect(db_path)
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
+    import records  # 담임 의견·상담 기록 표
+    records.ensure(con)
     return con
 
 

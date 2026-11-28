@@ -10,13 +10,14 @@
 from __future__ import annotations
 
 import html
+import secrets
 import sqlite3
 import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
@@ -24,9 +25,13 @@ sys.path.insert(0, str(HERE))
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
+import records  # noqa: E402
 import store  # noqa: E402
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
+# 저장 요청 확인용 비밀값. 프로그램을 켤 때마다 새로 만든다. 이 화면의 입력 칸에만 들어 있어서,
+# 다른 인터넷 사이트가 이 컴퓨터의 상담실로 몰래 저장 요청을 보내도 거절된다.
+TOKEN = secrets.token_urlsafe(24)
 
 CSS = """
 :root{--bg:#fbf8f6;--surface:#fff;--ink:#18233a;--ink-2:#4a5468;--muted:#7a8293;--line:#e6e0dc;--grid:#efeae6;
@@ -68,6 +73,13 @@ svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--mu
 .bar{height:8px;border-radius:4px;background:var(--grid);position:relative;margin:4px 0 2px}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--s1)}
 .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--ink);color:var(--bg);padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+a.btn{background:var(--surface);color:var(--ink)}
+.linkbtn{font:inherit;font-size:13px;border:0;background:none;color:var(--accent);cursor:pointer;padding:0 0 0 6px;text-decoration:underline}
+textarea,input[type=text],input[type=date],select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
+form label{display:block;font-size:12px;color:var(--muted);margin:6px 0}
+.formgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.evid button{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;margin-right:6px}
 .placeholder{border:1px dashed var(--line);border-radius:14px;padding:16px;color:var(--muted);font-size:14px}
 """
 
@@ -237,6 +249,104 @@ def naesin_html(con, uid, mock_exams):
     return note + f"<div class='grid'>{cards}{side}</div>"
 
 
+def followups_html(con, members):
+    names = {m["uid"]: m["name"] for m in members}
+    due = records.due_followups(con, list(names))
+    if not due:
+        return ""
+    items = ""
+    for d in due:
+        when = f"{-d['days_left']}일 지남" if d["days_left"] < 0 else ("오늘" if d["days_left"] == 0 else f"{d['days_left']}일 남음")
+        tone = "down" if d["days_left"] <= 0 else "info"
+        items += (f"<li class='{tone}'><b>{E(when)}</b><a href='/student?uid={E(d['uid'])}#records'>{E(names[d['uid']])}</a> · "
+                  f"{E(d['topic'])} (상담 {E(d['day'])}, 확인일 {E(d['next_day'])})</li>")
+    return ("<h2><span class='no'>●</span>다음 확인일이 다가온 상담</h2><p class='sub'>각 학생의 가장 최근 상담 기록에 적은 '다음 확인일'이 지났거나 7일 안인 경우</p>"
+            f"<div class='card'><ul class='facts'>{items}</ul></div>")
+
+
+def _opt(values, current):
+    return "".join(f"<option value='{E(v)}'{' selected' if str(v) == str(current) else ''}>{E(v)}</option>" for v in values)
+
+
+def records_html(con, pf, fs, term, msg, edit_id, draft=None):
+    """draft: 저장하지 못한 입력(쓴 내용이 사라지지 않게 다시 채워 넣는다)."""
+    draft = draft or {}
+    uid = pf["uid"]
+    years = [e["year"] for e in pf["enrollments"]]
+    cy, cs = records.current_term()
+    y, sem = term or ((cy, cs) if cy in years else (years[-1], 2))
+    tok = f"<input type='hidden' name='token' value='{TOKEN}'><input type='hidden' name='uid' value='{E(uid)}'>"
+    banner = f"<div class='notice'>{E(msg)}</div>" if msg else ""
+    # 학기 고르기
+    terms = "".join(
+        f"<a href='/student?uid={E(uid)}&term={yy}-{ss}#records' style='margin-right:10px;{'font-weight:700' if (yy, ss) == (y, sem) else ''}'>{yy}학년도 {ss}학기</a>"
+        for yy in years for ss in (1, 2))
+    if draft.get("_kind") == "opinion":
+        y, sem = int(draft.get("year", y)), int(draft.get("semester", sem))
+    last = records.latest_opinion(con, uid, y, sem)
+    op_text = draft["text"] if draft.get("_kind") == "opinion" else (last["text"] if last else "")
+    evid = "".join(f"<li class='{f['tone']}'><button type='button' class='ins' data-text='{E(f['text'])}'>넣기</button> {E(f['text'])}</li>"
+                   for f in fs[:10]) or "<li class='info'>근거로 쓸 '눈에 띄는 점'이 없습니다.</li>"
+    hist = "".join(f"<li class='info'><b>{h['year']}-{h['semester']}학기 · {E(h['created_at'].replace('T', ' '))}</b><br>"
+                   f"<span style='white-space:pre-wrap'>{E(h['text'])}</span></li>" for h in records.opinion_history(con, uid))
+    opinion = (f"<div class='card'><b>담임 의견</b> <span class='na'>· {y}학년도 {sem}학기</span>"
+               f"<p class='sub' style='margin:4px 0'>{terms}</p>"
+               f"<form method='post' action='/opinion'>{tok}<input type='hidden' name='year' value='{y}'><input type='hidden' name='semester' value='{sem}'>"
+               f"<textarea id='op' name='text' rows='9' style='width:100%' placeholder='학생의 성장과 앞으로의 방향을 선생님의 말로 적어 주세요.'>{E(op_text)}</textarea>"
+               f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap'>"
+               f"<span class='sub' style='margin:0'>{'마지막 저장: ' + E(last['created_at'].replace('T', ' ')) if last else '아직 저장하지 않음'}</span>"
+               f"<button class='btn' type='submit'>의견 저장</button></div></form>"
+               f"<p class='sub' style='margin:12px 0 4px'><b>근거로 쓸 수 있는 사실</b> · '넣기'를 누르면 의견 칸에 들어갑니다. 그대로 두지 말고 선생님 말로 다듬어 주세요.</p>"
+               f"<ul class='facts evid'>{evid}</ul>"
+               f"<details><summary class='sub' style='cursor:pointer'>저장 이력 ({len(records.opinion_history(con, uid))}개 · 고쳐 써도 이전 글은 남습니다)</summary><ul class='facts'>{hist}</ul></details></div>")
+    # 상담 기록
+    items = records.counsels(con, uid)
+    editing = next((c for c in items if str(c["id"]) == str(edit_id)), None) if edit_id else None
+    c = editing or {"day": records.date.today().isoformat(), "target": "학생", "method": "대면", "topic": "", "content": "", "agreed": "", "next_day": ""}
+    if draft.get("_kind") == "counsel":
+        c = dict(c, **{k: draft.get(k, "") for k in ("day", "target", "method", "topic", "content", "agreed", "next_day")})
+    form = (f"<form method='post' action='/counsel'>{tok}{('<input type=hidden name=id value=' + str(c['id']) + '>') if editing else ''}"
+            f"<div class='formgrid'><label>날짜<input type='date' name='day' value='{E(c['day'])}' required></label>"
+            f"<label>대상<select name='target'>{_opt(records.TARGETS, c['target'])}</select></label>"
+            f"<label>방법<select name='method'>{_opt(records.METHODS, c['method'])}</select></label>"
+            f"<label>다음 확인일<input type='date' name='next_day' value='{E(c['next_day'] or '')}'></label></div>"
+            f"<label>주제<input type='text' name='topic' value='{E(c['topic'])}' maxlength='200' required placeholder='예: 2학기 기말 준비, 진로'></label>"
+            f"<label>내용<textarea name='content' rows='5' required>{E(c['content'])}</textarea></label>"
+            f"<label>약속한 것<textarea name='agreed' rows='2' placeholder='예: 수학 쉬운 문항 다시 풀기 노트 매주 확인'>{E(c['agreed'])}</textarea></label>"
+            f"<div style='display:flex;gap:8px;justify-content:flex-end'>"
+            f"{('<a class=btn href=/student?uid=' + quote(uid) + '#records>고치기 취소</a>') if editing else ''}"
+            f"<button class='btn' type='submit'>{'고친 내용 저장' if editing else '상담 기록 저장'}</button></div></form>")
+    lst = ""
+    for it in items:
+        lst += (f"<li class='info'><div style='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'>"
+                f"<b>{E(it['day'])} · {E(it['target'])} · {E(it['method'])} · {E(it['topic'])}</b>"
+                f"<span><a href='/student?uid={quote(uid)}&edit={it['id']}#records'>고치기</a> "
+                f"<form method='post' action='/counsel/delete' style='display:inline' onsubmit=\"return confirm('이 상담 기록을 지울까요?')\">{tok}"
+                f"<input type='hidden' name='id' value='{it['id']}'><button class='linkbtn' type='submit'>지우기</button></form></span></div>"
+                f"<div style='white-space:pre-wrap;margin-top:4px'>{E(it['content'])}</div>"
+                + (f"<div style='margin-top:4px'><b>약속한 것</b> <span style='white-space:pre-wrap'>{E(it['agreed'])}</span></div>" if it["agreed"] else "")
+                + (f"<div class='na' style='margin-top:2px'>다음 확인일 {E(it['next_day'])}</div>" if it["next_day"] else "")
+                + "</li>")
+    deleted = [x for x in records.counsels(con, uid, include_deleted=True) if x["deleted"]]
+    restore = "".join(f"<li class='info'>{E(d['day'])} · {E(d['topic'])} <form method='post' action='/counsel/restore' style='display:inline'>{tok}"
+                      f"<input type='hidden' name='id' value='{d['id']}'><button class='linkbtn' type='submit'>되살리기</button></form></li>" for d in deleted)
+    counsel = (f"<div class='card'><b>상담 기록</b> <span class='na'>· {len(items)}건</span>"
+               f"<p class='sub' style='margin:4px 0 8px'>{'기록을 고치는 중입니다.' if editing else '새 상담을 적습니다.'}</p>{form}"
+               f"<ul class='facts' style='margin-top:12px'>{lst or '<li class=info>아직 상담 기록이 없습니다.</li>'}</ul>"
+               + (f"<details><summary class='sub' style='cursor:pointer'>지운 기록 {len(deleted)}건</summary><ul class='facts'>{restore}</ul></details>" if deleted else "")
+               + "</div>")
+    script = r"""<script>
+document.querySelectorAll('.ins').forEach(b => b.addEventListener('click', () => {
+  const t = document.getElementById('op'); const add = '· ' + b.dataset.text + '\n';
+  const s = t.selectionStart ?? t.value.length;
+  t.value = t.value.slice(0, s) + (s && t.value[s - 1] !== '\n' ? '\n' : '') + add + t.value.slice(s);
+  t.focus();
+}));
+</script>"""
+    return (banner + "<p class='sub'>여기 적는 내용은 이 컴퓨터의 성적 저장 파일에만 저장됩니다. 학생·학부모용 출력에는 선생님이 고른 내용만 넣게 할 예정입니다.</p>"
+            f"<div class='grid'>{opinion}{counsel}</div>{script}")
+
+
 def view_home(con):
     rows = insights.classes(con)
     if not rows:
@@ -263,6 +373,7 @@ def view_class(con, y, g, c):
     head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
     rows, near = [], []
     cache = diagnosis.ExamCache(con)
+    n_counsel = records.counsel_counts(con, [m["uid"] for m in members])
     for m in members:
         ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] == y]
         last = ex[-1] if ex else None
@@ -278,6 +389,7 @@ def view_class(con, y, g, c):
         n_down = sum(1 for f in fs if f["tone"] == "down")
         rows.append(f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a></td>{cells}"
                     f"<td>{('<span class=pill>' + str(n_down) + '</span>') if n_down else ''}</td>"
+                    f"<td>{n_counsel.get(m['uid'], '') or ''}</td>"
                     f"<td class='na'>{E(last['label']) if last else '없음'}</td></tr>")
         if last and "영어" in last["areas"]:
             a = last["areas"]["영어"]
@@ -288,13 +400,14 @@ def view_class(con, y, g, c):
     last_label = year_exams[-1]["label"] if year_exams else "—"
     body = (f"<h1>{g}학년 {c}반</h1><p class='sub'>{y}학년도 · {len(members)}명 · 가장 최근 시험: {E(last_label)} · "
             "화살표는 바로 앞 시험과 비교(▲ 등급이 좋아짐, ▼ 나빠짐) · 분홍 숫자는 '살펴볼 것' 개수</p>"
-            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th><th>최근 시험</th></tr>{''.join(rows)}</table></div>"
+            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th><th>상담</th><th>최근 시험</th></tr>{''.join(rows)}</table></div>"
+            f"{followups_html(con, members)}"
             "<h2><span class='no'>●</span>영어 다음 등급까지 4점 이내</h2><p class='sub'>영어는 절대평가라 다음 등급까지 남은 점수가 정확히 나옵니다.</p>"
             f"<div class='card'><ul class='facts'>{''.join(near) or '<li class=info>해당 학생 없음</li>'}</ul></div>")
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반")
 
 
-def view_student(con, uid):
+def view_student(con, uid, msg=None, term=None, edit_id=None, draft=None):
     pf = insights.profile(con, uid)
     if not pf:
         return page("없음", "<h1>학생을 찾을 수 없습니다</h1>")
@@ -363,7 +476,7 @@ def view_student(con, uid):
             f"<div class='grid'>{charts}</div>"
             f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
             f"<h2><span class='no'>5</span>내신</h2>{naesin_html(con, uid, ex)}"
-            "<h2><span class='no'>6</span>담임 의견 · 상담 기록</h2><div class='placeholder'>다음 단계에서 추가합니다. 근거 숫자를 옆에 두고 직접 쓰고, 학생·학부모용으로 출력할 수 있게 합니다.</div>")
+            f"<h2 id='records'><span class='no'>6</span>담임 의견 · 상담 기록</h2>{records_html(con, pf, fs, term, msg, edit_id, draft)}")
     crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a> › {E(pf['name'])}"
     return page(pf["name"], body, crumb)
 
@@ -382,7 +495,8 @@ def make_handler(db_path):
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]))
                 elif u.path == "/student":
-                    out = view_student(con, q["uid"])
+                    term = tuple(int(x) for x in q["term"].split("-")) if q.get("term") else None
+                    out = view_student(con, q["uid"], msg=q.get("msg"), term=term, edit_id=q.get("edit"))
                 else:
                     self.send_error(404)
                     return
@@ -397,6 +511,62 @@ def make_handler(db_path):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+
+        def _send(self, out):
+            data = out.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 200_000:
+                self.send_error(413)
+                return
+            form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True).items()}
+            origin = self.headers.get("Origin")
+            if form.get("token") != TOKEN or (origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost")):
+                # 상태 줄에는 영어만 쓸 수 있어 한국어 안내는 본문에 넣는다
+                self.send_error(403, "Forbidden", "이 화면에서 보낸 저장 요청이 아닙니다. 화면을 새로 고친 뒤 다시 저장해 주세요.")
+                return
+            uid = form.get("uid", "")
+            con = store.connect(db_path)
+            try:
+                if not insights.profile(con, uid):
+                    self.send_error(404)
+                    return
+                msg, extra = "저장했습니다.", ""
+                try:
+                    if u.path == "/opinion":
+                        saved = records.save_opinion(con, uid, form.get("year"), form.get("semester"), form.get("text"))
+                        msg = "담임 의견을 저장했습니다." if saved else "바뀐 내용이 없어 저장하지 않았습니다."
+                        extra = f"&term={int(form['year'])}-{int(form['semester'])}"
+                    elif u.path == "/counsel":
+                        records.save_counsel(con, uid, form, form.get("id") or None)
+                        msg = "상담 기록을 저장했습니다."
+                    elif u.path == "/counsel/delete":
+                        records.delete_counsel(con, uid, form["id"])
+                        msg = "상담 기록을 지웠습니다. 아래 '지운 기록'에서 되살릴 수 있습니다."
+                    elif u.path == "/counsel/restore":
+                        records.delete_counsel(con, uid, form["id"], restore=True)
+                        msg = "상담 기록을 되살렸습니다."
+                    else:
+                        self.send_error(404)
+                        return
+                except ValueError as e:
+                    # 입력이 잘못되면 저장하지 않고, 쓴 내용이 사라지지 않게 그대로 다시 보여 준다
+                    kind = "opinion" if u.path == "/opinion" else "counsel"
+                    self._send(view_student(con, uid, msg=f"저장하지 못했습니다: {e} (쓴 내용은 아래에 그대로 있습니다)",
+                                            edit_id=form.get("id"), draft=dict(form, _kind=kind)))
+                    return
+            finally:
+                con.close()
+            self.send_response(303)
+            self.send_header("Location", f"/student?uid={quote(uid)}&msg={quote(msg)}{extra}#records")
+            self.end_headers()
 
         def log_message(self, *a):  # 화면에 접속 기록을 남기지 않는다(학생 이름이 주소에 없지만 조용히)
             pass
@@ -415,8 +585,7 @@ def main(argv):
         db = Path(argv[argv.index("--db") + 1])
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
-    if not Path(db).exists():
-        store.connect(db).close()
+    store.connect(db).close()   # 새 표(담임 의견·상담 기록)가 없으면 만든다
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(str(db)))
     url = f"http://127.0.0.1:{port}/"
     print(f"성적 상담실을 열었습니다: {url}  (자료: {db})\n끝내려면 Ctrl+C")
