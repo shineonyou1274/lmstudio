@@ -1,0 +1,600 @@
+<title>성적 상담실 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 레이아웃: 위쪽 띠(제목·화면 바꾸기) + 화면 3개(반 한눈에 / 학생 카드 / 가정 통신문). 요약 → 근거 → 행동 순서로 내려간다.
+   색: 네이비(모의고사·이 학생) · 로즈(내신·살펴볼 것). 등급은 진할수록 좋다. 내신과 모의는 색 계열을 나눠 섞어 읽지 않게 한다. */
+:root{
+  --bg:#f6f4f7; --surface:#ffffff; --sunk:#efecf2; --ink:#1a2140; --ink-2:#4a5070; --muted:#868aa2; --line:#e4e0e9; --grid:#eeebf1;
+  --navy:#2c4a9a; --rose:#d0477b; --rose-soft:#fbe9f0; --rose-ink:#8c2350; --navy-soft:#e8edf8; --ok:#2f7d5b;
+  --g1:#18265c; --g2:#253f88; --g3:#3a59a8; --g4:#5a78bd; --g5:#829cd1; --g6:#a9bce2; --g7:#cbd7ee; --g8:#e2e9f6; --g9:#eff3fa;
+  --r1:#7e1d46; --r2:#b03566; --r3:#d4648f; --r4:#ea9fbb; --r5:#f6d4e1;
+  --gt-dark:#ffffff; --gt-light:#1a2140;
+  --display:"Gowun Batang","Noto Serif KR","Batang",serif;
+  --body:"IBM Plex Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10131e; --surface:#171b29; --sunk:#1d2233; --ink:#eceef7; --ink-2:#b7bbd0; --muted:#8a8fa8; --line:#2a3046; --grid:#232839;
+  --navy:#7d9ce6; --rose:#ec6b9b; --rose-soft:#3a1d2b; --rose-ink:#f5b6cd; --navy-soft:#1f2a47; --ok:#5fc79a;
+  --g1:#b9cbff; --g2:#93aef5; --g3:#7493e0; --g4:#5b79c4; --g5:#4864a5; --g6:#3a5185; --g7:#2e4067; --g8:#25314d; --g9:#1f283d;
+  --r1:#ffb3cf; --r2:#f487ae; --r3:#d25f8a; --r4:#9c3e63; --r5:#5a2740;
+  --gt-dark:#10131e; --gt-light:#eceef7; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10131e; --surface:#171b29; --sunk:#1d2233; --ink:#eceef7; --ink-2:#b7bbd0; --muted:#8a8fa8; --line:#2a3046; --grid:#232839;
+  --navy:#7d9ce6; --rose:#ec6b9b; --rose-soft:#3a1d2b; --rose-ink:#f5b6cd; --navy-soft:#1f2a47; --ok:#5fc79a;
+  --g1:#b9cbff; --g2:#93aef5; --g3:#7493e0; --g4:#5b79c4; --g5:#4864a5; --g6:#3a5185; --g7:#2e4067; --g8:#25314d; --g9:#1f283d;
+  --r1:#ffb3cf; --r2:#f487ae; --r3:#d25f8a; --r4:#9c3e63; --r5:#5a2740;
+  --gt-dark:#10131e; --gt-light:#eceef7; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;margin:0}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.bar-in,.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar-in{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:10px}
+.brand{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em}
+.brand small{font-family:var(--body);font-size:11px;font-weight:600;color:var(--rose);letter-spacing:.14em;margin-left:8px;vertical-align:middle}
+.tabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:7px 14px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(20,25,50,.12)}
+.tabs button:focus-visible,button:focus-visible,.row:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.demo{margin-left:auto;font-size:12px;color:var(--muted)}
+.wrap{padding-block:28px 64px}
+.view[hidden]{display:none}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4.4vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 4px;text-wrap:balance}
+h3{font-size:14px;margin:0;font-weight:700}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--muted)}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;min-width:0}
+.sec{margin-top:36px}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.num{font-variant-numeric:tabular-nums}
+
+/* 반 한눈에 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:20px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.kpi b{display:block;font-family:var(--display);font-size:34px;line-height:1.1;margin-top:4px}
+.kpi b small{font-family:var(--body);font-size:14px;color:var(--muted);font-weight:500;margin-left:2px}
+.kpi.alert b{color:var(--rose)}
+.class-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:16px;align-items:start}
+@media (max-width:900px){.class-grid{grid-template-columns:1fr}}
+.hm-wrap{overflow-x:auto}
+.hm{display:grid;grid-template-columns:132px repeat(6,52px) 14px 56px 96px 96px;gap:3px;min-width:720px;align-items:center}
+.hm .h{font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding-bottom:6px}
+.hm .h.l{text-align:left}
+.row{display:contents;cursor:pointer}
+.row .name{font-size:14px;font-weight:600;padding:6px 8px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row:hover .name{background:var(--sunk)}
+.cell{height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;position:relative}
+.cell i{position:absolute;right:4px;top:2px;font-style:normal;font-size:9px;font-weight:700}
+.cell.empty{background:var(--sunk);color:var(--muted);font-weight:400}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.chip.slip{background:var(--rose-soft);color:var(--rose-ink)}
+.chip.deep{background:var(--navy-soft);color:var(--navy)}
+.chip.calm{color:var(--muted)}
+.legend-ramp{display:flex;gap:2px;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend-ramp span{width:22px;height:14px;border-radius:4px;display:inline-block}
+.prio{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.prio li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;padding:10px;border-radius:12px;cursor:pointer}
+.prio li:hover{background:var(--sunk)}
+.prio .rank{font-family:var(--display);font-weight:700;font-size:20px;color:var(--rose);line-height:1}
+.prio b{font-size:14px}
+.prio p{margin:2px 0 0;font-size:12.5px;color:var(--ink-2)}
+
+/* 학생 카드 */
+.s-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.s-meta{color:var(--muted);font-size:13px;margin-top:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.picker{display:flex;gap:8px;align-items:center}
+select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+@media (max-width:760px){.summary{grid-template-columns:1fr}}
+.sum{border-radius:var(--r);padding:18px;border:1px solid var(--line);background:var(--surface)}
+.sum .eyebrow{display:flex;align-items:center;gap:6px}
+.sum .dot{width:8px;height:8px;border-radius:50%}
+.sum p{margin:8px 0 0;font-size:15px;line-height:1.6}
+.sum.good .dot{background:var(--navy)} .sum.watch .dot{background:var(--rose)} .sum.next .dot{background:var(--ink)}
+.sum.watch{background:var(--rose-soft);border-color:transparent}
+.sum.watch p{color:var(--rose-ink)}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media (max-width:980px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:480px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit;min-width:0}
+.tile[aria-pressed="true"]{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy)}
+.tile .top{display:flex;justify-content:space-between;align-items:baseline}
+.tile .g{font-family:var(--display);font-size:32px;font-weight:700;line-height:1}
+.tile .g small{font-family:var(--body);font-size:12px;color:var(--muted);font-weight:500}
+.delta{font-size:12px;font-weight:700}
+.delta.up{color:var(--navy)} .delta.down{color:var(--rose)} .delta.same{color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--body);fill:var(--muted);font-size:11px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.legend i.sq{width:10px;height:10px;border:0;border-radius:3px}
+.bul{display:grid;grid-template-columns:72px 1fr;gap:6px 12px;align-items:center;font-size:13px}
+.bul .lab{color:var(--ink-2)}
+.bul .bars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bbar{height:18px;background:var(--sunk);border-radius:5px;position:relative}
+.bbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--navy)}
+.bbar.low i{background:var(--rose)}
+.bbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
+.bhead{display:grid;grid-template-columns:72px 1fr;gap:12px;font-size:11px;color:var(--muted)}
+.bhead div:last-child{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.qs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.qs label{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:10px 12px;border-radius:10px;background:var(--sunk);font-size:14px;cursor:pointer}
+.qs input{margin-top:3px;accent-color:var(--rose)}
+.qs .tag{font-size:11px;font-weight:700;color:var(--rose-ink);margin-right:6px}
+textarea{width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:150px;resize:vertical}
+.evid{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.evid button{font:inherit;font-size:12.5px;border:1px dashed var(--line);background:transparent;color:var(--ink-2);padding:5px 10px;border-radius:99px;cursor:pointer}
+.evid button:hover{border-style:solid;border-color:var(--navy);color:var(--navy)}
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line);display:grid;gap:16px}
+.timeline li{position:relative;font-size:14px}
+.timeline li::before{content:"";position:absolute;left:-25px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--navy)}
+.timeline li.due::before{border-color:var(--rose);background:var(--rose)}
+.timeline .when{font-size:12px;color:var(--muted)}
+.btn{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:10px;padding:9px 16px;background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.saved{font-size:12px;color:var(--ok);margin-left:8px}
+
+/* 가정 통신문 */
+.rep-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start;margin-top:20px}
+@media (max-width:900px){.rep-grid{grid-template-columns:1fr}}
+.opts label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.opts input{accent-color:var(--navy)}
+.paper-wrap{overflow-x:auto;padding:8px 0}
+.paper{width:794px;min-height:1123px;margin:0 auto;background:#fffdfb;color:#1a2140;border-radius:4px;box-shadow:0 10px 30px rgba(20,25,50,.12),0 0 0 1px rgba(20,25,50,.06);padding:56px 60px;position:relative}
+.paper svg text{fill:#7a7f98}
+.paper .p-top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1a2140;padding-bottom:18px}
+.paper .p-top .k{font-size:11px;letter-spacing:.16em;font-weight:700;color:#c23e70}
+.paper h4{font-family:var(--display);font-size:34px;margin:6px 0 0;line-height:1.15}
+.paper .who{text-align:right;font-size:13px;color:#4a5070;line-height:1.7}
+.paper .lead{font-family:var(--display);font-size:19px;line-height:1.6;margin:26px 0 8px}
+.paper .p-sec{margin-top:26px}
+.paper .p-sec h5{font-size:13px;letter-spacing:.08em;margin:0 0 10px;color:#4a5070;display:flex;align-items:center;gap:8px}
+.paper .p-sec h5::after{content:"";flex:1;height:1px;background:#e4e0e9}
+.paper .cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.paper ul{margin:0;padding-left:18px}
+.paper li{margin:6px 0;font-size:14px;line-height:1.6}
+.paper .good li::marker{color:#2c4a9a}
+.paper .try li::marker{color:#c23e70}
+.paper .note{font-size:14px;line-height:1.8;background:#f6f3f7;border-radius:10px;padding:16px 18px;white-space:pre-wrap}
+.paper .home{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.paper .home div{border:1px solid #e4e0e9;border-radius:10px;padding:12px;font-size:13px;line-height:1.5}
+.paper .home b{display:block;font-size:12px;color:#2c4a9a;margin-bottom:4px}
+.paper .foot{position:absolute;left:60px;right:60px;bottom:40px;display:flex;justify-content:space-between;font-size:11.5px;color:#868aa2;border-top:1px solid #e4e0e9;padding-top:10px}
+.paper .sign{margin-top:28px;display:flex;justify-content:flex-end;gap:24px;font-size:13px;color:#4a5070}
+.paper .sign span{border-bottom:1px solid #b7bbd0;min-width:120px;display:inline-block;padding-bottom:2px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .08s;z-index:20;max-width:260px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="bar"><div class="bar-in">
+  <div class="brand">성적 상담실<small>담임용</small></div>
+  <div class="tabs" role="tablist" aria-label="화면">
+    <button role="tab" id="t-class" aria-selected="true" data-v="class">반 한눈에</button>
+    <button role="tab" id="t-student" aria-selected="false" data-v="student">학생 카드</button>
+    <button role="tab" id="t-report" aria-selected="false" data-v="report">가정 통신문</button>
+  </div>
+  <div class="demo">시안 · 학생과 점수는 모두 가상입니다</div>
+</div></div>
+
+<main class="wrap">
+<!-- ============ 반 한눈에 ============ -->
+<section class="view" id="v-class">
+  <div class="eyebrow">2026학년도 2학기 · 고2 10월 전국연합까지</div>
+  <h1>2학년 1반</h1>
+  <p class="sub">색이 진할수록 좋은 등급입니다. 학생을 누르면 학생 카드가 열립니다.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="class-grid">
+    <div class="panel">
+      <div class="sec-head" style="margin-bottom:10px">
+        <div><h2>반 성적 지도</h2><p class="sub" style="margin:0">모의고사 최근 등급(네이비, 9등급) · 내신 1학기 평균(로즈, 5등급) · 8회 흐름 · 문항 경향</p></div>
+        <label class="picker" for="sort"><span class="sub" style="margin:0">정렬</span>
+          <select id="sort"><option value="prio">살펴볼 순서</option><option value="no">번호 순</option><option value="avg">모의 평균 순</option></select></label>
+      </div>
+      <div class="hm-wrap"><div class="hm" id="hm"></div></div>
+      <div class="legend-ramp" style="margin-top:14px" id="ramp"></div>
+    </div>
+    <aside class="panel">
+      <h2>이번 주 먼저 볼 학생</h2>
+      <p class="sub" style="margin-bottom:12px">상담 확인일, 큰 하락, 반복되는 문항 경향을 함께 보고 정했습니다.</p>
+      <ol class="prio" id="prio"></ol>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 학생 카드 ============ -->
+<section class="view" id="v-student" hidden>
+  <div class="s-head">
+    <div>
+      <div class="eyebrow" id="s-eyebrow"></div>
+      <h1 id="s-name"></h1>
+      <div class="s-meta" id="s-meta"></div>
+      <div class="chips" id="s-chips"></div>
+    </div>
+    <label class="picker" for="who"><span class="sub" style="margin:0">학생</span><select id="who"></select></label>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="sec">
+    <div class="sec-head"><div><h2>과목별 지금 위치</h2><p class="sub">모의고사 최근 등급과 고1 3월부터의 흐름. 과목을 누르면 아래 그래프가 바뀝니다.</p></div></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="sec two">
+    <div class="panel">
+      <h2 id="g-title"></h2>
+      <p class="sub">같은 시간 축에 내신과 모의를 위아래로 놓았습니다. 잣대가 달라 한 선으로 잇지 않습니다.</p>
+      <div id="swim" style="margin-top:12px"></div>
+      <div class="legend"><span><i class="sq" style="background:var(--rose)"></i>내신 석차등급(5등급, 우리 학교 수강자 안)</span><span><i style="border-color:var(--navy)"></i>모의 등급(9등급, 전국)</span><span><i style="border-color:var(--muted);border-top-style:dashed"></i>같은 학년 중앙값</span></div>
+    </div>
+    <div class="panel">
+      <h2>틀리는 방식</h2>
+      <p class="sub">같은 점수대 학생과 비교한 문항 정답률 차이(최근 3회). 실수인지 개념인지 가늠하는 출발점입니다.</p>
+      <div id="quad" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="sec two">
+    <div class="panel">
+      <h2 id="b-title"></h2>
+      <p class="sub">세부영역 득점 비율(막대)과 전국 평균(세로 눈금). 전국 평균보다 배점의 15% 이상 낮으면 로즈색입니다.</p>
+      <div id="bullets" style="margin-top:14px"></div>
+    </div>
+    <div class="panel">
+      <h2>상담 때 확인할 것</h2>
+      <p class="sub">자료만으로는 원인을 알 수 없어, 학생과 함께 확인할 방법을 골랐습니다.</p>
+      <ul class="qs" id="qs" style="margin-top:12px"></ul>
+    </div>
+  </div>
+
+  <div class="sec two">
+    <div class="panel">
+      <div class="sec-head" style="margin-bottom:6px"><h2>담임 의견</h2><span class="sub" style="margin:0">2026학년도 2학기</span></div>
+      <p class="sub">근거를 눌러 넣고 선생님 말로 다듬어 주세요. 고쳐 써도 이전 글은 이력으로 남습니다.</p>
+      <div class="evid" id="evid"></div>
+      <textarea id="op" aria-label="담임 의견"></textarea>
+      <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px"><span class="saved" id="saved"></span><button class="btn" id="save" type="button">의견 저장</button></div>
+    </div>
+    <div class="panel">
+      <div class="sec-head" style="margin-bottom:12px"><h2>상담 기록</h2><button class="btn ghost" type="button" id="add-c">새 상담 적기</button></div>
+      <ol class="timeline" id="tl"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 가정 통신문 ============ -->
+<section class="view" id="v-report" hidden>
+  <div class="eyebrow">학생·학부모용 · A4 한 장</div>
+  <h1>성장 리포트 미리보기</h1>
+  <p class="sub">이 학생의 자료만 들어갑니다. 다른 학생의 점수·석차·반 평균은 넣지 않습니다. 넣을 항목은 선생님이 고릅니다.</p>
+  <div class="rep-grid">
+    <div class="panel opts" id="opts">
+      <h3 style="margin-bottom:6px">넣을 항목</h3>
+      <label><input type="checkbox" id="o-chart" checked>성적 흐름 그래프</label>
+      <label><input type="checkbox" id="o-good" checked>잘하고 있는 점</label>
+      <label><input type="checkbox" id="o-try" checked>함께 노력할 점</label>
+      <label><input type="checkbox" id="o-home" checked>가정에서 도와주실 일</label>
+      <label><input type="checkbox" id="o-note" checked>담임 의견</label>
+      <label><input type="checkbox" id="o-sign">확인 서명란</label>
+      <p class="sub" style="margin-top:12px">실제 프로그램에서는 여기서 바로 인쇄합니다. 등급 숫자 대신 '흐름'과 '할 일'이 먼저 보이게 짰습니다.</p>
+    </div>
+    <div class="paper-wrap"><article class="paper" id="paper"></article></div>
+  </div>
+</section>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+// ---------------- 가상 자료 ----------------
+const SUBJ = ['국어','수학','영어','한국사','사회','과학'];
+const EXAMS = [['고1',3],['고1',6],['고1',9],['고1',10],['고2',3],['고2',6],['고2',9],['고2',10]];
+const SEMS = ['고1 1학기','고1 2학기','고2 1학기','고2 2학기'];
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const SUBAREAS = { '국어': ['어휘·개념','사실적 이해','추론적 이해','비판적 이해','적용·창의'], '수학': ['계산','이해','추론','문제해결'], '영어': ['듣기','읽기','쓰기'] };
+
+function makeStudent(i) {
+  const ab = gauss() * 0.9, grow = gauss() * 0.08, sk = SUBJ.map(() => gauss() * 0.6);
+  const mock = SUBJ.map((_, s) => EXAMS.map((_, t) => clamp(Math.round(4.6 - ab * 1.6 - sk[s] - grow * t * 2 + gauss() * 0.7), 1, 9)));
+  const naesin = SUBJ.map((_, s) => [0,1,2].map(k => clamp(Math.round(2.9 - ab * 1.1 - sk[s] * 0.6 + gauss() * 0.5), 1, 5)).concat([null]));
+  const quad = SUBJ.map(() => [Math.round(gauss() * 7), Math.round(gauss() * 7)]);
+  const habit = i % 6 === 1 ? 'slip' : i % 6 === 4 ? 'deep' : null;
+  if (habit === 'slip') quad.forEach(q => { q[0] -= 12; q[1] += 4; });
+  if (habit === 'deep') quad.forEach(q => { q[0] += 3; q[1] -= 13; });
+  const sub = {};
+  for (const [s, names] of Object.entries(SUBAREAS)) sub[s] = names.map(() => [0,1,2].map(() => ({ me: clamp(62 - ab * 14 - sk[SUBJ.indexOf(s)] * 8 + gauss() * 12, 5, 100), nat: clamp(55 + gauss() * 7, 30, 80) })));
+  return { no: i + 1, name: `가상학생 ${String(i + 1).padStart(2, '0')}`, mock, naesin, quad, sub, followDue: i % 9 === 2 ? 2 : (i % 11 === 5 ? -1 : null) };
+}
+const STUDENTS = Array.from({ length: 20 }, (_, i) => makeStudent(i));
+// 학년 중앙값(점선)
+const MED = SUBJ.map((_, s) => EXAMS.map((_, t) => { const v = STUDENTS.map(x => x.mock[s][t]).sort((a, b) => a - b); return (v[9] + v[10]) / 2; }));
+
+// 이야기가 잘 보이도록 7번 학생은 손으로 정한 값
+Object.assign(STUDENTS[6], {
+  mock: [[4,4,3,4,4,3,3,3],[3,3,4,3,4,4,3,4],[5,4,4,4,3,3,2,2],[2,3,2,2,2,1,2,2],[4,4,4,5,4,4,4,4],[5,5,5,5,4,5,5,5]],
+  naesin: [[2,2,2,null],[2,2,3,null],[3,2,2,null],[2,1,1,null],[2,2,1,null],[3,3,3,null]],
+  quad: [[-3,-14],[-17,6],[5,9],[-1,-2],[-12,2],[2,-11]],
+  followDue: 1,
+});
+STUDENTS[6].sub['수학'] = [[{me:50,nat:59},{me:50,nat:58},{me:25,nat:62}],[{me:60,nat:61},{me:68,nat:64},{me:63,nat:60}],[{me:62,nat:57},{me:71,nat:55},{me:66,nat:58}],[{me:44,nat:56},{me:47,nat:52},{me:41,nat:55}]];
+STUDENTS[6].sub['영어'] = [[{me:86,nat:70},{me:92,nat:72},{me:97,nat:74}],[{me:68,nat:60},{me:74,nat:61},{me:79,nat:58}],[{me:58,nat:62},{me:62,nat:60},{me:67,nat:59}]];
+
+// ---------------- 해석(사실 문장) ----------------
+const last = a => a[a.length - 1];
+const Z = 8;  // 같은 점수대와 ±8%p 안이면 '비슷함'
+function pattern(q) { const [e, h] = q; if (e <= -Z && h > -Z) return 'slip'; if (h <= -Z && e > -Z) return 'deep'; if (e <= -Z && h <= -Z) return 'base'; return null; }
+function analyze(st) {
+  const lastG = st.mock.map(a => last(a)), prevG = st.mock.map(a => a[a.length - 2]);
+  const delta = lastG.map((g, i) => prevG[i] - g);
+  const slips = SUBJ.filter((_, i) => pattern(st.quad[i]) === 'slip'), deeps = SUBJ.filter((_, i) => pattern(st.quad[i]) === 'deep'), bases = SUBJ.filter((_, i) => pattern(st.quad[i]) === 'base');
+  const best = SUBJ.map((s, i) => [s, lastG[i]]).sort((a, b) => a[1] - b[1])[0];
+  const rise = SUBJ.map((s, i) => [s, st.mock[i][0] - lastG[i]]).sort((a, b) => b[1] - a[1])[0];   // 고1 3월 대비 가장 많이 오른 과목
+  const drops = SUBJ.filter((_, i) => delta[i] <= -2);
+  return { lastG, delta, slips, deeps, bases, best, rise, drops,
+    prio: drops.length * 3 + slips.length + deeps.length + (st.followDue !== null && st.followDue <= 3 ? 4 : 0) };
+}
+function summaryOf(st) {
+  const a = analyze(st);
+  const good = a.rise[1] > 0 ? `${a.rise[0]}가 고1 3월 ${st.mock[SUBJ.indexOf(a.rise[0])][0]}등급에서 고2 10월 ${a.lastG[SUBJ.indexOf(a.rise[0])]}등급으로 올랐습니다.`
+                             : `${a.best[0]}가 최근 ${a.best[1]}등급으로 가장 안정적입니다.`;
+  const watch = a.slips.length ? `${a.slips.join('·')}에서 쉬운 문항을 같은 점수대보다 자주 놓칩니다. 알고도 틀리는지 확인이 필요합니다.`
+              : a.deeps.length ? `${a.deeps.join('·')}의 어려운 문항에서 같은 점수대보다 많이 막힙니다.`
+              : a.drops.length ? `${a.drops.join('·')}가 지난 시험보다 2등급 이상 내려갔습니다.` : '최근 시험에서 크게 걱정할 변화는 보이지 않습니다.';
+  const next = a.slips.length ? `틀린 쉬운 문항을 답 없이 다시 풀게 해서 실수와 개념 부족을 나눠 봅니다.`
+             : a.deeps.length ? `어려운 문항 하나를 함께 풀며 멈추는 단계를 찾습니다.` : `지금의 공부 방식을 유지하며 기말 범위 계획을 함께 세웁니다.`;
+  return { good, watch, next, a };
+}
+
+// ---------------- 공통 ----------------
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gColor = g => `var(--g${g})`, gText = g => g <= 4 ? 'var(--gt-dark)' : 'var(--gt-light)';
+const rColor = g => `var(--r${g})`, rText = g => g <= 2 ? 'var(--gt-dark)' : 'var(--gt-light)';
+const tip = $('#tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.opacity = 1;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
+});
+function spark(vals, w = 92, h = 26, color = 'var(--navy)') {
+  const X = i => 3 + (w - 6) * i / (vals.length - 1), Y = g => 3 + (h - 6) * (g - 1) / 8;
+  const d = vals.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:${w}px;max-width:100%" aria-hidden="true"><line x1="0" x2="${w}" y1="${Y(5)}" y2="${Y(5)}" stroke="var(--grid)"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${X(vals.length - 1)}" cy="${Y(last(vals))}" r="3" fill="${color}"/></svg>`;
+}
+
+// ---------------- 화면 전환 ----------------
+let current = 6, subjIdx = 1;
+function show(v) {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  ['class', 'student', 'report'].forEach(k => $('#v-' + k).hidden = k !== v);
+  if (v === 'student') renderStudent(); if (v === 'report') renderReport();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
+
+// ---------------- 반 한눈에 ----------------
+function renderClass() {
+  const an = STUDENTS.map(s => ({ s, a: analyze(s) }));
+  const up = an.filter(x => x.a.delta.reduce((p, c) => p + c, 0) > 0).length;
+  const down = an.filter(x => x.a.drops.length).length;
+  const due = STUDENTS.filter(s => s.followDue !== null && s.followDue <= 3).length;
+  const near = an.filter(x => x.a.lastG[2] >= 2 && x.a.lastG[2] <= 4 && x.s.no % 3 === 0).length;
+  $('#kpis').innerHTML = [
+    ['지난 시험보다 오른 학생', up, '명', ''], ['2등급 이상 내린 과목이 있는 학생', down, '명', down ? 'alert' : ''],
+    ['상담 확인일이 3일 안', due, '명', due ? 'alert' : ''], ['영어 다음 등급까지 4점 이내', near, '명', '']
+  ].map(([t, v, u, c]) => `<div class="kpi ${c}"><span class="eyebrow">${t}</span><b class="num">${v}<small>${u}</small></b></div>`).join('');
+  const order = $('#sort').value;
+  const rows = [...an].sort((x, y) => order === 'no' ? x.s.no - y.s.no : order === 'avg'
+    ? x.a.lastG.reduce((p, c) => p + c, 0) - y.a.lastG.reduce((p, c) => p + c, 0) : y.a.prio - x.a.prio);
+  let h = `<div class="h l">학생</div>${SUBJ.map(s => `<div class="h">${s}</div>`).join('')}<div></div><div class="h">내신</div><div class="h">평균 흐름</div><div class="h">문항 경향</div>`;
+  for (const { s, a } of rows) {
+    const cells = a.lastG.map((g, i) => {
+      const d = a.delta[i];
+      const mark = d >= 1 ? `<i style="color:${gText(g)}">▲</i>` : d <= -2 ? `<i style="color:var(--rose)">▼</i>` : '';
+      return `<div class="cell num" style="background:${gColor(g)};color:${gText(g)}" data-tip="${esc(s.name)} · ${SUBJ[i]}<br>10월 ${g}등급 (9월 ${g + d}등급)">${g}${mark}</div>`;
+    }).join('');
+    const nae = s.naesin.map(x => x[2]); const navg = (nae.reduce((p, c) => p + c, 0) / nae.length);
+    const ng = Math.round(navg);
+    const avgSeries = EXAMS.map((_, t) => s.mock.reduce((p, m) => p + m[t], 0) / SUBJ.length);
+    const pt = a.slips.length ? `<span class="chip slip">실수형 ${a.slips.length}과목</span>` : a.deeps.length ? `<span class="chip deep">심화 막힘 ${a.deeps.length}과목</span>` : a.bases.length ? `<span class="chip calm" style="border:1px solid var(--line)">기초 보강 ${a.bases.length}과목</span>` : `<span class="chip calm">특이 없음</span>`;
+    h += `<div class="row" tabindex="0" role="button" data-i="${s.no - 1}" aria-label="${esc(s.name)} 학생 카드 열기"><div class="name">${s.no}. ${esc(s.name.replace('가상학생 ', '가상 '))}${s.followDue !== null && s.followDue <= 3 ? ' <span class="chip slip" style="padding:1px 6px">확인일</span>' : ''}</div>${cells}<div></div>
+      <div class="cell num" style="background:${rColor(ng)};color:${rText(ng)}" data-tip="내신 고2 1학기 학점 평균 석차등급 ${navg.toFixed(2)}">${navg.toFixed(1)}</div>
+      <div data-tip="모의 6과목 평균 등급 흐름(고1 3월 → 고2 10월)">${spark(avgSeries)}</div><div>${pt}</div></div>`;
+  }
+  $('#hm').innerHTML = h;
+  $('#hm').querySelectorAll('.row').forEach(r => {
+    const go = () => { current = +r.dataset.i; show('student'); };
+    r.addEventListener('click', go); r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  $('#ramp').innerHTML = '모의 <b style="margin:0 4px">1</b>' + [1,2,3,4,5,6,7,8,9].map(g => `<span style="background:${gColor(g)}"></span>`).join('') + '<b style="margin:0 10px 0 4px">9등급</b> 내신 <b style="margin:0 4px">1</b>' + [1,2,3,4,5].map(g => `<span style="background:${rColor(g)}"></span>`).join('') + '<b style="margin-left:4px">5등급</b> · ▲ 지난 시험보다 오름 · ▼ 2등급 이상 내림';
+  const top = [...an].sort((x, y) => y.a.prio - x.a.prio).slice(0, 5);
+  $('#prio').innerHTML = top.map(({ s, a }, k) => {
+    const why = [];
+    if (s.followDue !== null && s.followDue <= 3) why.push(s.followDue < 0 ? '상담 확인일이 지났습니다' : `상담 확인일까지 ${s.followDue}일`);
+    if (a.drops.length) why.push(`${a.drops.join('·')} 2등급 이상 하락`);
+    if (a.slips.length) why.push(`${a.slips.join('·')} 쉬운 문항 놓침`);
+    if (a.deeps.length) why.push(`${a.deeps.join('·')} 어려운 문항 막힘`);
+    return `<li data-i="${s.no - 1}"><span class="rank">${k + 1}</span><div><b>${esc(s.name)}</b><p>${esc(why.join(' · ') || '최근 변화 확인')}</p></div></li>`;
+  }).join('');
+  $('#prio').querySelectorAll('li').forEach(li => li.addEventListener('click', () => { current = +li.dataset.i; show('student'); }));
+}
+$('#sort').addEventListener('change', renderClass);
+
+// ---------------- 학생 카드 ----------------
+function renderStudent() {
+  const st = STUDENTS[current], S = summaryOf(st), a = S.a;
+  $('#who').innerHTML = STUDENTS.map((s, i) => `<option value="${i}"${i === current ? ' selected' : ''}>${s.no}번 ${esc(s.name)}</option>`).join('');
+  $('#s-eyebrow').textContent = '2026학년도 · 2학년 1반 ' + st.no + '번';
+  $('#s-name').textContent = st.name;
+  $('#s-meta').textContent = '고1 3월부터 모의고사 8회 · 내신 3학기 · 상담 기록 2건';
+  $('#s-chips').innerHTML = (a.slips.length ? `<span class="chip slip">쉬운 문항 놓침 · ${a.slips.join(' ')}</span>` : '')
+    + (a.deeps.length ? `<span class="chip deep">어려운 문항 막힘 · ${a.deeps.join(' ')}</span>` : '')
+    + (st.followDue !== null && st.followDue <= 3 ? `<span class="chip slip">상담 확인일 ${st.followDue < 0 ? '지남' : st.followDue + '일 남음'}</span>` : '');
+  $('#summary').innerHTML = [['good', '잘하고 있는 점', S.good], ['watch', '살펴볼 점', S.watch], ['next', '다음 상담에서', S.next]]
+    .map(([c, t, p]) => `<div class="sum ${c}"><div class="eyebrow"><span class="dot"></span>${t}</div><p>${esc(p)}</p></div>`).join('');
+  $('#tiles').innerHTML = SUBJ.map((s, i) => {
+    const g = a.lastG[i], d = a.delta[i];
+    const cls = d > 0 ? 'up' : d < 0 ? 'down' : 'same', txt = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '–';
+    return `<button class="tile" type="button" aria-pressed="${i === subjIdx}" data-s="${i}"><div class="top"><h3>${s}</h3><span class="delta ${cls}" title="지난 시험 대비">${txt}</span></div>
+      <div class="g num" style="margin-top:6px">${g}<small> 등급</small></div><div style="margin-top:6px">${spark(st.mock[i], 120, 28)}</div></button>`;
+  }).join('');
+  $('#tiles').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => { subjIdx = +t.dataset.s; renderStudent(); }));
+  renderSwim(st); renderQuad(st); renderBullets(st); renderQs(st, a); renderOpinion(st, S); renderTimeline(st);
+}
+$('#who').addEventListener('change', e => { current = +e.target.value; renderStudent(); });
+
+function renderSwim(st) {
+  const s = subjIdx, name = SUBJ[s];
+  $('#g-title').textContent = `${name} · 내신과 모의 함께 보기`;
+  const W = 640, L = 64, R = 14, T = 18, laneN = 86, gap = 34, laneM = 150, B = 40, H = T + laneN + gap + laneM + B;
+  const colW = (W - L - R) / 4, xs = i => L + colW * (Math.floor(i / 2) + (i % 2 ? 0.72 : 0.28)), xsem = k => L + colW * (k + 0.5);
+  const yN = g => T + (laneN - 10) * (g - 1) / 4 + 5, yM = g => T + laneN + gap + (laneM - 10) * (g - 1) / 8 + 5;
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} 내신과 모의 등급 흐름">`;
+  for (let k = 0; k < 4; k++) o += `<rect x="${L + colW * k + 2}" y="${T - 6}" width="${colW - 4}" height="${H - T - B + 6}" rx="8" fill="${k % 2 ? 'transparent' : 'var(--sunk)'}" opacity=".7"/>
+    <text x="${xsem(k)}" y="${H - 14}" text-anchor="middle" style="fill:var(--ink-2);font-weight:600">${SEMS[k]}</text>`;
+  o += `<text x="0" y="${T + 10}" style="fill:var(--rose);font-weight:700">내신</text><text x="0" y="${T + 24}">5등급</text>`;
+  o += `<text x="0" y="${T + laneN + gap + 10}" style="fill:var(--navy);font-weight:700">모의</text><text x="0" y="${T + laneN + gap + 24}">9등급</text>`;
+  [1, 3, 5].forEach(g => o += `<line x1="${L}" x2="${W - R}" y1="${yN(g)}" y2="${yN(g)}" stroke="var(--grid)"/><text x="${L - 8}" y="${yN(g) + 4}" text-anchor="end">${g}</text>`);
+  [1, 3, 5, 7, 9].forEach(g => o += `<line x1="${L}" x2="${W - R}" y1="${yM(g)}" y2="${yM(g)}" stroke="var(--grid)"/><text x="${L - 8}" y="${yM(g) + 4}" text-anchor="end">${g}</text>`);
+  // 내신: 학기마다 막대 끝 점
+  st.naesin[s].forEach((g, k) => {
+    if (g == null) { o += `<text x="${xsem(k)}" y="${yN(3) + 4}" text-anchor="middle">학기말 전</text>`; return; }
+    o += `<line x1="${xsem(k)}" x2="${xsem(k)}" y1="${yN(5) + 6}" y2="${yN(g)}" stroke="var(--rose)" stroke-width="10" stroke-linecap="round" opacity=".22"/>
+      <circle cx="${xsem(k)}" cy="${yN(g)}" r="7" fill="var(--rose)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${xsem(k) + 13}" y="${yN(g) + 4}" style="fill:var(--ink);font-weight:700">${g}</text>
+      <circle cx="${xsem(k)}" cy="${yN(g)}" r="16" fill="transparent" data-tip="${SEMS[k]} 내신 ${g}등급"/>`;
+  });
+  // 모의: 선 + 중앙값
+  const med = MED[s].map((v, i) => (i ? 'L' : 'M') + xs(i) + ',' + yM(v)).join('');
+  o += `<path d="${med}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  o += `<path d="${st.mock[s].map((v, i) => (i ? 'L' : 'M') + xs(i) + ',' + yM(v)).join('')}" fill="none" stroke="var(--navy)" stroke-width="2.2" stroke-linejoin="round"/>`;
+  st.mock[s].forEach((v, i) => {
+    o += `<circle cx="${xs(i)}" cy="${yM(v)}" r="${i === 7 ? 6 : 4.5}" fill="var(--navy)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${xs(i)}" y="${H - B + 12}" text-anchor="middle">${EXAMS[i][1]}월</text>
+      <circle cx="${xs(i)}" cy="${yM(v)}" r="14" fill="transparent" data-tip="${EXAMS[i][0]} ${EXAMS[i][1]}월 모의 ${v}등급<br>학년 중앙값 ${MED[s][i]}등급"/>`;
+  });
+  o += `<text x="${xs(7) + 10}" y="${yM(last(st.mock[s])) - 8}" style="fill:var(--ink);font-weight:700">${last(st.mock[s])}등급</text></svg>`;
+  $('#swim').innerHTML = o;
+}
+
+function renderQuad(st) {
+  const W = 380, H = 330, P = 40, M = 20, X = v => P + (W - P * 2) * (v + M) / (2 * M), Y = v => P / 2 + (H - P * 1.5) * (M - v) / (2 * M);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="과목별 틀리는 방식">`;
+  const box = (x0, y0, x1, y1, f) => `<rect x="${X(x0)}" y="${Y(y1)}" width="${X(x1) - X(x0)}" height="${Y(y0) - Y(y1)}" fill="${f}"/>`;
+  o += box(-M, -Z, -Z, M, 'var(--rose-soft)') + box(-Z, -M, M, -Z, 'var(--navy-soft)') + box(-M, -M, -Z, -Z, 'var(--sunk)')
+     + `<rect x="${X(-Z)}" y="${Y(Z)}" width="${X(Z) - X(-Z)}" height="${Y(-Z) - Y(Z)}" fill="none" stroke="var(--line)" stroke-dasharray="3 3"/>`
+     + `<text x="${X(0)}" y="${Y(Z) + 14}" text-anchor="middle">같은 점수대와 비슷</text>`;
+  o += `<line x1="${X(-M)}" x2="${X(M)}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><line x1="${X(0)}" x2="${X(0)}" y1="${Y(M)}" y2="${Y(-M)}" stroke="var(--line)"/>`;
+  const q = (x, y, t1, t2, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}" style="fill:var(--ink-2);font-weight:700;font-size:12px">${t1}</text><text x="${x}" y="${y + 15}" text-anchor="${anchor}">${t2}</text>`;
+  o += q(X(-M) + 8, Y(M) + 18, '실수형', '쉬운 문항을 더 놓침', 'start') + q(X(M) - 8, Y(M) + 18, '고르게 강함', '', 'end')
+     + q(X(M) - 8, Y(-M) - 22, '심화 막힘형', '어려운 문항에서 막힘', 'end') + q(X(-M) + 8, Y(-M) - 22, '기초 보강형', '쉬운·어려운 모두 낮음', 'start');
+  o += `<text x="${X(0)}" y="${H - 4}" text-anchor="middle">쉬운(A·B) 문항: 같은 점수대보다 ← 낮음 · 높음 → (%p)</text>`;
+  o += `<text transform="translate(12 ${Y(0)}) rotate(-90)" text-anchor="middle">어려운(D·E) 문항 ↑ 높음</text>`;
+  const placed = [];
+  st.quad.forEach(([e, h], i) => {
+    const sel = i === subjIdx, x = X(clamp(e, -M + 1, M - 1)), y = Y(clamp(h, -M + 1, M - 1));
+    const clash = placed.some(p => Math.abs(p[0] - x) < 46 && Math.abs(p[1] - y) < 14);   // 가까운 점이 있으면 이름표를 왼쪽에
+    placed.push([x, y]);
+    o += `<circle cx="${x}" cy="${y}" r="${sel ? 8 : 6}" fill="${sel ? 'var(--rose)' : 'var(--navy)'}" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${clash ? x - 11 : x + 11}" y="${y + 4}" text-anchor="${clash ? 'end' : 'start'}" style="fill:var(--ink);font-weight:${sel ? 700 : 500};font-size:12px">${SUBJ[i]}</text>
+      <circle cx="${x}" cy="${y}" r="16" fill="transparent" data-tip="${SUBJ[i]}<br>쉬운 문항 ${e > 0 ? '+' : ''}${e}%p · 어려운 문항 ${h > 0 ? '+' : ''}${h}%p<br>(같은 점수대 학생 대비, 최근 3회)"/>`;
+  });
+  $('#quad').innerHTML = o + '</svg>';
+}
+
+function renderBullets(st) {
+  const name = SUBJ[subjIdx], subj = SUBAREAS[name] ? name : '수학';
+  $('#b-title').textContent = `${subj} 세부영역 · 최근 3회` + (subj !== name ? ' (세부영역은 국어·수학·영어만 있습니다)' : '');
+  const rows = st.sub[subj];
+  let o = `<div class="bhead"><div></div><div><span>고2 6월</span><span>9월</span><span>10월</span></div></div><div class="bul" style="margin-top:6px">`;
+  SUBAREAS[subj].forEach((n, k) => {
+    o += `<div class="lab">${n}</div><div class="bars">` + rows[k].map((p, t) => {
+      const low = p.me - p.nat <= -15;
+      return `<div class="bbar ${low ? 'low' : ''}" data-tip="${n} · ${['고2 6월', '9월', '10월'][t]}<br>이 학생 ${p.me.toFixed(0)}% · 전국 평균 ${p.nat.toFixed(0)}%"><i style="width:${p.me}%"></i><u style="left:${p.nat}%"></u></div>`;
+    }).join('') + '</div>';
+  });
+  $('#bullets').innerHTML = o + '</div><div class="legend"><span><i class="sq" style="background:var(--navy)"></i>이 학생 득점 비율</span><span><i class="sq" style="background:var(--rose)"></i>전국 평균보다 크게 낮음</span><span><i style="border-color:var(--ink);width:2px;height:12px;border-top:0;border-left:2px solid"></i>전국 평균</span></div>';
+}
+
+function renderQs(st, a) {
+  const qs = [];
+  a.slips.forEach(s => qs.push([s, '틀린 쉬운 문항을 답 없이 다시 풀게 하기. 다시 맞히면 실수, 못 풀면 개념 부족.']));
+  a.deeps.forEach(s => qs.push([s, '어려운 문항 하나를 함께 풀며 어느 단계에서 멈추는지 보기.']));
+  if (st.sub['수학'][3].filter(p => p.me - p.nat <= -10).length >= 2) qs.push(['수학', '문제해결: 여러 단계 문제에서 어디서 멈추는지 묻기.']);
+  if (st.sub['수학'][0].filter(p => p.me - p.nat <= -10).length >= 2) qs.push(['수학', '계산: 식을 끝까지 쓰고 검산하는지 확인하기.']);
+  qs.push(['공통', '이번 시험에서 스스로 가장 아쉬웠던 과목과 이유를 먼저 들어 보기.']);
+  $('#qs').innerHTML = qs.map(([t, q], i) => `<li><label for="q${i}"><input type="checkbox" id="q${i}"><span><span class="tag">${t}</span>${esc(q)}</span></label></li>`).join('');
+}
+
+const OPS = {};
+function renderOpinion(st, S) {
+  const facts = [S.good, S.watch].concat(SUBJ.map((s, i) => S.a.delta[i] > 0 ? `${s} 지난 시험보다 ${S.a.delta[i]}등급 상승` : null).filter(Boolean)).slice(0, 5);
+  $('#evid').innerHTML = facts.map(f => `<button type="button" data-t="${esc(f)}">+ ${esc(f.length > 34 ? f.slice(0, 33) + '…' : f)}</button>`).join('');
+  $('#op').value = OPS[current] ?? (current === 6 ? '영어는 고2 들어 꾸준히 올라 10월 2등급을 받았고, 듣기와 읽기가 특히 안정적입니다.\n수학은 아는 문제를 놓치는 경우가 있어, 틀린 쉬운 문항을 다시 풀며 실수인지 개념인지 함께 확인하기로 했습니다.' : '');
+  $('#saved').textContent = '';
+  $('#evid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const t = $('#op'); t.value += (t.value && !t.value.endsWith('\n') ? '\n' : '') + '· ' + b.dataset.t + '\n'; t.focus(); }));
+}
+$('#save').addEventListener('click', () => { OPS[current] = $('#op').value; $('#saved').textContent = '저장했습니다 (시안이라 이 화면에만 보관)'; });
+
+function renderTimeline(st) {
+  const items = [
+    { when: '2026-11-21 · 학생 · 대면', topic: '2학기 기말 준비', body: '수학 쉬운 문항 오답이 많은 편. 다시 풀기 노트를 쓰기로 함.', agreed: '매주 금요일 노트 확인', due: st.followDue !== null ? `다음 확인 ${st.followDue < 0 ? '지남' : st.followDue + '일 남음'}` : null },
+    { when: '2026-09-10 · 학생과 학부모 · 전화', topic: '진로와 선택 과목', body: '이공계 희망. 2학기 과학 선택 과목을 물리학으로 정함.', agreed: '', due: null },
+  ];
+  $('#tl').innerHTML = items.map(it => `<li class="${it.due ? 'due' : ''}"><div class="when">${esc(it.when)}</div><b>${esc(it.topic)}</b><div style="color:var(--ink-2)">${esc(it.body)}</div>
+    ${it.agreed ? `<div style="margin-top:4px"><span class="chip deep">약속</span> ${esc(it.agreed)}</div>` : ''}${it.due ? `<div style="margin-top:4px"><span class="chip slip">${esc(it.due)}</span></div>` : ''}</li>`).join('');
+}
+$('#add-c').addEventListener('click', () => { $('#add-c').textContent = '실제 프로그램에서는 여기서 입력 칸이 열립니다'; });
+
+// ---------------- 가정 통신문 ----------------
+function reportChart(st) {
+  const W = 670, H = 200, L = 40, R = 90, T = 16, B = 30, X = i => L + (W - L - R) * i / 7, Y = g => T + (H - T - B) * (g - 1) / 8;
+  const C = ['#2c4a9a', '#c23e70', '#4a5070'];
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="국어·수학·영어 모의고사 등급 흐름">`;
+  [1, 3, 5, 7, 9].forEach(g => o += `<line x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}" stroke="#eeebf1"/><text x="${L - 8}" y="${Y(g) + 4}" text-anchor="end">${g}</text>`);
+  EXAMS.forEach((e, i) => o += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${i % 4 === 0 ? e[0] + ' ' : ''}${e[1]}월</text>`);
+  [0, 1, 2].forEach((s, k) => {
+    const v = st.mock[s];
+    o += `<path d="${v.map((g, i) => (i ? 'L' : 'M') + X(i) + ',' + Y(g)).join('')}" fill="none" stroke="${C[k]}" stroke-width="2" ${k === 2 ? 'stroke-dasharray="5 3"' : ''}/>`;
+    o += `<circle cx="${X(7)}" cy="${Y(last(v))}" r="4.5" fill="${C[k]}"/><text x="${X(7) + 10}" y="${Y(last(v)) + 4 + (k - 1) * 3}" style="fill:#1a2140;font-weight:700">${SUBJ[s]} ${last(v)}</text>`;
+  });
+  return o + '</svg>';
+}
+function renderReport() {
+  const st = STUDENTS[current], S = summaryOf(st), a = S.a, on = id => $('#' + id).checked;
+  const goods = [S.good, `${a.best[0]} 최근 ${a.best[1]}등급으로 강점 과목입니다.`, '모의고사 8회를 한 번도 빠지지 않고 응시했습니다.'];
+  const tries = a.slips.length ? [`${a.slips.join('·')}: 아는 문제를 놓치는 경우가 있어, 틀린 쉬운 문항을 다시 풀어 보는 습관을 들이기로 했습니다.`, '시험 마지막 5분은 답안 표기와 계산을 다시 확인하는 시간으로 씁니다.']
+            : a.deeps.length ? [`${a.deeps.join('·')}: 어려운 문항에서 막히는 단계를 찾아, 개념을 다시 정리하기로 했습니다.`, '한 주에 두 문제씩 풀이 과정을 끝까지 써 보는 연습을 합니다.']
+            : ['지금의 공부 리듬을 기말까지 이어 갑니다.', '과목별로 범위 계획표를 먼저 만들어 봅니다.'];
+  const note = OPS[current] ?? $('#op').value ?? '';
+  $('#paper').innerHTML = `
+    <div class="p-top"><div><div class="k">2026학년도 2학기 · 성장 리포트</div><h4>${esc(st.name)}</h4></div>
+      <div class="who">가상고등학교 2학년 1반 ${st.no}번<br>2026년 11월 28일 · 담임 가상교사</div></div>
+    <p class="lead">${esc(S.good)} ${a.slips.length || a.deeps.length ? '다음 시험에서는 ' + (a.slips.length ? '아는 문제를 끝까지 지키는 것' : '어려운 문항에서 한 단계 더 나아가는 것') + '을 함께 목표로 삼았습니다.' : '지금처럼 꾸준히 이어 가는 것이 목표입니다.'}</p>
+    ${on('o-chart') ? `<div class="p-sec"><h5>모의고사 흐름 (고1 3월 ~ 고2 10월, 위쪽이 1등급)</h5>${reportChart(st)}<p style="font-size:12px;color:#868aa2;margin:4px 0 0">국어·수학·영어만 실었습니다. 내신 석차등급은 학교 성적표를 함께 보아 주세요.</p></div>` : ''}
+    ${on('o-good') || on('o-try') ? `<div class="p-sec cols">
+      ${on('o-good') ? `<div><h5>잘하고 있는 점</h5><ul class="good">${goods.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${on('o-try') ? `<div><h5>함께 노력할 점</h5><ul class="try">${tries.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
+    ${on('o-home') ? `<div class="p-sec"><h5>가정에서 도와주실 일</h5><div class="home">
+      <div><b>칭찬 한 가지</b>${esc(a.best[0])} 성적이 꾸준한 점을 먼저 이야기해 주세요.</div>
+      <div><b>물어봐 주세요</b>"이번 주 다시 푼 문제 중에 다시 맞힌 건 몇 개였어?"</div>
+      <div><b>시간 지켜 주기</b>평일 저녁 30분, 다시 풀기 노트 시간을 함께 지켜 주세요.</div></div></div>` : ''}
+    ${on('o-note') && note.trim() ? `<div class="p-sec"><h5>담임 선생님 의견</h5><div class="note">${esc(note.trim())}</div></div>` : ''}
+    ${on('o-sign') ? `<div class="sign"><div>학생 확인 <span></span></div><div>보호자 확인 <span></span></div></div>` : ''}
+    <div class="foot"><span>이 자료에는 이 학생의 성적만 들어 있습니다. 다른 학생의 점수나 석차는 넣지 않았습니다.</span><span>성적 상담실</span></div>`;
+}
+document.querySelectorAll('#opts input').forEach(i => i.addEventListener('change', renderReport));
+
+renderClass();
+</script>
