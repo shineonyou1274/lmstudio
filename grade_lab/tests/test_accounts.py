@@ -50,25 +50,27 @@ class Accounts(unittest.TestCase):
         math = self.user([(2026, "교과", 2, 3, "수학")])
         head = self.user([(2026, "학년", 2)])
         admin = self.user([], admin=True)
-        nobody = self.user([])
-        V, C = accounts.can_view_student, accounts.can_see_counsels
-        self.assertTrue(V(self.con, hr_now, self.ga) and not V(self.con, hr_now, self.na))
-        self.assertTrue(V(self.con, hr_last, self.ga) and C(self.con, hr_last, self.ga))   # 작년 담임도 계속 본다
-        self.assertTrue(V(self.con, math, self.ga) and not C(self.con, math, self.ga))     # 교과는 상담 기록을 못 봄
-        self.assertTrue(V(self.con, head, self.ga) and V(self.con, head, self.na) and not C(self.con, head, self.ga))
-        self.assertTrue(V(self.con, admin, self.na) and C(self.con, admin, self.na))
-        self.assertFalse(V(self.con, nobody, self.ga))
+        other = self.user([])                                  # 맡은 반이 없는 선생님
+        V, C, W = accounts.can_view_student, accounts.can_see_counsels, accounts.can_write_counsels
+        # 모든 선생님이 전교생을 본다
+        for u in (hr_now, hr_last, math, head, admin, other):
+            self.assertTrue(V(self.con, u, self.ga) and V(self.con, u, self.na))
         self.assertFalse(V(self.con, None, self.ga))
+        self.assertFalse(V(self.con, other, "없는학생"))
+        # 상담 기록: 지금 담임·학년부장·관리자만 보고, 지금 담임만 쓴다
+        self.assertTrue(C(self.con, hr_now, self.ga) and W(self.con, hr_now, self.ga))
+        self.assertFalse(C(self.con, hr_now, self.na))
+        self.assertTrue(C(self.con, head, self.ga) and C(self.con, head, self.na) and not W(self.con, head, self.ga))
+        self.assertTrue(C(self.con, admin, self.na) and not W(self.con, admin, self.na))
+        for u in (hr_last, math, other):
+            self.assertFalse(C(self.con, u, self.ga) or W(self.con, u, self.ga))
         # 의견: 그 학년도에 맡은 학생에게만
         self.assertEqual(accounts.opinion_roles(self.con, hr_now, self.ga, 2026), [("담임", None)])
         self.assertEqual(accounts.opinion_roles(self.con, hr_now, self.ga, 2025), [])
         self.assertEqual(accounts.opinion_roles(self.con, hr_last, self.ga, 2025), [("담임", None)])
         self.assertEqual(accounts.opinion_roles(self.con, math, self.ga, 2026), [("교과", "수학")])
         self.assertEqual(accounts.opinion_roles(self.con, head, self.ga, 2026), [])
-        self.assertEqual(accounts.opinion_roles(self.con, admin, self.ga, 2026), [])
-        rows = [(2026, 2, 3, 1), (2026, 2, 4, 1), (2025, 1, 1, 1)]
-        self.assertEqual(accounts.visible_classes(self.con, math, rows), [(2026, 2, 3, 1)])
-        self.assertEqual(len(accounts.visible_classes(self.con, head, rows)), 2)
+        self.assertEqual(accounts.opinion_roles(self.con, other, self.ga, 2026), [])
 
     def test_opinion_carries_over_to_next_homeroom(self):
         hr_last = self.user([(2025, "담임", 1, 1)])

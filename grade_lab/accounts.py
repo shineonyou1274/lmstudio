@@ -1,11 +1,11 @@
 """선생님 계정, 로그인, 권한, 열람 기록. 교내 공유(학교 안 컴퓨터 한 대에 두고 여러 선생님이 접속)를 위한 것.
 
-권한(기본값, 학교 사정에 맞게 바꿀 수 있다):
-  관리자(정보부장 등)  모든 학생. 계정 관리.
-  학년(학년부장·진학부) 그 학년도·학년의 모든 학생. 상담 기록은 보지 않는다.
-  담임                 그 학년도에 맡은 반 학생. 지난해에 맡았던 학생도 계속 본다. 상담 기록을 보고 쓴다.
-  교과                 그 학년도에 가르치는 반 학생. 교과 의견만 쓴다. 상담 기록은 보지 않는다.
-학생 카드는 고1부터 모든 학년 자료를 보여 준다(지금 담임이 지난 담임의 의견을 이어 보도록).
+권한(학교 결정, 2026-11-28):
+  모든 선생님이 전교생의 성적·분석·의견을 본다("모든 교사가 내 반 학생처럼 봐 준다").
+  의견 쓰기   담임은 맡은 반 학생에게 담임 의견, 교과는 가르치는 반 학생에게 교과 의견.
+  상담 기록   학생의 지금 학년(가장 최근 명부)의 담임·학년부장(학년)·관리자만 보고, 담임만 쓴다.
+  관리자      계정 관리.
+누가 언제 어느 학생 카드를 열었는지는 모두 열람 기록에 남는다.
 
 비밀번호는 원문을 저장하지 않는다(PBKDF2-SHA256, 학생 자료와 같은 저장 파일 안).
 """
@@ -264,23 +264,55 @@ def roles_for_student(con, user, uid) -> set[str]:
     return out
 
 
+def _active(user) -> bool:
+    return bool(user) and bool(user.get("active", 1))
+
+
 def can_view_student(con, user, uid) -> bool:
-    return bool(roles_for_student(con, user, uid))
-
-
-def can_see_counsels(con, user, uid) -> bool:
-    r = roles_for_student(con, user, uid)
-    return "관리자" in r or "담임" in r
+    """모든 선생님이 전교생을 본다."""
+    return _active(user) and con.execute("SELECT 1 FROM students WHERE uid=?", (uid,)).fetchone() is not None
 
 
 def can_view_class(user, y, g, c) -> bool:
-    if not user:
+    return _active(user)
+
+
+def _latest(con, uid):
+    return con.execute("SELECT school_year, grade, class FROM enrollments WHERE uid=? ORDER BY school_year DESC LIMIT 1",
+                       (uid,)).fetchone()
+
+
+def can_see_counsels(con, user, uid) -> bool:
+    """상담 기록: 지금 학년의 담임·학년부장, 관리자."""
+    if not _active(user):
         return False
-    return bool(user["is_admin"]) or any(_matches(a, y, g, c) for a in user["assignments"])
+    if user["is_admin"]:
+        return True
+    cur = _latest(con, uid)
+    return bool(cur) and can_see_class_counsels(user, *cur)
+
+
+def can_write_counsels(con, user, uid) -> bool:
+    cur = _latest(con, uid)
+    return _active(user) and bool(cur) and is_homeroom(user, *cur)
+
+
+def can_see_class_counsels(user, y, g, c) -> bool:
+    if not _active(user):
+        return False
+    return bool(user["is_admin"]) or any(a["kind"] in ("담임", "학년") and _matches(a, y, g, c) for a in user["assignments"])
 
 
 def is_homeroom(user, y, g, c) -> bool:
     return bool(user) and any(a["kind"] == "담임" and _matches(a, y, g, c) for a in user["assignments"])
+
+
+def my_classes(user) -> set[tuple]:
+    """맡은 반(담임·교과)과 맡은 학년: 첫 화면에서 먼저 보여 준다."""
+    out = set()
+    for a in (user or {}).get("assignments", []):
+        out.add((a["year"], a["grade"], a["class"]))
+    return out
 
 
 def opinion_roles(con, user, uid, year) -> list[tuple[str, str | None]]:

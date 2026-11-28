@@ -357,7 +357,7 @@ def counsels_html(con, uid, edit_id, draft, tok, can_write):
                 f"{('<a class=btn href=/student?uid=' + quote(uid) + '#records>고치기 취소</a>') if editing else ''}"
                 f"<button class='btn' type='submit'>{'고친 내용 저장' if editing else '상담 기록 저장'}</button></div></form>")
     else:
-        form = "<p class='sub' style='margin:4px 0 8px'>상담 기록은 담임 선생님만 씁니다(읽기만 가능).</p>"
+        form = "<p class='sub' style='margin:4px 0 8px'>상담 기록은 지금 담임 선생님만 씁니다(읽기만 가능).</p>"
     lst = ""
     for it in items:
         tools = (f"<span><a href='/student?uid={quote(uid)}&edit={it['id']}#records'>고치기</a> "
@@ -392,7 +392,7 @@ def records_html(con, user, pf, fs, term, msg, edit_id, draft=None, as_role=None
     opinion = opinions_html(con, user, pf, fs, y, sem, draft, tok, as_role)
     counsel = ""
     if accounts.can_see_counsels(con, user, uid):
-        counsel = counsels_html(con, uid, edit_id, draft, tok, "담임" in accounts.roles_for_student(con, user, uid))
+        counsel = counsels_html(con, uid, edit_id, draft, tok, accounts.can_write_counsels(con, user, uid))
     script = r"""<script>
 document.querySelectorAll('.ins').forEach(b => b.addEventListener('click', () => {
   const t = document.getElementById('op'); const add = '· ' + b.dataset.text + '\n';
@@ -413,10 +413,21 @@ def view_home(con, user):
         msg = ("아직 저장된 자료가 없습니다. 먼저 명부와 통지표를 넣어 주세요." if not insights.classes(con) else
                "선생님께 맡겨진 반이 아직 없습니다. 관리자(정보부장)에게 담임·교과 배정을 요청해 주세요.")
         return page("성적 상담실", f"<h1>성적 상담실</h1><div class='notice'>{msg}</div>", user=user)
+    mine = accounts.my_classes(user)
+
+    def is_mine(y, g, c):
+        return (y, g, c) in mine or (y, g, None) in mine
+
+    def tile(y, g, c, n):
+        return f'<a href="/class?y={y}&g={g}&c={c}"><b>{g}학년 {c}반</b><span>{n}명</span></a>'
     by_year = {}
     for y, g, c, n in rows:
-        by_year.setdefault(y, []).append(f'<a href="/class?y={y}&g={g}&c={c}"><b>{g}학년 {c}반</b><span>{n}명</span></a>')
-    body = "<h1>반 고르기</h1><p class='sub'>반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>"
+        by_year.setdefault(y, []).append(tile(y, g, c, n))
+    body = ("<h1>반 고르기</h1><p class='sub'>모든 선생님이 전교생을 볼 수 있습니다(누가 어느 학생을 열었는지는 기록됩니다). "
+            "반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>")
+    my_tiles = [tile(*r) for r in rows if is_mine(r[0], r[1], r[2])]
+    if my_tiles:
+        body += f"<h2>내가 맡은 반</h2><div class='classlist'>{''.join(my_tiles)}</div>"
     for y, links in by_year.items():
         body += f"<h2>{y}학년도</h2><div class='classlist'>{''.join(links)}</div>"
     return page("성적 상담실", body, user=user)
@@ -431,7 +442,7 @@ def _arrow(prev, cur):
 def view_class(con, y, g, c, user):
     if not accounts.can_view_class(user, y, g, c):
         return None
-    counsel_ok = bool(user["is_admin"]) or accounts.is_homeroom(user, y, g, c)
+    counsel_ok = accounts.can_see_class_counsels(user, y, g, c)
     members = insights.class_members(con, y, g, c)
     year_exams = [e for e in insights.exams(con) if e["year"] == y]
     head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
@@ -763,7 +774,6 @@ def make_handler(db_path, sessions=None, demo=False):
             if not insights.profile(con, uid):
                 self.send_error(404)
                 return
-            roles = accounts.roles_for_student(con, user, uid)
             msg, extra = "저장했습니다.", ""
             try:
                 if path == "/opinion":
@@ -776,7 +786,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     msg = f"{kind} 의견을 저장했습니다." if saved else "바뀐 내용이 없어 저장하지 않았습니다."
                     extra = f"&term={int(form['year'])}-{int(form['semester'])}&as={quote(kind + ':' + (subject or ''))}"
                 elif path in ("/counsel", "/counsel/delete", "/counsel/restore"):
-                    if "담임" not in roles:
+                    if not accounts.can_write_counsels(con, user, uid):
                         self._send(view_denied(user), 403)
                         return
                     if path == "/counsel":

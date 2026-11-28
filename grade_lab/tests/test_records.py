@@ -152,15 +152,16 @@ class Server(unittest.TestCase):
         self.assertEqual(st, 401)
         self.assertIn("맞지 않습니다", html_)
 
-    def test_homeroom_sees_only_own_class(self):
+    def test_every_teacher_sees_every_student(self):
         st, html_, _ = self.get(self.hr, "/")
-        self.assertIn("2학년 1반", html_)
-        self.assertNotIn("2학년 2반", html_)
-        self.assertEqual(self.get(self.hr, f"/student?uid={self.uid}")[0], 200)
-        self.assertEqual(self.get(self.hr, f"/student?uid={self.uid2}")[0], 403)
-        self.assertEqual(self.get(self.hr, "/class?y=2026&g=2&c=2")[0], 403)
-        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='denied'"), 1)
+        self.assertIn("내가 맡은 반", html_)
+        self.assertIn("2학년 2반", html_)
+        self.assertEqual(self.get(self.hr, f"/student?uid={self.uid2}")[0], 200)
+        self.assertEqual(self.get(self.math, "/class?y=2026&g=2&c=2")[0], 200)
         self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='view'"), 1)
+        _, html_, _ = self.get(self.hr, f"/student?uid={self.uid2}")
+        self.assertNotIn("<b>상담 기록</b>", html_)           # 다른 반 학생의 상담 기록은 보이지 않음
+        self.assertEqual(self.post(self.hr, "/counsel", dict(counsel_form(), uid=self.uid2))[0], 403)
 
     def test_save_opinion_and_counsel(self):
         st, _, loc = self.post(self.hr, "/opinion", {"uid": self.uid, "year": 2026, "semester": 2, "kind": "담임", "subject": "", "text": "성실함"})
