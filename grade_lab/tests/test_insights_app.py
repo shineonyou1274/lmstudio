@@ -107,6 +107,21 @@ class Screens(unittest.TestCase):
                      "내신과 모의고사 나란히", "학점을 반영한 평균 석차등급", "학기말 자료가 아직 없어"):
             self.assertIn(part, card)
 
+    def test_overview_numbers(self):
+        import overview
+        uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
+        o = overview.build(self.con, uid)
+        self.assertTrue(1 <= o["overall"] <= 5)
+        self.assertEqual([t["label"] for t in o["table"]], ["고1 1학기", "고1 2학기", "고2 1학기", "고2 2학기"])
+        self.assertIsNone(o["table"][-1]["avg"])                        # 2학기는 학기말 전
+        self.assertTrue(set(o["table"][0]["areas"]) >= {"국어", "수학", "영어", "사회", "과학"})
+        p = o["pos"]
+        self.assertTrue(1 <= p["rank"] <= p["n"] == 40)
+        self.assertTrue(1 <= o["last_mock"]["avg"] <= 9 and 0 < o["last_mock"]["pct"] < 100)
+        card = app.view_student(self.con, uid, ADMIN)
+        for part in ("내신 전체 평균", "모의 평균 등급", "교과별 · 학기별 성적표", "강점 교과", "학년 평균", "자세한 분석"):
+            self.assertIn(part, card)
+
     def test_promotion_history_on_card(self):
         uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
         pf = insights.profile(self.con, uid)

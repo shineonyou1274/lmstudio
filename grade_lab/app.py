@@ -29,6 +29,8 @@ import accounts  # noqa: E402
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
+import overview  # noqa: E402
+import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
 
@@ -97,7 +99,7 @@ def page(title, body, crumb="", user=None):
                f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
                "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}</style></head><body>
 <div class="top"><div><span class="k">성적 상담</span><b>성적 상담실</b></div><small>{who}{where} · 인터넷으로 보내지 않습니다</small></div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
 
@@ -538,6 +540,9 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
     body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
+            f"{overview_html.render(overview.build(con, uid, ex))}"
+            "<h2 style='margin-top:44px;border-top:2px solid var(--line);padding-top:24px'>자세한 분석</h2>"
+            "<p class='sub'>아래는 상담을 준비할 때 근거로 쓰는 자세한 자료입니다.</p>"
             "<h2><span class='no'>1</span>눈에 띄는 점</h2><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
             f"<div class='card'><ul class='facts'>{flist}</ul></div>"
             "<h2><span class='no'>2</span>상담 때 확인할 것</h2><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
@@ -1018,7 +1023,8 @@ def lan_addresses():
 class Server(ThreadingHTTPServer):
     """다른 프로그램이 이미 쓰는 문(포트)은 함께 열지 않는다.
     윈도는 SO_REUSEADDR이 켜져 있으면 같은 포트를 두 프로그램이 함께 열 수 있어, 브라우저가 엉뚱한 프로그램으로 들어간다."""
-    allow_reuse_address = False
+    # 리눅스·맥의 SO_REUSEADDR은 방금 닫은 포트를 다시 여는 것만 허락하므로 켜 두고, 윈도에서만 끈다(혼자 쓰기로 대신)
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
     daemon_threads = True
 
     def server_bind(self):
