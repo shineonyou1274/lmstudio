@@ -100,7 +100,12 @@ class Screens(unittest.TestCase):
     def test_pages_render(self):
         self.assertIn("2026학년도", app.view_home(self.con, ADMIN))
         cls = app.view_class(self.con, 2026, 2, 1, ADMIN)
-        self.assertEqual(cls.count("<td class='l'><a href='/student?uid="), 20)   # 반 표에 20명
+        self.assertEqual(cls.count("<a class='row' href='/student?uid="), 20)   # 반 성적 지도에 20명
+        for part in ("반 성적 지도", "먼저 볼 학생", "살펴볼 순서", "반 평균"):
+            self.assertIn(part, cls)
+        by_no = app.view_class(self.con, 2026, 2, 1, ADMIN, "no")
+        first = by_no.index("<a class='row'")
+        self.assertIn("'>1. ", by_no[first:first + 200])                        # 번호 순이면 1번이 맨 위
         uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
         card = app.view_student(self.con, uid, ADMIN)
         for part in ("눈에 띄는 점", "모의고사", "세부영역", "고2 10월", "고1 3월",

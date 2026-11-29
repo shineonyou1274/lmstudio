@@ -27,6 +27,7 @@ sys.path.insert(0, str(HERE))
 
 import accounts  # noqa: E402
 import admissions  # noqa: E402
+import class_view  # noqa: E402
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
@@ -102,7 +103,7 @@ def page(title, body, crumb="", user=None):
                f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
                "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}</style></head><body>
 <div class="top"><div><span class="k">성적 상담</span><b>성적 상담실</b></div><small>{who}{where} · 인터넷으로 보내지 않습니다</small></div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
 
@@ -439,52 +440,15 @@ def view_home(con, user):
     return page("성적 상담실", body, user=user)
 
 
-def _arrow(prev, cur):
-    if prev is None or cur is None or prev == cur:
-        return ""
-    return f' <span class="up">▲{prev - cur}</span>' if cur < prev else f' <span class="down">▼{cur - prev}</span>'
-
-
-def view_class(con, y, g, c, user):
+def view_class(con, y, g, c, user, sort=None):
     if not accounts.can_view_class(user, y, g, c):
         return None
     counsel_ok = accounts.can_see_class_counsels(user, y, g, c)
-    members = insights.class_members(con, y, g, c)
     year_exams = [e for e in insights.exams(con) if e["year"] == y]
-    head = "".join(f"<th>{a}</th>" for a in insights.AREAS)
-    rows, near = [], []
-    cache = diagnosis.ExamCache(con)
-    n_counsel = records.counsel_counts(con, [m["uid"] for m in members]) if counsel_ok else {}
-    for m in members:
-        ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] == y]
-        last = ex[-1] if ex else None
-        prev = ex[-2] if len(ex) > 1 else None
-        cells = ""
-        for a in insights.AREAS:
-            cur = last["areas"].get(a, {}).get("grade") if last else None
-            pg = prev["areas"].get(a, {}).get("grade") if prev else None
-            cells += f"<td>{cur if cur is not None else '<span class=na>—</span>'}{_arrow(pg, cur)}</td>"
-        all_ex = insights.student_exams(con, m["uid"])
-        dg = diagnosis.diagnose(con, m["uid"], all_ex, cache)
-        fs = insights.facts(all_ex, dg["facts"], dg["easy_loss_areas"])
-        n_down = sum(1 for f in fs if f["tone"] == "down")
-        rows.append(f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a></td>{cells}"
-                    f"<td>{('<span class=pill>' + str(n_down) + '</span>') if n_down else ''}</td>"
-                    + (f"<td>{n_counsel.get(m['uid'], '') or ''}</td>" if counsel_ok else "")
-                    + f"<td class='na'>{E(last['label']) if last else '없음'}</td></tr>")
-        if last and "영어" in last["areas"]:
-            a = last["areas"]["영어"]
-            if a["grade"] and a["grade"] > 1 and a["raw"] is not None:
-                need = insights.ABS_CUTS["영어"][a["grade"] - 2] - a["raw"]
-                if 0 < need <= insights.NEAR:
-                    near.append(f"<li><a href='/student?uid={E(m['uid'])}'>{E(m['name'])}</a> {a['raw']:g}점 → {a['grade'] - 1}등급까지 <b>{need:g}점</b></li>")
-    last_label = year_exams[-1]["label"] if year_exams else "—"
-    body = (f"<h1>{g}학년 {c}반</h1><p class='sub'>{y}학년도 · {len(members)}명 · 가장 최근 시험: {E(last_label)} · "
-            "화살표는 바로 앞 시험과 비교(▲ 등급이 좋아짐, ▼ 나빠짐) · 분홍 숫자는 '살펴볼 것' 개수</p>"
-            f"<div class='tablewrap'><table><tr><th>번호</th><th class='l'>이름</th>{head}<th>살펴볼 것</th>{'<th>상담</th>' if counsel_ok else ''}<th>최근 시험</th></tr>{''.join(rows)}</table></div>"
-            f"{followups_html(con, members) if counsel_ok else ''}"
-            "<h2><span class='no'>●</span>영어 다음 등급까지 4점 이내</h2><p class='sub'>영어는 절대평가라 다음 등급까지 남은 점수가 정확히 나옵니다.</p>"
-            f"<div class='card'><ul class='facts'>{''.join(near) or '<li class=info>해당 학생 없음</li>'}</ul></div>")
+    rows = class_view.collect(con, y, g, c, counsel_ok)
+    body = class_view.render(y, g, c, rows, sort, counsel_ok, year_exams[-1]["label"] if year_exams else "—")
+    if counsel_ok:
+        body += followups_html(con, [r["m"] for r in rows])
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
 
 
@@ -943,7 +907,7 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/":
                     out = view_home(con, user)
                 elif u.path == "/class":
-                    out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user)
+                    out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user, q.get("sort"))
                 elif u.path == "/student":
                     term = tuple(int(x) for x in q["term"].split("-")) if q.get("term") else None
                     as_role = None
