@@ -1015,6 +1015,30 @@ def lan_addresses():
     return sorted(out)
 
 
+class Server(ThreadingHTTPServer):
+    """다른 프로그램이 이미 쓰는 문(포트)은 함께 열지 않는다.
+    윈도는 SO_REUSEADDR이 켜져 있으면 같은 포트를 두 프로그램이 함께 열 수 있어, 브라우저가 엉뚱한 프로그램으로 들어간다."""
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):          # 윈도에만 있는 '혼자 쓰기' 설정
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def open_server(host, port, handler, tries=20):
+    """port가 이미 쓰이고 있으면 다음 번호로 옮겨 연다. (서버, 실제 포트)."""
+    last = None
+    for p in range(port, port + tries):
+        try:
+            srv = Server((host, p), handler)
+            return srv, srv.server_address[1]
+        except OSError as e:
+            last = e
+    raise OSError(f"{port}~{port + tries - 1}번 포트를 모두 다른 프로그램이 쓰고 있습니다: {last}")
+
+
 def main(argv):
     global SHARED
     port = 8765
@@ -1039,7 +1063,14 @@ def main(argv):
         print("아직 관리자 계정이 없습니다. 먼저 '8_관리자_계정_만들기.bat'을 실행해 주세요.")
         return 1
     host = "0.0.0.0" if SHARED else "127.0.0.1"
-    srv = ThreadingHTTPServer((host, port), make_handler(str(db), demo=demo))
+    want = port
+    try:
+        srv, port = open_server(host, port, make_handler(str(db), demo=demo))
+    except OSError as e:
+        print(f"성적 상담실을 열지 못했습니다. {e}")
+        return 1
+    if port != want:
+        print(f"{want}번 포트는 이 컴퓨터의 다른 프로그램이 쓰고 있어 {port}번으로 열었습니다.")
     url = f"http://127.0.0.1:{port}/"
     print(f"성적 상담실을 열었습니다: {url}  (자료: {db})")
     if SHARED:

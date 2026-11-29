@@ -132,7 +132,22 @@ class Screens(unittest.TestCase):
     def test_server_listens_only_on_this_computer_unless_shared(self):
         src = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('host = "0.0.0.0" if SHARED else "127.0.0.1"', src)
-        self.assertIn("ThreadingHTTPServer((host, port)", src)
+        self.assertIn("open_server(host, port,", src)
+
+    def test_busy_port_is_not_shared(self):
+        # 다른 프로그램이 이미 연 포트는 함께 열지 않고 다음 번호로 옮긴다
+        import socket
+        other = socket.socket()
+        other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        busy = other.getsockname()[1]
+        try:
+            srv, port = app.open_server("127.0.0.1", busy, app.make_handler(str(self.db)))
+            srv.server_close()
+            self.assertNotEqual(port, busy)
+        finally:
+            other.close()
 
 
 if __name__ == "__main__":
