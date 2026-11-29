@@ -291,6 +291,46 @@ class Server(unittest.TestCase):
         _, html_, _ = self.get(self.boss, f"/admin/audit?user_id={mid}&action=view")
         self.assertIn("나", html_)
 
+    # --- 자료 올리기 ---
+    def upload(self, who, files, fields=None, headers=None):
+        b = "----gradelabtest"
+        parts = []
+        for k, v in dict(fields or {}, token=who["token"]).items():
+            parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+        for name, data in files:
+            parts.append(f'--{b}\r\nContent-Disposition: form-data; name="files"; filename="{name}"\r\n'
+                         f'Content-Type: application/octet-stream\r\n\r\n'.encode() + data + b"\r\n")
+        body = b"".join(parts) + f"--{b}--\r\n".encode()
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.request("POST", "/upload", body, dict({"Content-Type": f"multipart/form-data; boundary={b}", "Cookie": who["Cookie"]}, **(headers or {})))
+        r = c.getresponse()
+        return r.status, r.read().decode("utf-8")
+
+    def test_upload_page_and_permissions(self):
+        st, html_, _ = self.get(self.hr, "/upload")
+        self.assertEqual(st, 200)
+        self.assertIn("끌어다 놓거나", html_)
+        self.assertEqual(self.get(self.math, "/upload")[0], 403)          # 교과만 맡은 선생님은 올리지 않음
+        self.assertEqual(self.upload(self.math, [("a.pdf", b"x")])[0], 403)
+        st, html_ = self.upload(self.hr, [("메모.txt", b"hello")])
+        self.assertEqual(st, 200)
+        self.assertIn("만 올릴 수 있습니다", html_)
+        st, html_ = self.upload(self.hr, [("명부.csv", "학번,이름\n2101,가\n".encode())], {"year": "2026"})
+        self.assertIn("관리자만", html_)
+        st, html_ = self.upload(self.hr, [("깨진.pdf", b"%PDF-1.4 not really")])
+        self.assertEqual(st, 200)
+        self.assertIn("읽지 못했습니다", html_)
+        tmp = Path(self.db).parent / "올린파일_임시"
+        self.assertEqual(list(tmp.glob("*")), [])                          # 올린 파일은 남기지 않음
+
+    def test_upload_real_pdf(self):
+        pdf = ROOT / "tests" / "fixtures" / "tongjipyo_sample.pdf"
+        st, html_ = self.upload(self.boss, [("2반_통지표.pdf", pdf.read_bytes())])
+        self.assertEqual(st, 200)
+        self.assertIn("2026년 10월 고2", html_)
+        self.assertIn("저장하지 않음", html_)        # 명부에 없는 가상 학생은 보류된다
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='upload'"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,3 +19,4 @@ grade_lab/local_data/
 *.db-wal
 *.db-shm
 임시비밀번호_*.csv
+올린파일_임시/

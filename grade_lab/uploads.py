@@ -1,0 +1,116 @@
+"""화면에서 성적 파일 올리기. 시험이 끝나면 담임·학년부가 바로 올린다.
+
+- 모의고사 통지표 PDF, 내신 전과목 일람표 엑셀(.xlsx, 구글 시트는 '파일 → 다운로드 → Microsoft Excel'로 받은 것)
+- 학년 명부 CSV(관리자만, 학년도 필요)
+올린 파일은 성적 저장 파일 옆의 임시 폴더에 잠깐 두었다가 읽고 바로 지운다(원본 파일을 남기지 않는다).
+"""
+from __future__ import annotations
+
+import email.parser
+import email.policy
+import secrets
+from pathlib import Path
+
+import accounts
+import store
+
+MAX_BYTES = 40 * 1024 * 1024       # 한 번에 올리는 크기(통지표 PDF 여러 반)
+SCORE_EXT = (".pdf", ".xlsx", ".xlsm")
+
+
+def parse_multipart(content_type: str, body: bytes):
+    """multipart/form-data → (필드 dict, [(파일 이름, 내용)])."""
+    msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+        b"Content-Type: " + content_type.encode("latin-1") + b"\r\nMIME-Version: 1.0\r\n\r\n" + body)
+    if not msg.is_multipart():
+        raise ValueError("파일 올리기 형식이 아닙니다")
+    fields, files = {}, []
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        fname = part.get_filename()
+        data = part.get_payload(decode=True) or b""
+        if fname:
+            if data:
+                files.append((Path(fname).name, data))
+        elif name:
+            fields[name] = data.decode("utf-8", "replace")
+    return fields, files
+
+
+def can_upload(user) -> bool:
+    return bool(user) and (bool(user["is_admin"]) or any(a["kind"] in ("담임", "학년") for a in user["assignments"]))
+
+
+def _tmp_dir(db_path) -> Path:
+    d = Path(db_path).parent / "올린파일_임시"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def exam_name(exam_id: str | None) -> str:
+    """'2026-10-고2-전국연합' → '2026년 10월 고2 전국연합', '2026-1-고2-지필1' → '2026학년도 1학기 고2 지필 1회'."""
+    if not exam_id:
+        return "알 수 없는 시험"
+    p = exam_id.split("-")
+    if len(p) == 4 and p[3].startswith("지필"):
+        return f"{p[0]}학년도 {p[1]}학기 {p[2]} 지필 {p[3][2:]}회 (내신)"
+    if len(p) == 4 and p[3] == "학기말":
+        return f"{p[0]}학년도 {p[1]}학기 {p[2]} 학기말 (내신)"
+    if len(p) >= 4:
+        return f"{p[0]}년 {p[1]}월 {p[2]} {'-'.join(p[3:])} (모의고사)"
+    return exam_id
+
+
+def handle(con, db_path, user, fields, files) -> list[dict]:
+    """파일마다 결과: {name, ok, title, lines:[], held:[], problems:[]}."""
+    replace = fields.get("replace") == "1"
+    out = []
+    for fname, data in files:
+        ext = Path(fname).suffix.lower()
+        r = {"name": fname, "ok": False, "title": "", "summary": "", "held": [], "problems": []}
+        out.append(r)
+        if ext == ".csv":
+            if not user["is_admin"]:
+                r["problems"].append("명부는 관리자만 넣을 수 있습니다.")
+                continue
+            try:
+                year = int(fields.get("year") or 0)
+                if not 2000 <= year <= 2100:
+                    raise ValueError
+            except ValueError:
+                r["problems"].append("명부를 넣으려면 학년도(예: 2026)를 적어 주세요.")
+                continue
+        elif ext not in SCORE_EXT:
+            r["problems"].append("모의고사 통지표(PDF), 내신 일람표(엑셀 .xlsx), 명부(CSV)만 올릴 수 있습니다. "
+                                 "구글 시트는 '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받아 올려 주세요.")
+            continue
+        tmp = _tmp_dir(db_path) / f"{secrets.token_hex(8)}{ext}"
+        try:
+            tmp.write_bytes(data)
+            if ext == ".csv":
+                rep = store.import_roster(con, year, store.read_roster_csv(tmp))
+                r["ok"] = True
+                r["title"] = f"{year}학년도 명부"
+                r["summary"] = f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
+                accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
+                continue
+            rep = store.import_file(con, tmp, replace)
+            r["title"] = exam_name(rep["exam_id"])
+            r["ok"] = bool(rep["exam_id"]) and not rep["file_problems"]
+            r["summary"] = (f"새로 저장 {rep['saved']}명 · 이미 있음 {rep['same']}명"
+                            + (f" · 바꿈 {rep['replaced']}명" if rep["replaced"] else "")
+                            + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else ""))
+            if rep["seen_before"]:
+                r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
+            r["problems"] = list(rep["file_problems"])
+            r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
+            accounts.log(con, user["id"], "upload", detail=f"{r['title']}: {fname} · {r['summary']}")
+        except Exception as e:  # 읽다가 깨진 파일 등: 화면에 이유를 보여 주고 다른 파일은 계속
+            r["problems"].append(f"파일을 읽지 못했습니다: {e}")
+        finally:
+            try:
+                tmp.unlink()
+            except FileNotFoundError:
+                pass
+    return out

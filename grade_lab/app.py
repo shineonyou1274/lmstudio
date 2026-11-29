@@ -33,6 +33,7 @@ import overview  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
+import uploads  # noqa: E402
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 # 저장 요청 확인용 비밀값(token)은 로그인할 때마다 새로 만든다(accounts.Sessions). 이 화면의 입력 칸에만 들어 있어서,
@@ -94,7 +95,8 @@ def page(title, body, crumb="", user=None):
     where = "🔒 학교 안에서만 열립니다" if SHARED else "🔒 이 컴퓨터 안에서만 열립니다"
     who = ""
     if user:
-        who = (f"<span>{E(user['name'])} 선생님</span> · " + ("<a href='/admin'>관리자</a> · " if user["is_admin"] else "")
+        who = (f"<span>{E(user['name'])} 선생님</span> · " + ("<a href='/upload'><b>자료 올리기</b></a> · " if uploads.can_upload(user) else "")
+               + ("<a href='/admin'>관리자</a> · " if user["is_admin"] else "")
                + "<a href='/password'>비밀번호 바꾸기</a> · "
                f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
                "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
@@ -485,6 +487,20 @@ def view_class(con, y, g, c, user):
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
 
 
+def tabs_html(tabs, open_="prep"):
+    """아래쪽 자세한 자료를 탭으로 묶는다(끝없이 내려가지 않게). 주소 끝 #이름 으로 탭을 바로 열 수 있다."""
+    bar = "".join(f"<button type='button' role='tab' data-tab='{k}' aria-selected='{str(k == open_).lower()}'>{E(t)}</button>"
+                  for k, t, _ in tabs)
+    panes = "".join(f"<section class='tabpane' id='{k}' role='tabpanel'{'' if k == open_ else ' hidden'}>{body}</section>"
+                    for k, _, body in tabs)
+    script = """<script>(function(){const bs=[...document.querySelectorAll('.tabbar button')];
+function go(k,scroll){if(!document.getElementById(k))return;bs.forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===k));
+document.querySelectorAll('.tabpane').forEach(p=>p.hidden=p.id!==k);if(scroll)document.querySelector('.tabbar').scrollIntoView({block:'start'});}
+bs.forEach(b=>b.addEventListener('click',()=>{go(b.dataset.tab,false);history.replaceState(null,'','#'+b.dataset.tab);}));
+if(location.hash)go(location.hash.slice(1),true);})();</script>"""
+    return (f"<div class='tabbar' role='tablist' aria-label='자세한 자료'>{bar}</div>{panes}{script}")
+
+
 def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None):
     pf = insights.profile(con, uid)
     if not pf or not accounts.can_view_student(con, user, uid):
@@ -541,23 +557,24 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
             f"{overview_html.render(overview.build(con, uid, ex))}"
-            "<h2 style='margin-top:44px;border-top:2px solid var(--line);padding-top:24px'>자세한 분석</h2>"
-            "<p class='sub'>아래는 상담을 준비할 때 근거로 쓰는 자세한 자료입니다.</p>"
-            "<h2><span class='no'>1</span>눈에 띄는 점</h2><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
-            f"<div class='card'><ul class='facts'>{flist}</ul></div>"
-            "<h2><span class='no'>2</span>상담 때 확인할 것</h2><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
-            f"<div class='card'><ul class='facts'>{qlist}</ul></div>"
-            "<h2><span class='no'>3</span>과목별 종합 진단</h2>"
-            "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(분홍 눈금)을 비교합니다. "
-            "점수가 비슷한 학생끼리 비교해야, 쉬운 문항을 더 놓치는지(실수 가능성) 어려운 문항에서 더 막히는지(심화·응용 가능성) 보입니다. "
-            "<b>세부영역</b>: 통지표의 영역 점수를 최근 3회 전국 평균과 비교합니다. 분홍 = 배점의 15% 이상 낮음, 파랑 = 15% 이상 높음.</p>"
-            f"<div class='grid'>{diag_html or '<div class=placeholder>문항 자료 없음</div>'}</div>"
-            "<h2><span class='no'>4</span>모의고사 성장 추이</h2>"
-            "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 저장된 같은 학년 학생들의 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가라 등급의 뜻이 다릅니다.</p>"
-            f"<div class='grid'>{charts}</div>"
-            f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
-            f"<h2><span class='no'>5</span>내신</h2>{naesin_html(con, uid, ex)}"
-            f"<h2 id='records'><span class='no'>6</span>의견 · 상담 기록</h2>{records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)}")
+            + tabs_html([
+                ("prep", "상담 준비",
+                 "<h3>눈에 띄는 점</h3><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
+                 f"<div class='card'><ul class='facts'>{flist}</ul></div>"
+                 "<h3 style='margin-top:20px'>상담 때 확인할 것</h3><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
+                 f"<div class='card'><ul class='facts'>{qlist}</ul></div>"),
+                ("diag", "과목별 진단",
+                 "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(분홍 눈금)을 비교합니다. "
+                 "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
+                 "<b>세부영역</b>: 최근 3회 전국 평균과 비교(분홍 = 배점의 15% 이상 낮음, 파랑 = 15% 이상 높음).</p>"
+                 f"<div class='grid'>{diag_html or '<div class=placeholder>문항 자료 없음</div>'}</div>"),
+                ("mock", "모의고사",
+                 "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 같은 학년 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가입니다.</p>"
+                 f"<div class='grid'>{charts}</div>"
+                 f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
+                ("naesin", "내신 상세", naesin_html(con, uid, ex)),
+                ("records", "의견 · 상담", records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)),
+            ], open_="records" if (msg or edit_id or draft or term or as_role) else "prep"))
     if user["is_admin"]:
         body += f"<p class='sub' style='margin-top:24px'><a href='/admin/audit?uid={quote(uid)}'>이 학생 카드를 누가 열었는지 보기</a></p>"
     cls_link = (f"<a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a>"
@@ -731,6 +748,51 @@ def post_admin(con, user, path, form, sessions):
     return None, "/admin?msg=" + quote(msg)
 
 
+# ---------- 자료 올리기 ----------
+
+def view_upload(user, results=None):
+    tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
+    res = ""
+    for r in results or []:
+        tone = "up" if r["ok"] and not r["held"] else ("info" if r["ok"] else "down")
+        lines = "".join(f"<li class='down'>{E(p)}</li>" for p in r["problems"])
+        lines += "".join(f"<li class='info'>저장하지 않음 · {E(h)}</li>" for h in r["held"][:30])
+        if len(r["held"]) > 30:
+            lines += f"<li class='info'>… 외 {len(r['held']) - 30}건</li>"
+        res += (f"<div class='card' style='margin-top:10px'><ul class='facts'><li class='{tone}'><b>{'✓' if r['ok'] else '✕'} {E(r['title'] or r['name'])}</b>"
+                f"<span class='na'> · {E(r['name'])}</span><br>{E(r['summary'])}</li>{lines}</ul></div>")
+    if results:
+        res = ("<h2>올린 결과</h2><p class='sub'>검산이 맞지 않거나 명부에 없는 학생은 저장하지 않고 이유를 보여 줍니다. "
+               "명부를 고친 뒤 같은 파일을 다시 올리면 됩니다(이미 저장된 학생은 그대로 둡니다).</p>" + res)
+    admin_roster = ("<label style='margin-top:10px'>명부(CSV)를 올릴 때만: 학년도 <input type='text' name='year' inputmode='numeric' "
+                    "placeholder='예: 2026' style='max-width:140px'></label>") if user["is_admin"] else ""
+    body = (f"<h1>자료 올리기</h1><p class='sub'>시험이 끝나면 파일을 여기에 끌어다 놓으세요. 학생마다 자동으로 나뉘어 저장되고, 학생 카드에 바로 나옵니다.</p>"
+            f"{res}"
+            "<div class='grid' style='margin-top:16px'>"
+            f"<form method='post' action='/upload' enctype='multipart/form-data' class='card' id='upform'>{tok}"
+            "<label for='files' id='drop' style='display:block;border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;margin:0'>"
+            "<b style='font-size:17px;color:var(--ink)'>여기로 파일을 끌어다 놓거나 눌러서 고르기</b><br>"
+            "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><div id='picked' class='sub' style='margin-top:8px'></div></label>"
+            "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
+            f"{admin_roster}"
+            "<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='replace' value='1' style='width:auto'> "
+            "이미 저장된 같은 시험 성적을 새 파일 내용으로 바꾸기 <span class='na'>(성적이 정정되었을 때만)</span></label>"
+            "<div style='margin-top:12px'><button class='btn' type='submit' id='go'>올리기</button></div></form>"
+            "<div class='card'><b>무엇을 올리나요?</b><ul class='facts' style='margin-top:8px'>"
+            "<li class='info'><b>모의고사</b> 학교로 온 <b>개인별 성적통지표 PDF</b>(반별 파일 그대로). 문항별 정오와 세부영역까지 읽습니다.</li>"
+            "<li class='info'><b>내신</b> 나이스 <b>전과목 성적 일람표 엑셀</b>(지필 회차별 또는 학기말). 석차등급을 학년 수강자 안에서 계산하므로 <b>학년 전체</b> 파일을 올려 주세요.</li>"
+            "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
+            + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>" if user["is_admin"] else "")
+            + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"
+            "<script>(function(){const f=document.getElementById('files'),d=document.getElementById('drop'),p=document.getElementById('picked');"
+            "const show=()=>{p.textContent=[...f.files].map(x=>x.name).join(', ');};f.addEventListener('change',show);"
+            "['dragover','dragenter'].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.style.borderColor='var(--navy)';}));"
+            "d.addEventListener('dragleave',()=>d.style.borderColor='');"
+            "d.addEventListener('drop',e=>{e.preventDefault();d.style.borderColor='';f.files=e.dataTransfer.files;show();});"
+            "document.getElementById('upform').addEventListener('submit',()=>{const b=document.getElementById('go');b.textContent='읽는 중… (PDF가 크면 1분쯤)';b.disabled=true;});})();</script>")
+    return page("자료 올리기", body, crumb="<a href='/'>반 고르기</a> › 자료 올리기", user=user)
+
+
 # ---------- 로그인 화면 ----------
 
 DEMO_PW = "demo-pass-2026"
@@ -873,6 +935,8 @@ def make_handler(db_path, sessions=None, demo=False):
                     else:
                         self.send_error(404)
                         return
+                elif u.path == "/upload":
+                    out = view_upload(user) if uploads.can_upload(user) else None
                 elif u.path == "/":
                     out = view_home(con, user)
                 elif u.path == "/class":
@@ -900,10 +964,20 @@ def make_handler(db_path, sessions=None, demo=False):
         def do_POST(self):
             u = urlparse(self.path)
             length = int(self.headers.get("Content-Length") or 0)
-            if length > 200_000:
-                self.send_error(413)
+            limit = uploads.MAX_BYTES if u.path == "/upload" else 200_000
+            if length > limit:
+                self.send_error(413, "Too Large", "파일이 너무 큽니다. 몇 개씩 나눠 올려 주세요.")
                 return
-            form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True).items()}
+            raw = self.rfile.read(length)
+            files = []
+            if u.path == "/upload":
+                try:
+                    form, files = uploads.parse_multipart(self.headers.get("Content-Type", ""), raw)
+                except ValueError:
+                    self.send_error(400)
+                    return
+            else:
+                form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
             if not self._same_origin():
                 self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
                 return
@@ -947,6 +1021,12 @@ def make_handler(db_path, sessions=None, demo=False):
                     return
                 if user["must_change"]:
                     self._redirect("/password")
+                    return
+                if u.path == "/upload":
+                    if not uploads.can_upload(user):
+                        self._send(view_denied(user), 403)
+                        return
+                    self._send(view_upload(user, uploads.handle(con, db_path, user, form, files)))
                     return
                 if u.path.startswith("/admin/"):
                     if not user["is_admin"]:

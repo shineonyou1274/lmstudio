@@ -46,6 +46,11 @@ CSS = """
 .sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
 .sw .box{border-radius:14px;padding:14px 16px}
 .sw .good{background:var(--navy-soft)} .sw .weak{background:var(--rose-soft)}
+.tabbar{position:sticky;top:0;z-index:4;display:flex;gap:4px;flex-wrap:wrap;margin:40px 0 16px;padding:5px;border-radius:12px;background:var(--sunk);
+  box-shadow:0 0 0 6px var(--bg)}
+.tabbar button{font:inherit;font-size:14.5px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:9px 16px;border-radius:9px;cursor:pointer}
+.tabbar button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,25,50,.15)}
+.tabpane h3{font-size:16px;margin:0 0 4px}
 .sw h3{margin:0 0 6px;font-size:14px}.sw ul{margin:0;padding-left:18px}.sw li{margin:4px 0;font-size:14px}
 """
 
