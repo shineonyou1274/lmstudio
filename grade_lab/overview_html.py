@@ -285,51 +285,77 @@ def admissions_html(a):
                 f"→ 지난 합격선(9등급)과 견주기 위한 <b style='font-size:18px'>9등급 환산 약 {a['eq']:.1f}</b>"
                 "<br><span class='sub'>5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
-    out = head
-    for univ in ("고려대", "부산대"):
-        cards = ""
-        for g in [g for g in a["groups"] if g["r"]["univ"] == univ]:
-            r = g["r"]
-            mins = ""
-            if r["rule"] is not None:
-                mins = ("<div class='mins'>" + "".join(
-                    f"<span class='{'ok' if h['ok'] else ''}' title='{E(h['how'])}'>{E(h['label'])} {'✓' if h['ok'] else '✕'}</span>"
-                    for h in g["hist"]) + "</div>"
-                        + (f"<div class='sub' style='margin:0'>최근 {g['n']}회 중 <b style='color:var(--ink)'>{g['met']}회 충족</b></div>" if g["n"] else ""))
-            units = ""
-            if g["units"]:
-                from collections import Counter
-                cnt = Counter(u["v"] for u in g["units"])
-                chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전") if cnt[v])
-                def trs(us):
-                    return "".join(
-                        f"<tr><td class='l'>{E(u['name'])} <span class='na'>{E(u['계열'])}</span></td><td>{u['c1'] if u['c1'] is not None else '—'}</td>"
-                        f"<td>{u['c2'] if u['c2'] is not None else '—'}</td><td class='na'>{u['year']}</td>"
-                        f"<td><span class='vchip' style='{VCOLOR[u['v']]}'>{u['v']}</span></td></tr>" for u in us)
-                k1 = g["units"][0]["k1"] or "기준1"
-                k2 = g["units"][0]["k2"] or "기준2"
-                th = f"<tr><th class='l'>모집단위</th><th>{E(k1)}</th><th>{E(k2)}</th><th>연도</th><th>참고</th></tr>"
-                # 기본으로는 이 학생과 가까운 모집단위만: 안정·적정·소신 전부 + 도전 중 합격선이 가장 가까운 5개
-                near = [u for u in g["units"] if u["v"] != "도전"]
-                far = sorted((u for u in g["units"] if u["v"] == "도전"), key=lambda u: -(u["c2"] if u["c2"] is not None else u["c1"]))
-                near = sorted(near + far[:5], key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]), reverse=True)
-                warn = ""
-                if r["rule"] is not None and g["n"] and g["met"] == 0:
-                    warn = ("<div class='notice' style='margin:6px 0'>최근 모의고사로는 수능 최저를 한 번도 맞추지 못했습니다. "
-                            "아래 참고 범위는 최저를 맞춘다는 전제입니다.</div>")
-                elif r["rule"] is not None and g["n"] and g["met"] < g["n"] / 2:
-                    warn = "<div class='notice' style='margin:6px 0'>수능 최저를 맞춘 회차가 절반이 안 됩니다. 최저가 먼저 관건입니다.</div>"
-                units = (f"{warn}<div class='cnt'>{chips}</div><div class='sub' style='margin:2px 0'>이 학생과 가까운 모집단위</div>"
-                         f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(near)}</table></div>"
-                         f"<details><summary class='sub' style='cursor:pointer;margin-top:6px'>모집단위 {len(g['units'])}개 모두 보기 (합격선 높은 순)</summary>"
-                         f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(g['units'])}</table></div></details>")
-            elif r["cut_from"] is None and r["track"] != "논술":
-                units = "<p class='sub' style='margin:6px 0 0'>이 전형의 지난 합격선 자료는 아직 없습니다.</p>"
-            cards += (f"<div class='card adm'><h4>{E(r['track'])} · {E(r['name'])}</h4><div class='sub' style='margin:2px 0'>{E(r['units'])}"
-                      + (f" · {E(r['note'])}" if r.get("note") else "") + "</div>"
-                      f"<div style='margin-top:6px;font-size:13.5px'><b>수능 최저</b> {E(g['rule_text'])}</div>{mins}{units}"
-                      f"<div class='src' style='margin-top:8px'>최저 출처: {E(r['src'])} (원문 확인)</div></div>")
-        out += f"<h3 style='margin-top:20px'>{univ}</h3><div class='adm-u'>{cards}</div>"
+    from collections import Counter
+    import admissions as _ad
+
+    def mins_html(line):
+        if line["rule"] is None:
+            return ""
+        return ("<div class='mins'>" + "".join(
+            f"<span class='{'ok' if h['ok'] else ''}' title='{E(h['how'])}'>{E(h['label'])} {'✓' if h['ok'] else '✕'}</span>"
+            for h in line["hist"]) + (f"<b style='font-size:12px;align-self:center;margin-left:4px'>{line['met']}/{line['n']}</b>" if line["n"] else "")
+                + "</div>")
+
+    def card(g):
+        r = g["r"]
+        lines = ""
+        for ln in g["lines"]:
+            lines += (f"<div style='margin-top:8px;font-size:13.5px'><b>{E(ln['label'])}</b> · {E(ln['text'])}</div>{mins_html(ln)}")
+        units = ""
+        rule_lines = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
+        if g["units"]:
+            cnt = Counter(u["v"] for u in g["units"])
+            chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전") if cnt[v])
+
+            def trs(us):
+                return "".join(
+                    f"<tr><td class='l'>{E(u['name'])} <span class='na'>{E(u['계열'])}</span></td><td>{u['c1'] if u['c1'] is not None else '—'}</td>"
+                    f"<td>{u['c2'] if u['c2'] is not None else '—'}</td><td class='na'>{u['year']}</td>"
+                    f"<td><span class='vchip' style='{VCOLOR[u['v']]}'>{u['v']}</span></td></tr>" for u in us)
+            k1 = g["units"][0]["k1"] or "기준1"
+            k2 = g["units"][0]["k2"] or "—"
+            th = f"<tr><th class='l'>모집단위</th><th>{E(k1)}</th><th>{E(k2)}</th><th>연도</th><th>참고</th></tr>"
+            # 기본으로는 이 학생과 가까운 모집단위만: 안정·적정·소신 전부 + 도전 중 합격선이 가장 가까운 5개
+            key = lambda u: (u["c2"] if u["c2"] is not None else u["c1"])  # noqa: E731
+            near = [u for u in g["units"] if u["v"] != "도전"]
+            far = sorted((u for u in g["units"] if u["v"] == "도전"), key=lambda u: -key(u))
+            near = sorted(near + far[:5], key=key, reverse=True)
+            warn = ""
+            if rule_lines and all(ln["met"] == 0 for ln in rule_lines):
+                warn = ("<div class='notice' style='margin:6px 0'>최근 모의고사로는 수능 최저를 한 번도 맞추지 못했습니다. "
+                        "아래 참고 범위는 최저를 맞춘다는 전제입니다.</div>")
+            elif rule_lines and all(ln["met"] < ln["n"] / 2 for ln in rule_lines):
+                warn = "<div class='notice' style='margin:6px 0'>수능 최저를 맞춘 회차가 절반이 안 됩니다. 최저가 먼저 관건입니다.</div>"
+            units = (f"{warn}<div class='cnt'>{chips}</div><div class='sub' style='margin:2px 0'>이 학생과 가까운 모집단위</div>"
+                     f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(near)}</table></div>"
+                     f"<details><summary class='sub' style='cursor:pointer;margin-top:6px'>모집단위 {len(g['units'])}개 모두 보기 (합격선 높은 순)</summary>"
+                     f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(g['units'])}</table></div></details>")
+        elif r["track"] != "논술":
+            units = "<p class='sub' style='margin:6px 0 0'>이 전형의 지난 합격선 자료는 아직 없습니다.</p>"
+        return (f"<div class='card adm'><h4>{E(r['track'])} · {E(r['name'])}</h4>"
+                + (f"<div class='sub' style='margin:2px 0'>{E(r['note'])}</div>" if r.get("note") else "")
+                + f"{lines}{units}<div class='src' style='margin-top:8px'>최저 출처: {E(r['src'])} (원문 확인)</div></div>")
+
+    def summary(univ, gs):
+        bits = []
+        for g in gs:
+            rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
+            m = f"최저 {max(ln['met'] for ln in rl)}/{rl[0]['n']}" if rl else "최저 없음"
+            good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정"))
+            bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
+        return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
+
+    out = head + "<div class='univbar tabbar' style='position:static;margin:16px 0 12px'>"
+    by = {u: [g for g in a["groups"] if g["r"]["univ"] == u] for u in _ad.UNIVS}
+    out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
+    for i, (u, gs) in enumerate(by.items()):
+        out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
+                f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
+                "<p class='sub' style='margin:6px 0 0'>최저 n/m = 최근 m회 모의 중 n회 충족(모집단위 기준이 여럿이면 가장 잘 맞춘 기준)</p></div>"
+                f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")
+    out += ("<script>(function(){const bs=[...document.querySelectorAll('.univbar button')];"
+            "bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-selected',x===b));"
+            "document.querySelectorAll('.univpane').forEach(p=>p.hidden=p.dataset.univ!==b.dataset.univ);}));})();</script>")
     legend = ("<p class='sub' style='margin-top:14px'><b>참고 범위 뜻</b> · 9등급 환산값이 "
               f"<span class='vchip' style='{VCOLOR['안정']}'>안정</span> 50%컷보다 0.2 이상 좋음 · "
               f"<span class='vchip' style='{VCOLOR['적정']}'>적정</span> 70%컷 안 · "

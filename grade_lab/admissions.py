@@ -13,93 +13,156 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CUTS_FILE = HERE / "admissions" / "cuts_ku_pnu.json"
+CUTS_FILE = HERE / "admissions" / "cuts.json"
 
-KU = "고려대 2028학년도 입학전형시행계획(2026.04)"
-PNU = "부산대 2028학년도 대학입학전형 기본계획(2026.04)"
+KU = "고려대 2028 입학전형시행계획(2026.04)"
+PNU = "부산대 2028 대학입학전형 기본계획(2026.04)"
+SNU = "서울대 2028 대학입학전형 시행계획"
+YS = "연세대(서울) 2028 입학전형 시행계획"
+SKKU = "성균관대 2028 입학전형 시행계획"
+HY = "한양대 2028 대학입학전형 시행계획"
+KNU = "경북대 2028 대학입학전형 시행계획"
+JNU = "전남대 2028 대학입학전형 시행계획"
+
+STD = ("국어", "수학", "영어", "탐구")          # 탐구 = 사회·과학 중 상위 1과목(또는 평균)
+SEP = ("국어", "수학", "영어", "사회", "과학")   # 사회·과학을 따로 센다
+SEP_NO_ENG = ("국어", "수학", "사회", "과학")
 
 
-def R(n, k, must=(), tam="best1", note=""):
-    """국어·수학·영어·탐구 중 n개 영역 등급 합 k 이내. must: 꼭 포함할 영역."""
-    return {"n": n, "k": k, "must": list(must), "tam": tam, "note": note}
+def R(n, k, must=(), any_of=(), tam="best1", pool=STD, each=None, caps=None, note=""):
+    """pool 영역 중 n개 등급 합 k 이내(each가 있으면 n개 영역 각 each등급 이내).
+    must: 꼭 포함, any_of: 이 중 하나 이상 포함, caps: {'영어': 3, '한국사': 4} 따로 지켜야 할 등급."""
+    return {"n": n, "k": k, "must": list(must), "any_of": list(any_of), "tam": tam, "pool": list(pool),
+            "each": each, "caps": dict(caps or {}), "note": note}
 
 
-# 원문으로 확인한 수능 최저(일반 모집단위 위주). units: 이 기준이 적용되는 모집단위 설명, match: 전형결과의 모집단위 고르기
+def G(univ, track, name, rules, src, cut_from=None, note=""):
+    """rules: [(적용 모집단위, 규칙 또는 None)]"""
+    return {"univ": univ, "track": track, "name": name, "rules": rules, "src": src, "cut_from": cut_from, "note": note}
+
+
+KH4 = {"한국사": 4}
+UNIVS = ["서울대", "연세대", "고려대", "성균관대", "한양대", "부산대", "경북대", "전남대"]
+# 원문으로 확인한 수능 최저(일반 모집단위 위주, 의약 계열은 일부만)
 RULES = [
-    {"univ": "고려대", "track": "학생부교과", "name": "학교추천전형", "units": "인문·자연(의학과 제외)", "rule": None,
-     "src": f"{KU} 11쪽", "cut_from": None},
-    {"univ": "고려대", "track": "학생부종합", "name": "학업우수전형", "units": "인문·자연(의학과 제외)",
-     "rule": R(4, 9, note="한국사 4등급 이내"), "hist": 4, "src": f"{KU} 12쪽", "cut_from": "학업우수"},
-    {"univ": "고려대", "track": "학생부종합", "name": "계열적합전형", "units": "전체", "rule": None,
-     "src": f"{KU} 13쪽", "cut_from": "계열적합"},
-    {"univ": "고려대", "track": "논술", "name": "논술전형", "units": "인문·자연",
-     "rule": R(4, 8, note="한국사 4등급 이내"), "hist": 4, "src": f"{KU} 19쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부교과", "name": "교과우수전형", "units": "경영학과",
-     "rule": R(3, 7), "src": f"{PNU} 9쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부교과", "name": "교과우수전형", "units": "인문·사회대, 사범대, 경제통상대 등 인문",
-     "rule": R(2, 5), "src": f"{PNU} 9쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부교과", "name": "교과우수전형", "units": "자연과학대·공과대·간호대 등 자연",
-     "rule": R(2, 5, must=("수학",)), "src": f"{PNU} 9쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부교과", "name": "교과우수전형", "units": "의예·치의예·한의학전문대학원",
-     "rule": R(3, 4, must=("수학",), note="의예과는 탐구 2과목 평균"), "src": f"{PNU} 9쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부종합", "name": "서류전형(신설)", "units": "인문·사회",
-     "rule": R(2, 6), "src": f"{PNU} 15쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부종합", "name": "서류전형(신설)", "units": "자연(약학부 제외)",
-     "rule": R(2, 6, must=("수학",)), "src": f"{PNU} 15쪽", "cut_from": None},
-    {"univ": "부산대", "track": "학생부종합", "name": "면접전형", "units": "치의예과 제외 전체", "rule": None,
-     "src": f"{PNU} 16쪽", "cut_from": "학생부종합"},
-    {"univ": "부산대", "track": "학생부종합", "name": "면접지역전형", "units": "간호·약학·의예·치의예·한의 제외", "rule": None,
-     "src": f"{PNU} 17쪽", "cut_from": "지역인재", "note": "부산·울산·경남 고교 이수자만 지원"},
+    G("서울대", "학생부종합", "지역균형전형", [("전 모집단위", None)], f"{SNU} 6쪽", "지역균형"),
+    G("서울대", "학생부종합", "일반전형", [("전 모집단위", None)], f"{SNU} 7쪽", "일반전형"),
+    G("연세대", "학생부교과", "추천형", [
+        ("인문", R(2, 4, any_of=("국어", "수학"), pool=SEP_NO_ENG, caps={"영어": 3, "한국사": 4})),
+        ("자연(일반)", R(2, 5, must=("수학",), pool=SEP_NO_ENG, caps={"영어": 3, "한국사": 4}))], f"{YS} 12쪽"),
+    G("연세대", "학생부종합", "종합인재형", [
+        ("인문", R(2, 4, any_of=("국어", "수학"), pool=SEP_NO_ENG, caps={"영어": 3, "한국사": 4})),
+        ("자연(일반)", R(2, 5, must=("수학",), pool=SEP_NO_ENG, caps={"영어": 3, "한국사": 4}))], f"{YS} 13쪽", "활동우수형",
+      "2027 활동우수형·국제형(국내고)을 합친 전형. 언더우드학부는 최저 없음. 합격선은 2027 활동우수형 자료"),
+    G("연세대", "학생부종합", "탐구인재형", [("전 모집단위", None)], f"{YS} 14쪽"),
+    G("고려대", "학생부교과", "학교추천전형", [("인문·자연(의학과 제외)", None)], f"{KU} 11쪽"),
+    G("고려대", "학생부종합", "학업우수전형", [("인문·자연(의학과 제외)", R(4, 9, caps=KH4))], f"{KU} 12쪽", "학업우수"),
+    G("고려대", "학생부종합", "계열적합전형", [("전 모집단위", None)], f"{KU} 13쪽", "계열적합"),
+    G("고려대", "논술", "논술전형", [("인문·자연", R(4, 8, caps=KH4))], f"{KU} 19쪽"),
+    G("성균관대", "학생부교과", "추천인재", [
+        ("인문·사회·경영·사범·자연과학·공학 등", R(3, 7, pool=SEP)),
+        ("자유전공·글로벌·전자전기·컴퓨터·반도체 등", R(3, 6, pool=SEP))], f"{SKKU} 14쪽"),
+    G("성균관대", "학생부종합", "융합인재", [("전 모집단위", R(3, 6, pool=SEP))], f"{SKKU} 14쪽", "융합인재"),
+    G("성균관대", "학생부종합", "탐구인재·성균인재·과학인재", [("전 모집단위", None)], f"{SKKU} 12쪽", "성균인재",
+      "합격선은 성균인재 자료"),
+    G("한양대", "학생부교과", "추천형", [
+        ("자연·상경", R(3, 3, must=("수학",), each=3)), ("인문", R(3, 3, each=3))], f"{HY} 10쪽"),
+    G("한양대", "학생부종합", "학업형", [
+        ("자연·상경", R(3, 7, must=("수학",), pool=SEP)), ("인문", R(3, 7, pool=SEP))], f"{HY} 6쪽", "서류형",
+      "2027 서류형·추천형을 합친 전형. 합격선은 2027 서류형 자료(등록평균만 있음)"),
+    G("한양대", "학생부종합", "면접형", [("전 모집단위", None)], f"{HY} 9쪽", "면접형"),
+    G("부산대", "학생부교과", "교과우수전형", [
+        ("경영학과", R(3, 7)), ("인문·사회·사범·경제통상 등", R(2, 5)),
+        ("자연과학·공과·간호 등", R(2, 5, must=("수학",))), ("의예·치의예·한의", R(3, 4, must=("수학",), note="의예과는 탐구 2과목 평균"))],
+      f"{PNU} 9쪽"),
+    G("부산대", "학생부종합", "서류전형(신설)", [("인문·사회", R(2, 6)), ("자연(약학부 제외)", R(2, 6, must=("수학",)))], f"{PNU} 15쪽"),
+    G("부산대", "학생부종합", "면접전형", [("치의예과 제외 전체", None)], f"{PNU} 16쪽", "학생부종합"),
+    G("부산대", "학생부종합", "면접지역전형", [("간호·약학·의예·치의예·한의 제외", None)], f"{PNU} 17쪽", "지역인재",
+      "부산·울산·경남 고교 이수자만 지원"),
+    G("경북대", "학생부교과", "교과우수자·지역인재", [
+        ("IT대학", R(2, 5, must=("수학",))), ("경상·사범·간호·행정·자율전공", R(2, 5)),
+        ("공과·첨단기술융합·공학첨단자율", R(2, 6, must=("수학",))), ("인문·사회과학·자연과학·농생·생활과학", R(2, 6))],
+      f"{KNU} 49쪽", note="지역인재는 대구·경북 고교 이수자. 생태환경·과학기술대학은 최저 없음"),
+    G("경북대", "학생부종합", "일반학생", [
+        ("IT대학", R(2, 6, must=("수학",))), ("경상·사범·간호·행정·자율전공", R(2, 6)),
+        ("공과·첨단기술융합·공학첨단자율", R(2, 7, must=("수학",))), ("인문·사회과학·자연과학·농생·생활과학", R(2, 7))],
+      f"{KNU} 49쪽", "일반학생", "교과 기준에서 등급 합 1등급 완화"),
+    G("전남대", "학생부교과", "일반", [
+        ("공과·농생·사범·사회과학·생활과학·인문·자연과학·AI융합·자율전공", R(2, 7)),
+        ("간호·경영", R(3, 9))], f"{JNU} 20쪽"),
+    G("전남대", "학생부교과", "지역인재", [
+        ("공과·농생·사범·사회과학·생활과학·인문·자연과학·AI융합·자율전공", R(2, 8)),
+        ("간호·경영", R(3, 10))], f"{JNU} 20쪽", note="호남 고교 이수자"),
+    G("전남대", "학생부종합", "고교생활우수자Ⅰ", [("의약 계열 제외", None)], f"{JNU} 20쪽"),
 ]
-# 2027 → 2028 전형 이름(부산대 기본계획 2쪽 '전형명칭 변경'): 학생부종합 → 면접전형, 지역인재(종합) → 면접지역전형
+# 이름이 바뀐 전형: 부산대 학생부종합 → 면접전형, 지역인재(종합) → 면접지역전형 / 연세대 활동우수형 → 종합인재형 /
+# 한양대 서류형·추천형(종합) → 학업형
 
 
 # ---------- 수능 최저 ----------
 
-def _tam(areas, how):
-    g = [areas[a] for a in ("사회", "과학") if areas.get(a)]
-    if not g:
-        return None
-    return min(g) if how == "best1" else (sum(g) / len(g) if len(g) == 2 else None)
+def _pool(areas, rule):
+    out = {}
+    for a in rule["pool"]:
+        if a == "탐구":
+            g = [areas[x] for x in ("사회", "과학") if areas.get(x)]
+            if g:
+                out[a] = min(g) if rule["tam"] == "best1" else (sum(g) / len(g) if len(g) == 2 else None)
+        elif areas.get(a):
+            out[a] = areas[a]
+    return out
 
 
-def check_min(rule, areas: dict, hist=None, history_grade=None):
-    """areas: {'국어': 등급, ...}. (충족 여부, 쓴 영역과 합)"""
+def check_min(rule, areas: dict):
+    """areas: {'국어': 등급, ..., '사회', '과학', '한국사'}. (충족 여부, 설명)"""
     if rule is None:
         return True, "최저 없음"
-    pool = {a: areas.get(a) for a in ("국어", "수학", "영어")}
-    pool["탐구"] = _tam(areas, rule["tam"])
-    if any(pool.get(m) is None for m in rule["must"]):
+    for a, cap in rule["caps"].items():
+        if not areas.get(a) or areas[a] > cap:
+            return False, f"{a} {areas.get(a) or '없음'}등급(기준 {cap}등급 이내)"
+    pool = _pool(areas, rule)
+    if any(m not in pool for m in rule["must"]):
         return False, "필수 영역 성적 없음"
     picked = [(m, pool[m]) for m in rule["must"]]
-    rest = sorted(((a, g) for a, g in pool.items() if a not in rule["must"] and g is not None), key=lambda x: x[1])
+    rest = sorted(((a, g) for a, g in pool.items() if a not in rule["must"]), key=lambda x: x[1])
+    if rule["any_of"] and not any(a in rule["any_of"] for a, _ in picked):
+        best = min(((a, g) for a, g in rest if a in rule["any_of"]), key=lambda x: x[1], default=None)
+        if best is None:
+            return False, "필수 영역 성적 없음"
+        picked.append(best)
+        rest = [x for x in rest if x[0] != best[0]]
     picked += rest[:rule["n"] - len(picked)]
     if len(picked) < rule["n"]:
         return False, "영역 수 부족"
+    names = "+".join(a for a, _ in picked)
+    if rule["each"]:
+        ok = all(g <= rule["each"] for _, g in picked)
+        return ok, f"{names}: " + ", ".join(f"{g:g}" for _, g in picked)
     s = sum(g for _, g in picked)
-    ok = s <= rule["k"] + 1e-9
-    if hist and (history_grade is None or history_grade > hist):
-        ok = False
-    return ok, f"{'+'.join(a for a, _ in picked)} = {s:g}"
+    return s <= rule["k"] + 1e-9, f"{names} = {s:g}"
 
 
-def rule_text(r):
-    if r["rule"] is None:
+def rule_text(rule):
+    if rule is None:
         return "수능 최저 없음"
-    ru = r["rule"]
-    t = (f"{'수학 포함 ' if ru['must'] else ''}{ru['n']}개 영역 합 {ru['k']} 이내"
-         if ru["n"] < 4 else f"4개 영역 합 {ru['k']} 이내")
-    return t + (f" · {ru['note']}" if ru["note"] else "")
+    pool = "국·수·영·사·과" if rule["pool"] == list(SEP) else ("국·수·사·과" if rule["pool"] == list(SEP_NO_ENG) else "국·수·영·탐")
+    head = ("수학 포함 " if rule["must"] else "") + ("국·수 중 1개 포함 " if rule["any_of"] else "")
+    t = (f"{pool} 중 {head}{rule['n']}개 각 {rule['each']}등급 이내" if rule["each"]
+         else f"{pool} 중 {head}{rule['n']}개 합 {rule['k']} 이내")
+    if rule["tam"] == "avg2" and "탐구" in rule["pool"]:
+        t += "(탐구 2과목 평균)"
+    caps = " · ".join(f"{a} {c}등급 이내" for a, c in rule["caps"].items())
+    return t + (f" · {caps}" if caps else "") + (f" · {rule['note']}" if rule["note"] else "")
 
 
-def min_history(rule_row, mocks):
+def min_history(rule, mocks):
     """최근 모의(최대 6회)마다 충족 여부."""
     out = []
     for m in mocks[-6:]:
         A = {a: (m["areas"].get(a) or {}).get("grade") for a in ("국어", "수학", "영어", "사회", "과학", "한국사")}
         if not any(A.values()):
             continue
-        ok, how = check_min(rule_row["rule"], A, rule_row.get("hist"), A.get("한국사"))
+        ok, how = check_min(rule, A)
         out.append({"label": m["label"], "ok": ok, "how": how})
     return out
 
@@ -155,8 +218,12 @@ def build(o):
     cuts = load_cuts()
     groups = []
     for r in RULES:
-        hist = min_history(r, o["mocks"])
-        g = {"r": r, "rule_text": rule_text(r), "hist": hist, "met": sum(h["ok"] for h in hist), "n": len(hist), "units": []}
+        lines = []
+        for label, rule in r["rules"]:
+            hist = min_history(rule, o["mocks"]) if rule else []
+            lines.append({"label": label, "rule": rule, "text": rule_text(rule), "hist": hist,
+                          "met": sum(h["ok"] for h in hist), "n": len(hist)})
+        g = {"r": r, "lines": lines, "units": []}
         if r["cut_from"] and eq is not None:
             for row in cuts:
                 if row["대학"] == r["univ"] and row["전형_2027"] == r["cut_from"]:
