@@ -96,6 +96,8 @@ class Server(unittest.TestCase):
         accounts.assign(con, m, 2026, "교과", 2, 1, "수학")
         accounts.add_user(con, "new", "새 선생님", PW, must_change=True)
         accounts.add_user(con, "lock", "잠김", PW, must_change=False)
+        accounts.add_user(con, "boss", "정보부장", PW, is_admin=True, must_change=False)
+        accounts.add_user(con, "gone", "떠날 선생님", PW, must_change=False)
         con.close()
         cls.db = db
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(str(db)))
@@ -103,6 +105,7 @@ class Server(unittest.TestCase):
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.hr = cls.login_as("hr21")
         cls.math = cls.login_as("math")
+        cls.boss = cls.login_as("boss")
 
     @classmethod
     def tearDownClass(cls):
@@ -238,6 +241,55 @@ class Server(unittest.TestCase):
         self.assertEqual(self.post(who, "/logout", {})[0], 303)
         self.assertEqual(self.get(who, "/")[0], 303)         # 로그아웃하면 다시 로그인해야 함
         self.assertEqual(self.get(self.hr, "/")[0], 200)      # 다른 로그인은 그대로
+
+    # --- 관리자 화면 ---
+    def test_admin_pages_are_admin_only(self):
+        self.assertEqual(self.get(self.boss, "/admin")[0], 200)
+        self.assertEqual(self.get(self.boss, "/admin/audit")[0], 200)
+        self.assertEqual(self.get(self.hr, "/admin")[0], 403)
+        self.assertEqual(self.post(self.hr, "/admin/user/add", {"login": "x", "name": "x"})[0], 403)
+        self.assertEqual(self.count("SELECT COUNT(*) FROM users WHERE login='x'"), 0)
+
+    def test_admin_adds_teachers(self):
+        st, html_, _ = self.post(self.boss, "/admin/user/add", {"login": "kim", "name": "김선생"})
+        self.assertEqual(st, 200)
+        pw = re.search(r"<code>([a-z0-9]{10})</code>", html_).group(1)       # 임시 비밀번호가 한 번 보인다
+        self.assertEqual(self.raw("POST", "/login", {"login": "kim", "password": pw})[0], 303)
+        pasted = "아이디\t이름\t학년도\t구분\t학년\t반\t과목\nlee\t이선생\t2026\t교과\t2\t1,2\t영어\nkim\t김선생\t2026\t담임\t2\t2\t"
+        st, html_, _ = self.post(self.boss, "/admin/import", {"text": pasted})
+        self.assertEqual(st, 200)
+        self.assertIn("새 계정 1개, 맡은 일 3건", html_)
+        kid = self.count("SELECT id FROM users WHERE login='kim'")
+        self.assertEqual(self.post(self.boss, "/admin/assign", {"user_id": kid, "year": 2026, "kind": "교과", "grade": 2, "class": "3", "subject": "국어"})[0], 303)
+        self.assertEqual(self.count(f"SELECT COUNT(*) FROM assignments WHERE user_id={kid}"), 2)
+        aid = self.count(f"SELECT id FROM assignments WHERE user_id={kid} AND kind='교과'")
+        self.assertEqual(self.post(self.boss, "/admin/unassign", {"id": aid})[0], 303)
+        self.assertEqual(self.count(f"SELECT COUNT(*) FROM assignments WHERE user_id={kid}"), 1)
+        self.assertEqual(self.post(self.boss, "/admin/assign", {"user_id": kid, "year": 2026, "kind": "교과", "grade": 2, "class": "3"})[0], 400)  # 과목 빠짐
+
+    def test_admin_blocks_and_resets(self):
+        gone = self.login_as("gone")
+        gid = self.count("SELECT id FROM users WHERE login='gone'")
+        self.assertEqual(self.post(self.boss, "/admin/active", {"user_id": gid, "on": 0})[0], 303)
+        self.assertEqual(self.get(gone, "/")[0], 303)                                  # 막으면 바로 로그아웃
+        self.assertEqual(self.raw("POST", "/login", {"login": "gone", "password": PW})[0], 401)
+        self.post(self.boss, "/admin/active", {"user_id": gid, "on": 1})
+        st, html_, _ = self.post(self.boss, "/admin/reset", {"user_id": gid})
+        pw = re.search(r"<code>([a-z0-9]{10})</code>", html_).group(1)
+        self.assertEqual(self.raw("POST", "/login", {"login": "gone", "password": PW})[0], 401)   # 예전 비밀번호는 안 됨
+        self.assertEqual(self.raw("POST", "/login", {"login": "gone", "password": pw})[0], 303)
+        bid = self.count("SELECT id FROM users WHERE login='boss'")
+        self.assertEqual(self.post(self.boss, "/admin/active", {"user_id": bid, "on": 0})[0], 400)    # 자기 자신은 못 막음
+        self.assertEqual(self.post(self.boss, "/admin/admin", {"user_id": bid, "on": 0})[0], 400)     # 마지막 관리자
+
+    def test_audit_shows_who_opened_a_student(self):
+        self.get(self.math, f"/student?uid={self.uid2}")
+        _, html_, _ = self.get(self.boss, f"/admin/audit?uid={self.uid2}")
+        self.assertIn("수학", html_)
+        self.assertIn("학생 카드 열람", html_)
+        mid = self.count("SELECT id FROM users WHERE login='math'")
+        _, html_, _ = self.get(self.boss, f"/admin/audit?user_id={mid}&action=view")
+        self.assertIn("나", html_)
 
 
 if __name__ == "__main__":

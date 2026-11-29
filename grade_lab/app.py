@@ -92,7 +92,8 @@ def page(title, body, crumb="", user=None):
     where = "🔒 학교 안에서만 열립니다" if SHARED else "🔒 이 컴퓨터 안에서만 열립니다"
     who = ""
     if user:
-        who = (f"<span>{E(user['name'])} 선생님</span> · <a href='/password'>비밀번호 바꾸기</a> · "
+        who = (f"<span>{E(user['name'])} 선생님</span> · " + ("<a href='/admin'>관리자</a> · " if user["is_admin"] else "")
+               + "<a href='/password'>비밀번호 바꾸기</a> · "
                f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
                "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -552,10 +553,177 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
             f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"
             f"<h2><span class='no'>5</span>내신</h2>{naesin_html(con, uid, ex)}"
             f"<h2 id='records'><span class='no'>6</span>의견 · 상담 기록</h2>{records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)}")
+    if user["is_admin"]:
+        body += f"<p class='sub' style='margin-top:24px'><a href='/admin/audit?uid={quote(uid)}'>이 학생 카드를 누가 열었는지 보기</a></p>"
     cls_link = (f"<a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a>"
                 if accounts.can_view_class(user, cur["year"], cur["grade"], cur["class"]) else f"{cur['grade']}학년 {cur['class']}반")
     crumb = f"<a href='/'>반 고르기</a> › {cls_link} › {E(pf['name'])}"
     return page(pf["name"], body, crumb, user=user)
+
+
+# ---------- 관리자 화면 ----------
+
+def _admin_tabs(cur):
+    tabs = [("/admin", "선생님 계정"), ("/admin/audit", "열람 기록")]
+    return "<p class='sub' style='margin:8px 0 16px'>" + " · ".join(
+        f"<b>{t}</b>" if p == cur else f"<a href='{p}'>{t}</a>" for p, t in tabs) + "</p>"
+
+
+def _job_text(a):
+    return (f"{a['year']} {a['kind']} {a['grade']}학년" + (f" {a['class']}반" if a["class"] else "")
+            + (f" {a['subject']}" if a["subject"] else ""))
+
+
+def _pw_table(created):
+    if not created:
+        return ""
+    rows = "".join(f"<tr><td class='l'>{E(c['아이디'])}</td><td class='l'>{E(c['이름'])}</td><td><code>{E(c['임시비밀번호'])}</code></td></tr>"
+                   for c in created)
+    return ("<div class='notice'><b>임시 비밀번호</b> · 이 화면을 벗어나면 다시 볼 수 없습니다. 선생님마다 따로 전해 주세요. "
+            "첫 로그인 때 새 비밀번호로 바꾸게 됩니다.</div>"
+            f"<div class='tablewrap' style='margin-bottom:16px'><table><tr><th class='l'>아이디</th><th class='l'>이름</th><th>임시 비밀번호</th></tr>{rows}</table></div>")
+
+
+def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
+    tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
+    cy = records.current_term()[0]
+    out = ""
+    for u in accounts.users(con):
+        jobs = "".join(
+            f"<li>{E(_job_text(a))} <form method='post' action='/admin/unassign' style='display:inline'>{tok}"
+            f"<input type='hidden' name='id' value='{a['id']}'><button class='linkbtn' type='submit' title='이 맡은 일 빼기'>빼기</button></form></li>"
+            for a in u["assignments"]) or "<li class='na'>맡은 일 없음</li>"
+        add_job = (f"<details><summary class='sub' style='cursor:pointer;margin:4px 0'>맡은 일 더하기</summary>"
+                   f"<form method='post' action='/admin/assign' class='formgrid' style='margin-top:6px'>{tok}"
+                   f"<input type='hidden' name='user_id' value='{u['id']}'>"
+                   f"<label>학년도<input type='text' name='year' value='{cy}' inputmode='numeric'></label>"
+                   f"<label>구분<select name='kind'>{_opt(accounts.KINDS, '담임')}</select></label>"
+                   f"<label>학년<input type='text' name='grade' inputmode='numeric' required></label>"
+                   f"<label>반(교과는 1,2,3)<input type='text' name='class'></label>"
+                   f"<label>과목(교과만)<input type='text' name='subject'></label>"
+                   f"<label>&nbsp;<button class='btn' type='submit'>더하기</button></label></form></details>")
+
+        def act(path, label, extra="", ask=""):
+            cf = f" class='confirm' data-msg='{E(ask)}'" if ask else ""
+            return (f"<form method='post' action='{path}' style='display:inline'{cf}>{tok}<input type='hidden' name='user_id' value='{u['id']}'>"
+                    f"{extra}<button class='linkbtn' type='submit'>{label}</button></form>")
+        acts = (act("/admin/reset", "임시 비밀번호")
+                + act("/admin/active", "풀기" if not u["active"] else "막기", f"<input type='hidden' name='on' value='{0 if u['active'] else 1}'>",
+                      "" if not u["active"] else f"{u['name']} 선생님 계정을 막을까요? 바로 로그아웃됩니다.")
+                + act("/admin/admin", "관리자 해제" if u["is_admin"] else "관리자로", f"<input type='hidden' name='on' value='{0 if u['is_admin'] else 1}'>",
+                      f"{u['name']} 선생님을 " + ("관리자에서 해제할까요?" if u["is_admin"] else "관리자로 지정할까요? 계정 관리와 상담 기록 열람 권한이 생깁니다."))
+                + f" <a href='/admin/audit?user_id={u['id']}' style='font-size:13px;padding-left:6px'>기록</a>")
+        state = ("<span class='pill'>막힘</span> " if not u["active"] else "") + ("<b>관리자</b> " if u["is_admin"] else "") + \
+                ("<span class='na'>첫 로그인 전</span>" if u["must_change"] else "")
+        out += (f"<tr{' style=opacity:.55' if not u['active'] else ''}><td class='l'><b>{E(u['name'])}</b><br><span class='na'>{E(u['login'])}</span></td>"
+                f"<td class='l' style='white-space:normal'><ul style='margin:0;padding-left:16px'>{jobs}</ul>{add_job}</td>"
+                f"<td class='l'>{state}</td><td class='l' style='white-space:normal'>{acts}</td></tr>")
+    prob = ""
+    if problems:
+        prob = "<div class='notice'><b>넣지 못한 줄</b><br>" + "<br>".join(E(p) for p in problems) + "</div>"
+    body = (f"<h1>관리자</h1>{_admin_tabs('/admin')}" + (f"<div class='notice'>{E(msg)}</div>" if msg else "")
+            + _pw_table(created) + prob
+            + "<div class='grid'>"
+            f"<div class='card'><b>선생님 한 명 더하기</b><form method='post' action='/admin/user/add'>{tok}"
+            "<div class='formgrid'><label>아이디<input type='text' name='login' required autocomplete='off'></label>"
+            "<label>이름<input type='text' name='name' required></label></div>"
+            "<div style='margin-top:8px'><button class='btn' type='submit'>계정 만들기</button></div></form>"
+            "<p class='sub' style='margin-top:8px'>임시 비밀번호가 화면에 한 번 나옵니다. 맡은 일은 아래 표에서 더합니다.</p></div>"
+            f"<div class='card'><b>명단 붙여넣기</b><p class='sub' style='margin:4px 0'>엑셀에서 <code>아이디, 이름, 학년도, 구분, 학년, 반, 과목</code> "
+            "칸을 머리말째 복사해 붙여 넣습니다. 한 줄에 맡은 일 하나. 이미 있는 아이디는 맡은 일만 더합니다.</p>"
+            f"<form method='post' action='/admin/import'>{tok}<textarea name='text' rows='6' placeholder='아이디&#9;이름&#9;학년도&#9;구분&#9;학년&#9;반&#9;과목'>{E(pasted)}</textarea>"
+            "<div style='margin-top:8px'><button class='btn' type='submit'>명단 넣기</button></div></form></div></div>"
+            f"<h2>선생님 계정 <span class='na' style='font-size:14px'>{len(accounts.users(con))}명</span></h2>"
+            "<p class='sub'>'막기'를 누르면 그 선생님은 바로 로그아웃되고 다시 들어올 수 없습니다(기록은 남습니다). "
+            "새 학년도가 되면 맡은 일을 새로 더하고, 지난 맡은 일은 그대로 두어도 됩니다.</p>"
+            f"<div class='tablewrap'><table><tr><th class='l'>선생님</th><th class='l'>맡은 일</th><th class='l'>상태</th><th class='l'>관리</th></tr>{out}</table></div>"
+            "<script>document.querySelectorAll('form.confirm').forEach(f => f.addEventListener('submit', e => "
+            "{ if (!confirm(f.dataset.msg)) e.preventDefault(); }));</script>")
+    return page("관리자", body, crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
+
+
+def view_audit(con, user, q):
+    us = accounts.users(con)
+    sel_user = q.get("user_id", "")
+    sel_act = q.get("action", "")
+    uid = q.get("uid", "")
+    rows = accounts.audit_rows(con, limit=500, uid=uid or None, user_id=int(sel_user) if sel_user else None, action=sel_act or None)
+    trs = "".join(
+        f"<tr><td>{E(r['at'].replace('T', ' '))}</td><td class='l'>{E(r['name'] or '-')}</td>"
+        f"<td class='l'>{E(accounts.ACTION_NAME.get(r['action'], r['action']))}</td>"
+        f"<td class='l'>{('<a href=/admin/audit?uid=' + quote(r['uid']) + '>' + E(r['student'] or r['uid']) + '</a>') if r['uid'] else ''}</td>"
+        f"<td class='l na'>{E(r['detail'] or '')}</td></tr>" for r in rows)
+    user_opts = "<option value=''>모든 선생님</option>" + "".join(
+        f"<option value='{u['id']}'{' selected' if str(u['id']) == sel_user else ''}>{E(u['name'])} ({E(u['login'])})</option>" for u in us)
+    act_opts = "<option value=''>모든 일</option>" + "".join(
+        f"<option value='{k}'{' selected' if k == sel_act else ''}>{E(v)}</option>" for k, v in accounts.ACTION_NAME.items())
+    who = ""
+    if uid:
+        pf = insights.profile(con, uid)
+        who = f"<div class='notice'>학생 <b>{E(pf['name'] if pf else uid)}</b>의 기록만 보는 중 · <a href='/admin/audit'>모두 보기</a></div>"
+    body = (f"<h1>관리자</h1>{_admin_tabs('/admin/audit')}{who}"
+            "<form method='get' action='/admin/audit' class='formgrid' style='max-width:640px'>"
+            + (f"<input type='hidden' name='uid' value='{E(uid)}'>" if uid else "")
+            + f"<label>선생님<select name='user_id'>{user_opts}</select></label><label>한 일<select name='action'>{act_opts}</select></label>"
+            "<label>&nbsp;<button class='btn' type='submit'>보기</button></label></form>"
+            f"<p class='sub'>최근 {len(rows)}건(최대 500건). 학생 이름을 누르면 그 학생 카드를 누가 열었는지 봅니다.</p>"
+            f"<div class='tablewrap'><table><tr><th>시각</th><th class='l'>선생님</th><th class='l'>한 일</th><th class='l'>학생</th><th class='l'>비고</th></tr>"
+            f"{trs or '<tr><td colspan=5 class=na>기록 없음</td></tr>'}</table></div>")
+    return page("열람 기록", body, crumb="<a href='/'>반 고르기</a> › <a href='/admin'>관리자</a> › 열람 기록", user=user)
+
+
+def post_admin(con, user, path, form, sessions):
+    """관리자 요청 처리. (화면 HTML, 상태코드) 또는 (None, 이동할 주소)를 돌려준다."""
+    msg = ""
+    try:
+        if path == "/admin/user/add":
+            pw = accounts.temp_password()
+            accounts.add_user(con, form.get("login"), form.get("name"), pw)
+            accounts.log(con, user["id"], "admin", detail=f"계정 만듦: {form.get('login')}")
+            return view_admin(con, user, "계정을 만들었습니다.", created=[{"아이디": form.get("login"), "이름": form.get("name"), "임시비밀번호": pw}]), 200
+        if path == "/admin/import":
+            rep = accounts.import_teachers(con, accounts.parse_pasted(form.get("text", "")))
+            accounts.log(con, user["id"], "admin", detail=f"명단 넣기: 새 계정 {len(rep['created'])}, 맡은 일 {rep['assigned']}")
+            return view_admin(con, user, f"새 계정 {len(rep['created'])}개, 맡은 일 {rep['assigned']}건을 넣었습니다.",
+                              created=rep["created"], problems=rep["problems"],
+                              pasted=form.get("text", "") if rep["problems"] else ""), 200
+        target = accounts.get_user(con, int(form.get("user_id") or 0)) if form.get("user_id") else None
+        if path == "/admin/unassign":
+            accounts.unassign(con, form["id"])
+            msg = "맡은 일을 뺐습니다."
+        elif not target:
+            return None, "/admin?msg=" + quote("선생님을 찾지 못했습니다.")
+        elif path == "/admin/reset":
+            pw = accounts.temp_password()
+            accounts.set_password(con, target["id"], pw, must_change=True)
+            sessions.drop_user(target["id"])
+            accounts.log(con, user["id"], "admin", detail=f"임시 비밀번호: {target['login']}")
+            return view_admin(con, user, f"{target['name']} 선생님의 임시 비밀번호를 만들었습니다.",
+                              created=[{"아이디": target["login"], "이름": target["name"], "임시비밀번호": pw}]), 200
+        elif path == "/admin/active":
+            on = form.get("on") == "1"
+            if not on and target["id"] == user["id"]:
+                raise ValueError("자기 계정은 막을 수 없습니다")
+            accounts.set_active(con, target["id"], on)
+            if not on:
+                sessions.drop_user(target["id"])
+            msg = f"{target['name']} 선생님 계정을 {'풀었' if on else '막았'}습니다."
+        elif path == "/admin/admin":
+            on = form.get("on") == "1"
+            accounts.set_admin(con, target["id"], on)
+            msg = f"{target['name']} 선생님을 관리자{'로 지정했' if on else '에서 해제했'}습니다."
+        elif path == "/admin/assign":
+            classes = [c for c in (form.get("class") or "").replace(" ", "").split(",") if c] or [None]
+            for c in classes:
+                accounts.assign(con, target["id"], int(form.get("year") or 0), form.get("kind"), int(form.get("grade") or 0),
+                                None if c is None else int(c), (form.get("subject") or "").strip() or None)
+            msg = f"{target['name']} 선생님에게 맡은 일을 더했습니다."
+        else:
+            return None, None
+    except (ValueError, KeyError) as e:
+        return view_admin(con, user, f"하지 못했습니다: {e}"), 400
+    accounts.log(con, user["id"], "admin", detail=msg)
+    return None, "/admin?msg=" + quote(msg)
 
 
 # ---------- 로그인 화면 ----------
@@ -690,7 +858,17 @@ def make_handler(db_path, sessions=None, demo=False):
                 if user["must_change"]:
                     self._redirect("/password")
                     return
-                if u.path == "/":
+                if u.path.startswith("/admin"):
+                    if not user["is_admin"]:
+                        out = None
+                    elif u.path == "/admin":
+                        out = view_admin(con, user, q.get("msg", ""))
+                    elif u.path == "/admin/audit":
+                        out = view_audit(con, user, q)
+                    else:
+                        self.send_error(404)
+                        return
+                elif u.path == "/":
                     out = view_home(con, user)
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user)
@@ -764,6 +942,18 @@ def make_handler(db_path, sessions=None, demo=False):
                     return
                 if user["must_change"]:
                     self._redirect("/password")
+                    return
+                if u.path.startswith("/admin/"):
+                    if not user["is_admin"]:
+                        self._send(view_denied(user), 403)
+                        return
+                    out, nxt = post_admin(con, user, u.path, form, sessions)
+                    if out is not None:
+                        self._send(out, nxt)
+                    elif nxt:
+                        self._redirect(nxt)
+                    else:
+                        self.send_error(404)
                     return
                 self._post_record(con, user, u.path, form)
             finally:

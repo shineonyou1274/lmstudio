@@ -108,10 +108,48 @@ def get_user(con, user_id):
     if not r:
         return None
     u = dict(zip(("id", "login", "name", "is_admin", "must_change", "active"), r))
-    u["assignments"] = [dict(zip(("year", "kind", "grade", "class", "subject"), a)) for a in con.execute(
-        "SELECT school_year, kind, grade, class, subject FROM assignments WHERE user_id=? ORDER BY school_year, kind, grade, class",
+    u["assignments"] = [dict(zip(("id", "year", "kind", "grade", "class", "subject"), a)) for a in con.execute(
+        "SELECT id, school_year, kind, grade, class, subject FROM assignments WHERE user_id=? ORDER BY school_year DESC, kind, grade, class",
         (user_id,))]
     return u
+
+
+def _admins_left(con, except_id):
+    return con.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND active=1 AND id<>?", (except_id,)).fetchone()[0]
+
+
+def set_active(con, user_id, active: bool):
+    if not active and _admins_left(con, user_id) == 0 and get_user(con, user_id)["is_admin"]:
+        raise ValueError("마지막 관리자 계정은 막을 수 없습니다")
+    con.execute("UPDATE users SET active=? WHERE id=?", (int(active), user_id))
+    con.commit()
+
+
+def set_admin(con, user_id, is_admin: bool):
+    if not is_admin and _admins_left(con, user_id) == 0:
+        raise ValueError("관리자가 한 명은 있어야 합니다")
+    con.execute("UPDATE users SET is_admin=? WHERE id=?", (int(is_admin), user_id))
+    con.commit()
+
+
+def unassign(con, assignment_id):
+    con.execute("DELETE FROM assignments WHERE id=?", (int(assignment_id),))
+    con.commit()
+
+
+def parse_pasted(text: str) -> list[dict]:
+    """엑셀에서 복사해 붙여 넣은 표(탭 구분) 또는 CSV 글. 첫 줄이 머리말(아이디, 이름, …)이면 그대로, 아니면 양식 순서로 읽는다."""
+    lines = [ln for ln in (text or "").replace("\r\n", "\n").split("\n") if ln.strip()]
+    if not lines:
+        return []
+    delim = "\t" if "\t" in lines[0] else ","
+    rows = list(csv.reader(lines, delimiter=delim))
+    head = [h.strip() for h in rows[0]]
+    if "아이디" in head:
+        keys, rows = head, rows[1:]
+    else:
+        keys = list(TEACHER_COLS)
+    return [dict(zip(keys, r)) for r in rows]
 
 
 def users(con):
@@ -234,10 +272,24 @@ def log(con, user_id, action, uid=None, detail=None):
     con.commit()
 
 
-def audit_rows(con, limit=200, uid=None):
-    q = ("SELECT a.at, u.name, a.action, a.uid, a.detail FROM audit a LEFT JOIN users u ON u.id=a.user_id "
-         + ("WHERE a.uid=? " if uid else "") + "ORDER BY a.id DESC LIMIT ?")
-    return [dict(zip(("at", "name", "action", "uid", "detail"), r)) for r in con.execute(q, ((uid,) if uid else ()) + (limit,))]
+ACTION_NAME = {"view": "학생 카드 열람", "denied": "열람 거절", "login": "로그인", "login_fail": "로그인 실패", "logout": "로그아웃",
+               "password": "비밀번호 바꿈", "opinion": "의견 저장", "counsel": "상담 기록 저장", "counsel_delete": "상담 기록 지움",
+               "counsel_restore": "상담 기록 되살림", "admin": "계정 관리"}
+
+
+def audit_rows(con, limit=200, uid=None, user_id=None, action=None):
+    """열람 기록(최근 것부터). 학생 이름은 가장 최근 명부의 이름."""
+    where, args = [], []
+    for col, v in (("a.uid", uid), ("a.user_id", user_id), ("a.action", action)):
+        if v not in (None, ""):
+            where.append(f"{col}=?")
+            args.append(v)
+    q = ("SELECT a.at, u.name, u.login, a.action, a.uid, a.detail, "
+         "(SELECT name FROM enrollments e WHERE e.uid=a.uid ORDER BY school_year DESC LIMIT 1) "
+         "FROM audit a LEFT JOIN users u ON u.id=a.user_id " + (("WHERE " + " AND ".join(where) + " ") if where else "")
+         + "ORDER BY a.id DESC LIMIT ?")
+    keys = ("at", "name", "login", "action", "uid", "detail", "student")
+    return [dict(zip(keys, r)) for r in con.execute(q, tuple(args) + (int(limit),))]
 
 
 # ---------- 권한 ----------
