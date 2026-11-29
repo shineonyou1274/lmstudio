@@ -257,3 +257,83 @@ def render(o):
               "<p class='sub'>한 줄이 한 교과입니다. 학년별로 묶고 학년 평균을 붙였습니다. 오른쪽은 모의고사입니다.</p>"
             + matrix(o)
             + "<h2 style='margin-top:28px'>강점과 보완점</h2>" + strengths_html(o))
+
+
+# ---------- 진학 참고 ----------
+
+VCOLOR = {"안정": "background:var(--g2);color:var(--gt-dark)", "적정": "background:var(--g4);color:var(--gt-dark)",
+          "소신": "background:var(--g7);color:var(--gt-light)", "도전": "background:var(--sunk);color:var(--muted)"}
+CSS += """
+.adm-u{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:10px}
+.adm h4{margin:0;font-size:15px}.adm .src{font-size:11px;color:var(--muted)}
+.mins{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+.mins span{font-size:11.5px;padding:3px 7px;border-radius:7px;background:var(--sunk);color:var(--muted)}
+.mins span.ok{background:var(--navy);color:var(--gt-dark)}
+.vchip{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px}
+.cnt{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.ulist{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.ulist td,.ulist th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.ulist td.l,.ulist th.l{text-align:left;white-space:normal}
+"""
+
+
+def admissions_html(a):
+    if a["eq"] is None:
+        head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
+    else:
+        head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치 <b style='font-size:18px'>상위 {a['top']:.0f}%</b> "
+                f"→ 지난 합격선(9등급)과 견주기 위한 <b style='font-size:18px'>9등급 환산 약 {a['eq']:.1f}</b>"
+                "<br><span class='sub'>5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
+                "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
+    out = head
+    for univ in ("고려대", "부산대"):
+        cards = ""
+        for g in [g for g in a["groups"] if g["r"]["univ"] == univ]:
+            r = g["r"]
+            mins = ""
+            if r["rule"] is not None:
+                mins = ("<div class='mins'>" + "".join(
+                    f"<span class='{'ok' if h['ok'] else ''}' title='{E(h['how'])}'>{E(h['label'])} {'✓' if h['ok'] else '✕'}</span>"
+                    for h in g["hist"]) + "</div>"
+                        + (f"<div class='sub' style='margin:0'>최근 {g['n']}회 중 <b style='color:var(--ink)'>{g['met']}회 충족</b></div>" if g["n"] else ""))
+            units = ""
+            if g["units"]:
+                from collections import Counter
+                cnt = Counter(u["v"] for u in g["units"])
+                chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전") if cnt[v])
+                def trs(us):
+                    return "".join(
+                        f"<tr><td class='l'>{E(u['name'])} <span class='na'>{E(u['계열'])}</span></td><td>{u['c1'] if u['c1'] is not None else '—'}</td>"
+                        f"<td>{u['c2'] if u['c2'] is not None else '—'}</td><td class='na'>{u['year']}</td>"
+                        f"<td><span class='vchip' style='{VCOLOR[u['v']]}'>{u['v']}</span></td></tr>" for u in us)
+                k1 = g["units"][0]["k1"] or "기준1"
+                k2 = g["units"][0]["k2"] or "기준2"
+                th = f"<tr><th class='l'>모집단위</th><th>{E(k1)}</th><th>{E(k2)}</th><th>연도</th><th>참고</th></tr>"
+                # 기본으로는 이 학생과 가까운 모집단위만: 안정·적정·소신 전부 + 도전 중 합격선이 가장 가까운 5개
+                near = [u for u in g["units"] if u["v"] != "도전"]
+                far = sorted((u for u in g["units"] if u["v"] == "도전"), key=lambda u: -(u["c2"] if u["c2"] is not None else u["c1"]))
+                near = sorted(near + far[:5], key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]), reverse=True)
+                warn = ""
+                if r["rule"] is not None and g["n"] and g["met"] == 0:
+                    warn = ("<div class='notice' style='margin:6px 0'>최근 모의고사로는 수능 최저를 한 번도 맞추지 못했습니다. "
+                            "아래 참고 범위는 최저를 맞춘다는 전제입니다.</div>")
+                elif r["rule"] is not None and g["n"] and g["met"] < g["n"] / 2:
+                    warn = "<div class='notice' style='margin:6px 0'>수능 최저를 맞춘 회차가 절반이 안 됩니다. 최저가 먼저 관건입니다.</div>"
+                units = (f"{warn}<div class='cnt'>{chips}</div><div class='sub' style='margin:2px 0'>이 학생과 가까운 모집단위</div>"
+                         f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(near)}</table></div>"
+                         f"<details><summary class='sub' style='cursor:pointer;margin-top:6px'>모집단위 {len(g['units'])}개 모두 보기 (합격선 높은 순)</summary>"
+                         f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(g['units'])}</table></div></details>")
+            elif r["cut_from"] is None and r["track"] != "논술":
+                units = "<p class='sub' style='margin:6px 0 0'>이 전형의 지난 합격선 자료는 아직 없습니다.</p>"
+            cards += (f"<div class='card adm'><h4>{E(r['track'])} · {E(r['name'])}</h4><div class='sub' style='margin:2px 0'>{E(r['units'])}"
+                      + (f" · {E(r['note'])}" if r.get("note") else "") + "</div>"
+                      f"<div style='margin-top:6px;font-size:13.5px'><b>수능 최저</b> {E(g['rule_text'])}</div>{mins}{units}"
+                      f"<div class='src' style='margin-top:8px'>최저 출처: {E(r['src'])} (원문 확인)</div></div>")
+        out += f"<h3 style='margin-top:20px'>{univ}</h3><div class='adm-u'>{cards}</div>"
+    legend = ("<p class='sub' style='margin-top:14px'><b>참고 범위 뜻</b> · 9등급 환산값이 "
+              f"<span class='vchip' style='{VCOLOR['안정']}'>안정</span> 50%컷보다 0.2 이상 좋음 · "
+              f"<span class='vchip' style='{VCOLOR['적정']}'>적정</span> 70%컷 안 · "
+              f"<span class='vchip' style='{VCOLOR['소신']}'>소신</span> 70%컷보다 0.5등급 이내로 낮음 · "
+              f"<span class='vchip' style='{VCOLOR['도전']}'>도전</span> 그보다 낮음. "
+              "합격선 출처: 학생부 분석기 지식베이스(2027 수시 학과 자료 정리, 등록자 기준). 학교 안 참고용입니다.</p>")
+    return out + legend

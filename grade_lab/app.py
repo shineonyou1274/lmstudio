@@ -26,6 +26,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 import accounts  # noqa: E402
+import admissions  # noqa: E402
 import diagnosis  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
@@ -552,12 +553,14 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                     + "</li>" for q in dg["questions"]) \
         or "<li class='info'>특별히 확인할 점이 없습니다. 학생이 스스로 느끼는 어려움을 먼저 물어보세요.</li>"
     diag_html = "".join(diag_card(s) for s in dg["subjects"])
+    ov = overview.build(con, uid, ex)
     cur = pf["enrollments"][-1]
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
     body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
-            f"{overview_html.render(overview.build(con, uid, ex))}"
+            f"{overview_html.render(ov)}"
             + tabs_html([
+                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov))),
                 ("prep", "상담 준비",
                  "<h3>눈에 띄는 점</h3><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
                  f"<div class='card'><ul class='facts'>{flist}</ul></div>"
@@ -574,7 +577,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
                 ("naesin", "내신 상세", naesin_html(con, uid, ex)),
                 ("records", "의견 · 상담", records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)),
-            ], open_="records" if (msg or edit_id or draft or term or as_role) else "prep"))
+            ], open_="records" if (msg or edit_id or draft or term or as_role) else "adm"))
     if user["is_admin"]:
         body += f"<p class='sub' style='margin-top:24px'><a href='/admin/audit?uid={quote(uid)}'>이 학생 카드를 누가 열었는지 보기</a></p>"
     cls_link = (f"<a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a>"
