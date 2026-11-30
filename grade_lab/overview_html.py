@@ -99,7 +99,7 @@ def verdict(o):
     return "<div class='verdict'>" + " · ".join(parts) + "</div>"
 
 
-def kpis(o):
+def kpis(o, ranks=True):
     ls, ps, lm, fm = o["last_sem"], o["prev_sem"], o["last_mock"], o["first_mock"]
     cards = []
     n_sems = sum(1 for t in o["table"] if t["avg"] is not None)
@@ -112,16 +112,16 @@ def kpis(o):
                                                if fm and fm is not lm else "")) if lm else "모의고사 자료가 없습니다"))
     mp = o["mock_pos"]
     cards.append(("m", "모의 백분위 · 국·수·탐 평균", fmt(lm["pct"], 1) if lm and lm["pct"] is not None else "—", "",
-                  f"전국 상위 {100 - lm['pct']:.0f}% 정도" + (f" · 같은 회차 저장된 {mp['n']}명 중 {mp['rank']}번째" if mp else "")
+                  f"전국 상위 {100 - lm['pct']:.0f}% 정도" + (f" · 같은 회차 저장된 {mp['n']}명 중 {mp['rank']}번째" if mp and ranks else "")
                   if lm and lm["pct"] is not None else ""))
     return "<div class='kpis'>" + "".join(
         f"<div class='kpi {k}'><div class='t'>{E(t)}</div><div class='v'>{v}<small>{u}</small></div><div class='c'>{c}</div></div>"
         for k, t, v, u, c in cards) + "</div>"
 
 
-def line_chart(title, sub, labels, vals, lo, hi, kind, groups=None, missing="없음"):
+def line_chart(title, sub, labels, vals, lo, hi, kind, groups=None, missing="없음", W=420, H=210):
     """등급 흐름(위쪽이 1등급). 점마다 값을 적는다."""
-    W, H, L, R, T, B = 420, 210, 30, 16, 26, 44
+    L, R, T, B = 30, 16, 26, 44
     n = len(labels)
     X = lambda i: L + (W - L - R) * (i + 0.5) / max(1, n)  # noqa: E731
     Y = lambda g: T + (H - T - B) * (g - lo) / (hi - lo)  # noqa: E731
@@ -226,7 +226,7 @@ def matrix(o):
             + "5등급 &nbsp;·&nbsp; 모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 &nbsp;·&nbsp; 색이 진할수록 좋은 등급</div>")
     return (f"<div class='card' style='overflow-x:auto'><table class='mx'>{head1}{head2}{body}{tr}</table>{ramp}"
-            "<p class='sub' style='margin:6px 0 0'>내신 칸은 그 교과 과목들의 석차등급을 학점으로 평균한 값입니다(체육·예술 제외). "
+            "<p class='sub table-note' style='margin:6px 0 0'>내신 칸은 그 교과 과목들의 석차등급을 학점으로 평균한 값입니다(체육·예술 제외). "
             "모의 칸 아래 작은 글씨는 영어·한국사는 원점수, 나머지는 백분위입니다.</p></div>")
 
 

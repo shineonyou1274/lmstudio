@@ -274,7 +274,7 @@ def log(con, user_id, action, uid=None, detail=None):
 
 ACTION_NAME = {"view": "학생 카드 열람", "denied": "열람 거절", "login": "로그인", "login_fail": "로그인 실패", "logout": "로그아웃",
                "password": "비밀번호 바꿈", "opinion": "의견 저장", "counsel": "상담 기록 저장", "counsel_delete": "상담 기록 지움",
-               "counsel_restore": "상담 기록 되살림", "admin": "계정 관리", "upload": "자료 올리기"}
+               "counsel_restore": "상담 기록 되살림", "admin": "계정 관리", "upload": "자료 올리기", "letter": "가정 통신문"}
 
 
 def audit_rows(con, limit=200, uid=None, user_id=None, action=None):

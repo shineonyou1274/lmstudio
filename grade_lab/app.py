@@ -29,6 +29,7 @@ import accounts  # noqa: E402
 import admissions  # noqa: E402
 import class_view  # noqa: E402
 import diagnosis  # noqa: E402
+import family_letter  # noqa: E402
 import insights  # noqa: E402
 import naesin_view  # noqa: E402
 import overview  # noqa: E402
@@ -104,7 +105,7 @@ def page(title, body, crumb="", user=None):
                f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
                "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}</style></head><body>
 <div class="top"><div><span class="k">성적 상담</span><b>성적 상담실</b></div><small>{who}{where} · 인터넷으로 보내지 않습니다</small></div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
 
@@ -521,7 +522,8 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     ov = overview.build(con, uid, ex)
     cur = pf["enrollments"][-1]
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
-    body = (f"<h1>{E(pf['name'])}</h1><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
+    body = (f"<div style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><h1>{E(pf['name'])}</h1>"
+            f"<a class='btn' href='/letter?uid={quote(uid)}'>가정 통신문 만들기</a></div><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
             f"{overview_html.render(ov)}"
             + tabs_html([
@@ -733,6 +735,20 @@ def post_admin(con, user, path, form, sessions):
     return None, "/admin?msg=" + quote(msg)
 
 
+# ---------- 가정 통신문 ----------
+
+def view_letter(con, uid, user):
+    pf = insights.profile(con, uid)
+    if not pf or not accounts.can_view_student(con, user, uid):
+        return None
+    ex = insights.student_exams(con, uid)
+    dg = diagnosis.diagnose(con, uid, ex)
+    fs = insights.facts(ex, dg["facts"], dg["easy_loss_areas"])
+    body = family_letter.render(con, pf, overview.build(con, uid, ex), fs, dg, user)
+    return page(f"가정 통신문 · {pf['name']}", body,
+                crumb=f"<a href='/'>반 고르기</a> › <a href='/student?uid={quote(uid)}'>{E(pf['name'])}</a> › 가정 통신문", user=user)
+
+
 # ---------- 자료 올리기 ----------
 
 def view_upload(user, results=None):
@@ -920,6 +936,9 @@ def make_handler(db_path, sessions=None, demo=False):
                     else:
                         self.send_error(404)
                         return
+                elif u.path == "/letter":
+                    out = view_letter(con, q["uid"], user)
+                    accounts.log(con, user["id"], "letter" if out else "denied", uid=q["uid"])
                 elif u.path == "/upload":
                     out = view_upload(user) if uploads.can_upload(user) else None
                 elif u.path == "/":

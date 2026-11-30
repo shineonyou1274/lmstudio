@@ -127,6 +127,17 @@ class Screens(unittest.TestCase):
         for part in ("내신 전체 평균", "모의 평균 등급", "교과별 · 학기별 성적표", "강점 교과", "학년 평균", "상담 준비", "과목별 진단"):
             self.assertIn(part, card)
 
+    def test_family_letter_has_only_this_student(self):
+        members = insights.class_members(self.con, 2026, 2, 1)
+        uid = members[0]["uid"]
+        out = app.view_letter(self.con, uid, ADMIN)
+        for part in ("가정 통신문", "교과별 성적", "가정에서 이렇게 도와주세요", "담임 의견", "학부모 확인"):
+            self.assertIn(part, out)
+        for other in members[1:]:
+            self.assertNotIn(other["name"], out)                        # 다른 학생 이름은 없다
+        self.assertNotIn("상담 기록", out.split("class='paper'")[1])     # 종이에는 상담 기록이 없다
+        self.assertNotIn("합격선", out)
+
     def test_promotion_history_on_card(self):
         uid = insights.class_members(self.con, 2026, 2, 1)[0]["uid"]
         pf = insights.profile(self.con, uid)
