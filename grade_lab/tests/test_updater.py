@@ -1,0 +1,79 @@
+"""업데이트 검증: 가짜 압축 파일로 바꾸기·되돌림 자료·안전장치를 본다. 실행:  python -m unittest discover -s grade_lab/tests -v"""
+import io
+import sys
+import tempfile
+import unittest
+import urllib.error
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import updater  # noqa: E402
+
+SHA = "a" * 40
+
+
+def make_zip(files, sha=SHA, top="lmstudio-branch/"):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(top, "")
+        for name, text in files.items():
+            z.writestr(top + name, text)
+        z.comment = sha.encode()
+    return buf.getvalue()
+
+
+BASE = {"grade_lab/app.py": "print('v2')\n", "grade_lab/store.py": "X = 1\n", "1_처음_한번_설치.bat": "@echo off\n"}
+
+
+class Update(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "grade_lab" / "local_data").mkdir(parents=True)
+        (self.root / "grade_lab" / "app.py").write_text("print('v1')\n")
+        (self.root / "grade_lab" / "store.py").write_text("X = 1\n")
+        (self.root / "grade_lab" / "local_data" / "demo.db").write_bytes(b"keep me")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_updates_only_changed_files_and_keeps_backup(self):
+        rep = updater.apply(make_zip(dict(BASE, **{"grade_lab/local_data/demo.db": "overwrite?"})), self.root)
+        self.assertEqual(rep["status"], "updated")
+        self.assertEqual(sorted(rep["changed"]), ["1_처음_한번_설치.bat", "grade_lab/app.py"])
+        self.assertEqual((self.root / "grade_lab" / "app.py").read_text(), "print('v2')\n")
+        self.assertEqual((self.root / "프로그램_백업" / "grade_lab" / "app.py").read_text(), "print('v1')\n")
+        self.assertEqual((self.root / "grade_lab" / "local_data" / "demo.db").read_bytes(), b"keep me")   # 연습 자료는 그대로
+        self.assertEqual(updater.current_version_at(self.root), SHA)
+        self.assertEqual(updater.apply(make_zip(BASE), self.root)["status"], "same")                        # 같은 버전
+
+    def test_broken_python_is_not_applied(self):
+        with self.assertRaises(py_compile_error()):
+            updater.apply(make_zip(dict(BASE, **{"grade_lab/app.py": "def (:\n"}), sha="b" * 40), self.root)
+        self.assertEqual((self.root / "grade_lab" / "app.py").read_text(), "print('v1')\n")
+
+    def test_rejects_other_archives_and_bad_paths(self):
+        with self.assertRaises(RuntimeError):
+            updater.apply(make_zip({"readme.txt": "x"}), self.root)
+        with self.assertRaises(RuntimeError):
+            updater.apply(make_zip(dict(BASE, **{"../evil.py": "x = 1\n"})), self.root)
+        self.assertFalse((self.root.parent / "evil.py").exists())
+
+    def test_download_errors_are_korean(self):
+        def no_access(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+        with self.assertRaises(RuntimeError) as cm:
+            updater.download(None, opener=no_access)
+        self.assertIn("update_token.txt", str(cm.exception))
+
+
+def py_compile_error():
+    import py_compile
+    return py_compile.PyCompileError
+
+
+if __name__ == "__main__":
+    unittest.main()

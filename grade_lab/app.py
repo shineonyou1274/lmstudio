@@ -35,6 +35,7 @@ import overview  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
+import updater  # noqa: E402
 import uploads  # noqa: E402
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
@@ -622,6 +623,11 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
             "칸을 머리말째 복사해 붙여 넣습니다. 한 줄에 맡은 일 하나. 이미 있는 아이디는 맡은 일만 더합니다.</p>"
             f"<form method='post' action='/admin/import'>{tok}<textarea name='text' rows='6' placeholder='아이디&#9;이름&#9;학년도&#9;구분&#9;학년&#9;반&#9;과목'>{E(pasted)}</textarea>"
             "<div style='margin-top:8px'><button class='btn' type='submit'>명단 넣기</button></div></form></div></div>"
+            f"<div class='card' style='margin-top:12px'><b>프로그램 업데이트</b> <span class='na'>· 지금 버전 {E(updater.current_version()[:7] or '확인 전')}</span>"
+            "<p class='sub' style='margin:4px 0 8px'>새 버전을 인터넷(GitHub)에서 받아 바꿉니다. 학생 자료는 보내지 않고, 성적 저장 파일은 그대로 둡니다. "
+            "바꾼 뒤에는 이 프로그램의 검은 창을 닫고 다시 켜야 적용됩니다.</p>"
+            f"<form method='post' action='/admin/update' class='confirm' data-msg='새 버전을 받아 바꿀까요? 1분쯤 걸릴 수 있습니다.'>{tok}"
+            "<button class='btn' type='submit'>새 버전 받기</button></form></div>"
             f"<h2>선생님 계정 <span class='na' style='font-size:14px'>{len(accounts.users(con))}명</span></h2>"
             "<p class='sub'>'막기'를 누르면 그 선생님은 바로 로그아웃되고 다시 들어올 수 없습니다(기록은 남습니다). "
             "새 학년도가 되면 맡은 일을 새로 더하고, 지난 맡은 일은 그대로 두어도 됩니다.</p>"
@@ -676,6 +682,18 @@ def post_admin(con, user, path, form, sessions):
             return view_admin(con, user, f"새 계정 {len(rep['created'])}개, 맡은 일 {rep['assigned']}건을 넣었습니다.",
                               created=rep["created"], problems=rep["problems"],
                               pasted=form.get("text", "") if rep["problems"] else ""), 200
+        if path == "/admin/update":
+            try:
+                rep = updater.run(store.DEFAULT_DB.parent)
+            except RuntimeError as e:
+                return view_admin(con, user, f"업데이트하지 못했습니다: {e}"), 200
+            if rep["status"] == "same":
+                msg = f"이미 최신 버전입니다({rep['version'][:7]})."
+            else:
+                msg = (f"새 버전({rep['version'][:7]})으로 바꿨습니다. 바뀐 파일 {len(rep['changed'])}개. "
+                       "검은 창을 닫고 다시 켜야 적용됩니다(다른 선생님은 그동안 잠깐 접속이 끊깁니다).")
+            accounts.log(con, user["id"], "admin", detail=msg)
+            return view_admin(con, user, msg), 200
         target = accounts.get_user(con, int(form.get("user_id") or 0)) if form.get("user_id") else None
         if path == "/admin/unassign":
             accounts.unassign(con, form["id"])

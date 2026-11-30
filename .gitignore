@@ -20,3 +20,7 @@ grade_lab/local_data/
 *.db-shm
 임시비밀번호_*.csv
 올린파일_임시/
+grade_lab/VERSION.txt
+grade_lab/update_log.txt
+프로그램_백업/
+update_token.txt
