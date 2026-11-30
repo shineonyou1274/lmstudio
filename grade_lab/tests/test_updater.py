@@ -33,8 +33,9 @@ class Update(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "grade_lab" / "local_data").mkdir(parents=True)
-        (self.root / "grade_lab" / "app.py").write_text("print('v1')\n")
-        (self.root / "grade_lab" / "store.py").write_text("X = 1\n")
+        # write_bytes: 윈도에서 write_text는 줄바꿈을 \r\n으로 바꿔 '바뀐 파일'로 잘못 잡힌다
+        (self.root / "grade_lab" / "app.py").write_bytes(b"print('v1')\n")
+        (self.root / "grade_lab" / "store.py").write_bytes(b"X = 1\n")
         (self.root / "grade_lab" / "local_data" / "demo.db").write_bytes(b"keep me")
 
     def tearDown(self):
@@ -44,8 +45,8 @@ class Update(unittest.TestCase):
         rep = updater.apply(make_zip(dict(BASE, **{"grade_lab/local_data/demo.db": "overwrite?"})), self.root)
         self.assertEqual(rep["status"], "updated")
         self.assertEqual(sorted(rep["changed"]), ["1_처음_한번_설치.bat", "grade_lab/app.py"])
-        self.assertEqual((self.root / "grade_lab" / "app.py").read_text(), "print('v2')\n")
-        self.assertEqual((self.root / "프로그램_백업" / "grade_lab" / "app.py").read_text(), "print('v1')\n")
+        self.assertEqual((self.root / "grade_lab" / "app.py").read_bytes(), b"print('v2')\n")
+        self.assertEqual((self.root / "프로그램_백업" / "grade_lab" / "app.py").read_bytes(), b"print('v1')\n")
         self.assertEqual((self.root / "grade_lab" / "local_data" / "demo.db").read_bytes(), b"keep me")   # 연습 자료는 그대로
         self.assertEqual(updater.current_version_at(self.root), SHA)
         self.assertEqual(updater.apply(make_zip(BASE), self.root)["status"], "same")                        # 같은 버전
@@ -53,7 +54,7 @@ class Update(unittest.TestCase):
     def test_broken_python_is_not_applied(self):
         with self.assertRaises(py_compile_error()):
             updater.apply(make_zip(dict(BASE, **{"grade_lab/app.py": "def (:\n"}), sha="b" * 40), self.root)
-        self.assertEqual((self.root / "grade_lab" / "app.py").read_text(), "print('v1')\n")
+        self.assertEqual((self.root / "grade_lab" / "app.py").read_bytes(), b"print('v1')\n")
 
     def test_rejects_other_archives_and_bad_paths(self):
         with self.assertRaises(RuntimeError):

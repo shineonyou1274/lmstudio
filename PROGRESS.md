@@ -526,3 +526,11 @@ sw_vers; sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{print 
 - 관리자 화면 '프로그램 업데이트' 카드(지금 버전, 새 버전 받기). 서버가 꺼져 있을 때는 `0_업데이트.bat`.
 - 비공개 저장소면 성적자료 폴더의 `update_token.txt`(읽기 전용 열쇠)로 받는다.
 - 선생님 PC 용량: 우리 프로그램은 약 2MB + 연습 자료 9MB라 원인이 아님. LM Studio 모델 파일(한 개에 수 GB) 등이 의심됨 → 확인 방법 안내.
+
+## 2026-11-30 — 윈도에서 처음 점검: 시험 1개 실패 → 고침
+
+- 선생님 PC(윈도)에서 `7_프로그램_점검하기.bat`: 124개 중 1개 실패(test_updater). 원인은 시험 쪽 두 가지.
+  1. 바뀐 파일 목록을 윈도 경로(`grade_lab\app.py`)로 적음 → `as_posix()`로 '/' 통일(화면 표시용, 동작에는 영향 없었음).
+  2. 시험이 가짜 파일을 `write_text`로 만들어 윈도에서 줄바꿈이 `\r\n`으로 바뀜 → `write_bytes`로.
+- 실제 업데이트에는 영향 없음: 선생님 PC의 파일과 GitHub 압축 파일은 같은 압축에서 나와 줄바꿈이 같다.
+- 확인: 선생님 PC 폴더가 `C:\ai-lab\lmstudio\lmstudio-claude-elegant-pasteur-om7zxv\`로 한 겹 더 들어가 있음(이름 바꾸기 단계를 건너뜀).

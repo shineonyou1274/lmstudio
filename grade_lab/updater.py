@@ -113,7 +113,7 @@ def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
             new = p.read_bytes()
             if cur.exists() and cur.read_bytes() == new:
                 continue
-            changed.append(str(rel))
+            changed.append(rel.as_posix())   # 윈도에서도 '/'로 적는다
         if not changed and not force:
             (root / "grade_lab" / "VERSION.txt").write_text(ver, encoding="utf-8")
             return {"status": "same", "version": ver, "changed": []}
