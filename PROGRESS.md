@@ -534,3 +534,4 @@ sw_vers; sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{print 
   2. 시험이 가짜 파일을 `write_text`로 만들어 윈도에서 줄바꿈이 `\r\n`으로 바뀜 → `write_bytes`로.
 - 실제 업데이트에는 영향 없음: 선생님 PC의 파일과 GitHub 압축 파일은 같은 압축에서 나와 줄바꿈이 같다.
 - 확인: 선생님 PC 폴더가 `C:\ai-lab\lmstudio\lmstudio-claude-elegant-pasteur-om7zxv\`로 한 겹 더 들어가 있음(이름 바꾸기 단계를 건너뜀).
+- 선생님 PC(윈도, `C:\ai-lab\lmstudio`로 폴더 정리 후) `7_프로그램_점검하기.bat`: **124개 모두 통과(OK)**. 윈도에서 처음으로 전체 점검 통과.
