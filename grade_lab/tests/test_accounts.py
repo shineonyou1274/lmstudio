@@ -90,11 +90,15 @@ class Accounts(unittest.TestCase):
         rep = accounts.import_teachers(self.con, rows)
         self.assertEqual(rep["assigned"], 3)
         self.assertEqual(len(rep["problems"]), 2)               # 과목 빠짐, 없는 구분
-        self.assertEqual({c["아이디"] for c in rep["created"]}, {"kim", "lee", "park"})
+        self.assertEqual({c["아이디"] for c in rep["created"]}, {"kim"})   # 틀린 줄(lee·park)로는 계정을 만들지 않는다
         kim = accounts.get_user(self.con, self.con.execute("SELECT id FROM users WHERE login='kim'").fetchone()[0])
         self.assertTrue(kim["must_change"])
         self.assertEqual(len(kim["assignments"]), 3)
         self.assertEqual(len(accounts.import_teachers(self.con, rows[:1])["created"]), 0)   # 다시 넣어도 계정은 하나
+        self.assertIsNone(self.con.execute("SELECT 1 FROM users WHERE login='park'").fetchone() and None)
+        bad = accounts.import_teachers(self.con, [{"아이디": "nobody", "이름": "x", "학년도": "2026", "구분": "교장", "학년": "2", "반": "", "과목": ""}])
+        self.assertEqual(bad["created"], [])                     # 틀린 줄로는 계정을 만들지 않는다
+        self.assertIsNone(self.con.execute("SELECT 1 FROM users WHERE login='nobody'").fetchone())
 
     def test_sessions_expire(self):
         t = [0.0]

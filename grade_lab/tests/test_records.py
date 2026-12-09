@@ -9,7 +9,7 @@ import unittest
 from datetime import date, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -98,6 +98,12 @@ class Server(unittest.TestCase):
         accounts.add_user(con, "lock", "잠김", PW, must_change=False)
         accounts.add_user(con, "boss", "정보부장", PW, is_admin=True, must_change=False)
         accounts.add_user(con, "gone", "떠날 선생님", PW, must_change=False)
+        accounts.add_user(con, "pw2", "비번바꿈", PW, must_change=False)
+        # 지난해 명부(가·나는 작년 1학년 1반) + 작년 1-1 담임
+        store.import_roster(con, 2025, [{"hakbun": "1101", "name": "가", "prev_hakbun": ""},
+                                        {"hakbun": "1102", "name": "나", "prev_hakbun": ""}])
+        h11 = accounts.add_user(con, "hr11", "작년담임", PW, must_change=False)
+        accounts.assign(con, h11, 2025, "담임", 1, 1)
         con.close()
         cls.db = db
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(str(db)))
@@ -106,6 +112,7 @@ class Server(unittest.TestCase):
         cls.hr = cls.login_as("hr21")
         cls.math = cls.login_as("math")
         cls.boss = cls.login_as("boss")
+        cls.hr11 = cls.login_as("hr11")
 
     @classmethod
     def tearDownClass(cls):
@@ -242,6 +249,51 @@ class Server(unittest.TestCase):
         self.assertEqual(self.get(who, "/")[0], 303)         # 로그아웃하면 다시 로그인해야 함
         self.assertEqual(self.get(self.hr, "/")[0], 200)      # 다른 로그인은 그대로
 
+    # --- 검수에서 찾은 문제 ---
+    def test_last_years_homeroom_cannot_see_this_years_counsel(self):
+        soon = (date.today() + timedelta(days=1)).isoformat()
+        self.post(self.hr, "/counsel", dict(counsel_form(topic="올해비밀주제", next_day=soon), uid=self.uid))
+        _, html_, _ = self.get(self.hr11, "/class?y=2025&g=1&c=1")
+        self.assertNotIn("올해비밀주제", html_)
+        self.assertNotIn("다가온 상담", html_)
+        self.assertNotIn(">확인일</span>", html_)
+        _, html_, _ = self.get(self.hr, "/class?y=2026&g=2&c=1")
+        self.assertIn("올해비밀주제", html_)                      # 지금 담임은 본다
+
+    def test_next_cannot_leave_the_site(self):
+        for bad in ("//evil.com", "/\\evil.com", "/\t/evil.com", "https://evil.com", "/x\r\nSet-Cookie: a=b"):
+            st, _, loc, ck = self.raw("POST", "/login", {"login": "hr21", "password": PW, "next": bad})
+            self.assertEqual((st, loc), (303, "/"), bad)
+        st, _, loc, _ = self.raw("POST", "/login", {"login": "hr21", "password": PW, "next": f"/student?uid={self.uid}"})
+        self.assertEqual(loc, f"/student?uid={self.uid}")
+
+    def test_bad_requests_get_clear_answers(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.putrequest("POST", "/login")
+        c.putheader("Content-Length", "-1")
+        c.endheaders()
+        self.assertEqual(c.getresponse().status, 400)
+        # 로그인 없이 큰 파일을 올리면 읽기 전에 거절
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.request("POST", "/upload", b"x" * 1000, {"Content-Type": "multipart/form-data; boundary=x"})
+        self.assertEqual(c.getresponse().status, 403)
+        self.assertEqual(self.post(self.hr, "/opinion", {"uid": self.uid, "year": "abc", "semester": 1, "kind": "담임", "subject": "", "text": "x"})[0], 400)
+        self.assertEqual(self.post(self.hr, "/counsel/delete", {"uid": self.uid})[0], 400)
+        self.assertEqual(self.get(self.hr, "/student?uid=" + quote("없는학생"))[0], 404)
+
+    def test_password_change_ends_other_logins(self):
+        a = self.login_as("pw2")
+        b = self.login_as("pw2")
+        self.assertEqual(self.post(a, "/password", {"old": PW, "new": "new-pass-789", "new2": "new-pass-789"})[0], 303)
+        self.assertEqual(self.get(a, "/")[0], 200)                 # 바꾼 사람은 그대로
+        self.assertEqual(self.get(b, "/")[0], 303)                 # 다른 곳의 로그인은 끝남
+
+    def test_letter_names_the_real_homeroom(self):
+        _, html_, _ = self.get(self.hr, f"/letter?uid={self.uid2}")     # 2-2 학생: 담임 배정이 없다
+        self.assertNotIn("<br>담임 담임", html_)
+        _, html_, _ = self.get(self.math, f"/letter?uid={self.uid}")    # 2-1 학생: 담임은 hr21
+        self.assertIn("<br>담임 담임", html_)
+
     # --- 관리자 화면 ---
     def test_admin_pages_are_admin_only(self):
         self.assertEqual(self.get(self.boss, "/admin")[0], 200)
@@ -319,9 +371,15 @@ class Server(unittest.TestCase):
         self.assertIn("관리자만", html_)
         st, html_ = self.upload(self.hr, [("깨진.pdf", b"%PDF-1.4 not really")])
         self.assertEqual(st, 200)
-        self.assertIn("읽지 못했습니다", html_)
+        self.assertIn("읽지 못해", html_)
         tmp = Path(self.db).parent / "올린파일_임시"
         self.assertEqual(list(tmp.glob("*")), [])                          # 올린 파일은 남기지 않음
+
+    def test_only_admin_can_replace_scores(self):
+        _, html_, _ = self.get(self.hr, "/upload")
+        self.assertNotIn("name='replace'", html_)
+        _, html_, _ = self.get(self.boss, "/upload")
+        self.assertIn("name='replace'", html_)
 
     def test_upload_real_pdf(self):
         pdf = ROOT / "tests" / "fixtures" / "tongjipyo_sample.pdf"

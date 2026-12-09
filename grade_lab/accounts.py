@@ -185,6 +185,16 @@ def import_teachers(con, rows: list[dict]) -> dict:
         if not login:
             continue
         try:
+            if r.get("구분"):          # 계정을 만들기 전에 줄 내용부터 확인(틀린 줄로 계정만 생기지 않게)
+                if r["구분"] not in KINDS:
+                    raise ValueError(f"구분은 {', '.join(KINDS)} 중 하나입니다: {r['구분']}")
+                int(r["학년도"]), int(r["학년"])
+                cls_ = [c for c in r.get("반", "").replace(" ", "").split(",") if c]
+                [int(c) for c in cls_]
+                if r["구분"] in ("담임", "교과") and not cls_:
+                    raise ValueError(f"{r['구분']}은(는) 반을 적어야 합니다")
+                if r["구분"] == "교과" and not r.get("과목"):
+                    raise ValueError("교과는 과목을 적어야 합니다")
             row = con.execute("SELECT id FROM users WHERE login=?", (login,)).fetchone()
             if row:
                 uid_ = row[0]
@@ -197,8 +207,11 @@ def import_teachers(con, rows: list[dict]) -> dict:
                 for c in classes:
                     assign(con, uid_, int(r["학년도"]), r["구분"], int(r["학년"]), None if c is None else int(c), r.get("과목") or None)
                     assigned += 1
-        except (ValueError, KeyError) as e:
-            problems.append(f"{i}번째 줄({login}): {e}")
+        except KeyError as e:
+            problems.append(f"{i}번째 줄({login}): {e} 칸이 비었습니다")
+        except ValueError as e:
+            msg = str(e) if any("가" <= ch <= "힣" for ch in str(e)) else "학년도·학년·반은 숫자로 적어 주세요"
+            problems.append(f"{i}번째 줄({login}): {msg}")
     return {"created": created, "assigned": assigned, "problems": problems}
 
 
@@ -213,6 +226,9 @@ def read_teacher_csv(path) -> list[dict]:
 
 
 # ---------- 로그인과 세션 ----------
+
+_DUMMY = hash_pw("not-a-real-password")
+
 
 class Sessions:
     """로그인한 선생님을 기억한다. 메모리에만 두므로 프로그램을 다시 켜면 모두 다시 로그인한다."""
@@ -229,10 +245,17 @@ class Sessions:
             if until > t:
                 raise ValueError(f"비밀번호를 여러 번 틀려 잠시 잠겼습니다. {int(until - t) // 60 + 1}분 뒤에 다시 해 주세요.")
         r = con.execute("SELECT id, pw_hash, active FROM users WHERE login=?", (login,)).fetchone()
-        if not r or not r[2] or not check_pw(password or "", r[1]):
+        # 없는 아이디도 같은 시간이 걸리게 한다(응답 시간으로 아이디가 있는지 알 수 없게)
+        ok = check_pw(password or "", r[1] if r else _DUMMY)
+        if not r or not r[2] or not ok:
             with self._lock:
+                # 동시에 여러 번 틀려도 빠짐없이 센다(잠금을 피하지 못하게): 지금 값을 다시 읽어 늘린다
+                n, until = self._fail.get(login, (0, 0))
                 n += 1
                 self._fail[login] = (0, t + LOCK_SECONDS) if n >= LOCK_AFTER else (n, 0)
+                if len(self._fail) > 5000:          # 오래된 기록이 끝없이 쌓이지 않게
+                    for k in [k for k, (_, u) in self._fail.items() if u <= t][:2500]:
+                        self._fail.pop(k, None)
             log(con, r[0] if r else None, "login_fail", detail=login)
             raise ValueError("아이디 또는 비밀번호가 맞지 않습니다.")
         with self._lock:
@@ -261,9 +284,10 @@ class Sessions:
         with self._lock:
             self._s.pop(sid, None)
 
-    def drop_user(self, user_id):
+    def drop_user(self, user_id, keep=None):
+        """그 선생님의 로그인을 모두 끝낸다(keep: 남겨 둘 세션 하나)."""
         with self._lock:
-            for k in [k for k, v in self._s.items() if v["user_id"] == user_id]:
+            for k in [k for k, v in self._s.items() if v["user_id"] == user_id and k != keep]:
                 del self._s[k]
 
 

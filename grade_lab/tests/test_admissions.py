@@ -57,6 +57,15 @@ class MinRule(unittest.TestCase):
         self.assertFalse(ok)                                  # 수학1 + 탐구 평균1.5 + 국어3 = 5.5 > 4
         self.assertIn("5.5", how)
 
+    def test_pnu_medicine_uses_two_subject_average(self):
+        rule = rule_of("교과우수전형", "의예과")
+        g = {"국어": 2, "수학": 1, "영어": 3, "사회": 1, "과학": 4}
+        self.assertFalse(ad.check_min(rule, g)[0])                 # 수1 + 국2 + 탐구 평균 2.5 = 5.5 (상위 1과목이면 4로 충족)
+        best1 = rule_of("교과우수전형", "치의예")
+        self.assertTrue(ad.check_min(best1, g)[0])                 # 치의예·한의는 상위 1과목: 수1 + 탐1 + 국2 = 4
+        ok, _ = ad.check_min(rule, {"국어": 1, "수학": 1, "영어": 1, "사회": 1})   # 과학 결시여도 멈추지 않는다
+        self.assertTrue(ok)                                        # 탐구 없이 국·수·영으로 3
+
     def test_none_rule(self):
         self.assertEqual(ad.check_min(None, {}), (True, "최저 없음"))
 

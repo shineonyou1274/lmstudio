@@ -50,6 +50,9 @@ CSS = """
   box-shadow:0 0 0 6px var(--bg)}
 .tabbar button{font:inherit;font-size:14.5px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:9px 16px;border-radius:9px;cursor:pointer}
 .tabbar button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,25,50,.15)}
+.univbar{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0 12px;padding:4px;border-radius:12px;background:var(--sunk)}
+.univbar button{font:inherit;font-size:14px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:7px 14px;border-radius:9px;cursor:pointer}
+.univbar button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,25,50,.15)}
 .tabpane h3{font-size:16px;margin:0 0 4px}
 .sw h3{margin:0 0 6px;font-size:14px}.sw ul{margin:0;padding-left:18px}.sw li{margin:4px 0;font-size:14px}
 """
@@ -345,7 +348,7 @@ def admissions_html(a):
             bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
 
-    out = head + "<div class='univbar tabbar' style='position:static;margin:16px 0 12px'>"
+    out = head + "<div class='univbar' role='tablist' aria-label='대학'>"
     by = {u: [g for g in a["groups"] if g["r"]["univ"] == u] for u in _ad.UNIVS}
     out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
     for i, (u, gs) in enumerate(by.items()):

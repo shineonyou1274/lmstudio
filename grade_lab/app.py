@@ -6,12 +6,14 @@
   python grade_lab\\app.py --demo       → 연습용 가상 자료(연습용 계정이 로그인 화면에 나온다)
 끝낼 때는 이 창에서 Ctrl+C.
 
-선생님마다 계정으로 로그인하고, 맡은 반·과목의 학생만 본다(accounts.py). 누가 어느 학생을 봤는지 기록이 남는다.
+선생님마다 계정으로 로그인한다. 모든 선생님이 전교생을 보고, 상담 기록·의견 쓰기는 맡은 일에 따른다(accounts.py).
+누가 어느 학생을 봤는지 기록이 남는다.
 --share 없이 켜면 이 컴퓨터 안(127.0.0.1)에서만 접속을 받는다.
 """
 from __future__ import annotations
 
 import html
+import re
 import socket
 import sqlite3
 import sys
@@ -445,12 +447,14 @@ def view_home(con, user):
 def view_class(con, y, g, c, user, sort=None):
     if not accounts.can_view_class(user, y, g, c):
         return None
-    counsel_ok = accounts.can_see_class_counsels(user, y, g, c)
-    year_exams = [e for e in insights.exams(con) if e["year"] == y]
-    rows = class_view.collect(con, y, g, c, counsel_ok)
-    body = class_view.render(y, g, c, rows, sort, counsel_ok, year_exams[-1]["label"] if year_exams else "—")
-    if counsel_ok:
-        body += followups_html(con, [r["m"] for r in rows])
+    # 상담 기록은 학생마다 확인한다(지난해 반을 열어도 올해 상담은 보이지 않게)
+    members = insights.class_members(con, y, g, c)
+    can_counsel = {m["uid"] for m in members if accounts.can_see_counsels(con, user, m["uid"])}
+    year_exams = [e for e in insights.exams(con) if e["year"] == y and e["grade"] == g]
+    rows = class_view.collect(con, y, g, c, can_counsel)
+    body = class_view.render(y, g, c, rows, sort, bool(can_counsel), year_exams[-1]["label"] if year_exams else "—")
+    if can_counsel:
+        body += followups_html(con, [r["m"] for r in rows if r["m"]["uid"] in can_counsel])
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
 
 
@@ -475,8 +479,8 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     ex = insights.student_exams(con, uid)
     all_ex = insights.exams(con)
     # 이 학생이 다닌 학년의 시험만 x축에 둔다(결시도 빈칸으로 보이게)
-    years = {e["year"] for e in pf["enrollments"]}
-    axis = [e for e in all_ex if e["year"] in years]
+    years = {(e["year"], e["grade"]) for e in pf["enrollments"]}
+    axis = [e for e in all_ex if (e["year"], e["grade"]) in years]
     got = {e["exam_id"]: e for e in ex}
     labels = [f"{e['month']}월" for e in axis]
     groups = {}
@@ -504,7 +508,8 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
             if not s:
                 tds += "<td class='na'>결시</td>" if e["exam_id"] not in got else "<td class='na'>—</td>"
                 continue
-            detail = f"{s['raw']:g}점" if a in insights.ABS_CUTS else (f"백분위 {s['percentile']:g}" if s["percentile"] is not None else "")
+            detail = ((f"{s['raw']:g}점" if s.get("raw") is not None else "") if a in insights.ABS_CUTS
+                      else (f"백분위 {s['percentile']:g}" if s.get("percentile") is not None else ""))
             tds += f"<td><b>{s['grade']}</b><br><span class='na' style='font-size:11px'>{detail}</span></td>"
         trs += f"<tr><td class='l'>{a}</td>{tds}</tr>"
     dg = diagnosis.diagnose(con, uid, ex)
@@ -776,8 +781,10 @@ def view_upload(user, results=None):
             "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><div id='picked' class='sub' style='margin-top:8px'></div></label>"
             "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
             f"{admin_roster}"
-            "<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='replace' value='1' style='width:auto'> "
-            "이미 저장된 같은 시험 성적을 새 파일 내용으로 바꾸기 <span class='na'>(성적이 정정되었을 때만)</span></label>"
+            + ("<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='replace' value='1' style='width:auto'> "
+               "이미 저장된 같은 시험 성적을 새 파일 내용으로 바꾸기 <span class='na'>(성적이 정정되었을 때만 · 관리자만)</span></label>"
+               if user["is_admin"] else "<p class='sub' style='margin-top:10px'>이미 저장된 성적을 고쳐야 하면 관리자에게 새 파일로 바꿔 달라고 하세요.</p>")
+            + 
             "<div style='margin-top:12px'><button class='btn' type='submit' id='go'>올리기</button></div></form>"
             "<div class='card'><b>무엇을 올리나요?</b><ul class='facts' style='margin-top:8px'>"
             "<li class='info'><b>모의고사</b> 학교로 온 <b>개인별 성적통지표 PDF</b>(반별 파일 그대로). 문항별 정오와 세부영역까지 읽습니다.</li>"
@@ -820,8 +827,8 @@ def view_login(msg="", demo=False, next_=""):
     if demo:
         hint = ("<div class='notice'><b>연습용 계정</b> (비밀번호는 모두 <code>" + DEMO_PW + "</code>)<br>"
                 + "<br>".join(f"<code>{lg}</code> {E(nm)}" for lg, nm, _, _ in DEMO_USERS)
-                + "<br>계정마다 볼 수 있는 학생이 다릅니다.</div>")
-    body = (f"<h1>로그인</h1><p class='sub'>선생님 계정으로 들어갑니다. 맡은 반·과목의 학생만 보입니다.</p>"
+                + "<br>모든 선생님이 전교생을 보고, 상담 기록과 의견 쓰기만 맡은 일에 따라 다릅니다.</div>")
+    body = (f"<h1>로그인</h1><p class='sub'>선생님 계정으로 들어갑니다. 누가 어느 학생 카드를 열었는지 기록됩니다.</p>"
             + (f"<div class='notice'>{E(msg)}</div>" if msg else "") + hint
             + f"<div class='card' style='max-width:420px'><form method='post' action='/login'>"
             f"<input type='hidden' name='next' value='{E(next_)}'>"
@@ -845,13 +852,19 @@ def view_password(user, msg=""):
 
 
 def view_denied(user):
-    return page("볼 수 없음", "<h1>볼 수 없는 화면입니다</h1><p class='sub'>선생님께 맡겨진 반·과목의 학생만 볼 수 있습니다. "
+    return page("볼 수 없음", "<h1>볼 수 없는 화면입니다</h1><p class='sub'>이 화면은 맡은 일(담임·학년부장·관리자 등)에 따라 열립니다. "
                 "배정이 잘못되었으면 관리자(정보부장)에게 알려 주세요.</p><p><a class='btn' href='/'>처음으로</a></p>", user=user)
 
 
 # ---------- 서버 ----------
 
 COOKIE = "gl_sid"
+_SAFE_NEXT = re.compile(r"/(?![/\\])[A-Za-z0-9/_\-.?=&%#]*")
+
+
+def safe_next(nxt):
+    """로그인 뒤 돌아갈 주소: 이 프로그램 안의 주소만(다른 사이트로 보내거나 머리말을 끼워 넣지 못하게)."""
+    return nxt if nxt and _SAFE_NEXT.fullmatch(nxt) else "/"
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",                       # 공용 PC 브라우저에 학생 화면을 남기지 않는다
     "X-Frame-Options": "DENY",
@@ -936,6 +949,9 @@ def make_handler(db_path, sessions=None, demo=False):
                     else:
                         self.send_error(404)
                         return
+                elif u.path in ("/letter", "/student") and not insights.profile(con, q["uid"]):
+                    self._send(page("없음", "<h1>학생을 찾을 수 없습니다</h1><p><a class='btn' href='/'>처음으로</a></p>", user=user), 404)
+                    return
                 elif u.path == "/letter":
                     out = view_letter(con, q["uid"], user)
                     accounts.log(con, user["id"], "letter" if out else "denied", uid=q["uid"])
@@ -961,16 +977,45 @@ def make_handler(db_path, sessions=None, demo=False):
                     return
                 self._send(out)
             except (KeyError, ValueError):
-                self.send_error(400)
+                self.send_error(400, "Bad Request", "주소가 잘못되었습니다.")
+            except Exception:  # 어떤 오류든 빈 화면 대신 안내를 보여 준다
+                self._oops()
             finally:
                 con.close()
 
+        def _oops(self):
+            import traceback
+            traceback.print_exc()
+            try:
+                self.send_error(500, "Server Error", "처리하지 못했습니다. 잠시 뒤 다시 해 보고, 계속되면 관리자에게 알려 주세요.")
+            except Exception:
+                pass
+
         def do_POST(self):
+            try:
+                self._do_post()
+            except Exception:
+                self._oops()
+
+        def _do_post(self):
             u = urlparse(self.path)
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if length < 0:
+                self.send_error(400, "Bad Request", "요청이 잘못되었습니다.")
+                return
             limit = uploads.MAX_BYTES if u.path == "/upload" else 200_000
             if length > limit:
                 self.send_error(413, "Too Large", "파일이 너무 큽니다. 몇 개씩 나눠 올려 주세요.")
+                return
+            if not self._same_origin():
+                self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
+                return
+            if u.path == "/upload" and not sessions.get(self._sid()):
+                # 큰 파일은 로그인한 사람에게서만 받는다(읽기 전에 확인)
+                self.send_error(403, "Forbidden", "로그인이 끝났습니다. 다시 로그인한 뒤 올려 주세요.")
                 return
             raw = self.rfile.read(length)
             files = []
@@ -981,10 +1026,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     self.send_error(400)
                     return
             else:
-                form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8"), keep_blank_values=True).items()}
-            if not self._same_origin():
-                self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
-                return
+                form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items()}
             con = store.connect(db_path)
             try:
                 if u.path == "/login":
@@ -993,10 +1035,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     except ValueError as e:
                         self._send(view_login(str(e), demo=demo, next_=form.get("next", "")), 401)
                         return
-                    nxt = form.get("next") or "/"
-                    if not nxt.startswith("/") or nxt.startswith("//"):
-                        nxt = "/"
-                    self._redirect(nxt, cookie=f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict")
+                    self._redirect(safe_next(form.get("next")), cookie=f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict")
                     return
                 user = self._user(con)
                 if not user or form.get("token") != user["csrf"]:
@@ -1017,6 +1056,7 @@ def make_handler(db_path, sessions=None, demo=False):
                         if form.get("new") == form.get("old"):
                             raise ValueError("지금과 다른 비밀번호를 써 주세요")
                         accounts.set_password(con, user["id"], form.get("new", ""))
+                        sessions.drop_user(user["id"], keep=self._sid())   # 다른 곳에 열린 로그인은 끝낸다
                     except ValueError as e:
                         self._send(view_password(user, f"바꾸지 못했습니다: {e}"), 400)
                         return
@@ -1054,6 +1094,15 @@ def make_handler(db_path, sessions=None, demo=False):
                 self.send_error(404)
                 return
             msg, extra = "저장했습니다.", ""
+            try:
+                if path == "/opinion":
+                    int(form.get("year") or ""), int(form.get("semester") or "")
+            except ValueError:
+                self.send_error(400, "Bad Request", "학년도·학기가 잘못되었습니다.")
+                return
+            if path in ("/counsel/delete", "/counsel/restore") and not (form.get("id") or "").isdigit():
+                self.send_error(400, "Bad Request", "지울 기록을 찾지 못했습니다.")
+                return
             try:
                 if path == "/opinion":
                     kind, subject = form.get("kind", ""), form.get("subject") or None

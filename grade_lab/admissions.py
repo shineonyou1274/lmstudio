@@ -73,7 +73,8 @@ RULES = [
     G("한양대", "학생부종합", "면접형", [("전 모집단위", None)], f"{HY} 9쪽", "면접형"),
     G("부산대", "학생부교과", "교과우수전형", [
         ("경영학과", R(3, 7)), ("인문·사회·사범·경제통상 등", R(2, 5)),
-        ("자연과학·공과·간호 등", R(2, 5, must=("수학",))), ("의예·치의예·한의", R(3, 4, must=("수학",), note="의예과는 탐구 2과목 평균"))],
+        ("자연과학·공과·간호 등", R(2, 5, must=("수학",))), ("의예과", R(3, 4, must=("수학",), tam="avg2")),
+        ("치의예·한의", R(3, 4, must=("수학",)))],
       f"{PNU} 9쪽"),
     G("부산대", "학생부종합", "서류전형(신설)", [("인문·사회", R(2, 6)), ("자연(약학부 제외)", R(2, 6, must=("수학",)))], f"{PNU} 15쪽"),
     G("부산대", "학생부종합", "면접전형", [("치의예과 제외 전체", None)], f"{PNU} 16쪽", "학생부종합"),
@@ -106,8 +107,10 @@ def _pool(areas, rule):
     for a in rule["pool"]:
         if a == "탐구":
             g = [areas[x] for x in ("사회", "과학") if areas.get(x)]
-            if g:
-                out[a] = min(g) if rule["tam"] == "best1" else (sum(g) / len(g) if len(g) == 2 else None)
+            if rule["tam"] == "best1" and g:
+                out[a] = min(g)
+            elif rule["tam"] == "avg2" and len(g) == 2:     # 2과목 평균은 두 과목이 다 있어야 한다
+                out[a] = sum(g) / 2
         elif areas.get(a):
             out[a] = areas[a]
     return out

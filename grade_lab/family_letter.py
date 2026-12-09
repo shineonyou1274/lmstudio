@@ -88,6 +88,7 @@ CSS = """
   .paper{box-shadow:none;border-radius:0;margin:0;width:210mm;min-height:0}
   .paper [data-opt].off{display:none!important}
   .paper .note:empty::before{content:''}
+  .paper .psec:has(.note:empty){display:none!important}
 }
 """
 
@@ -111,11 +112,14 @@ def render(con, pf, o, fs, dg, user):
     slips = [s["area"] for s in dg["subjects"] if s["profile"].get("pattern") == "easy_loss"]
     deeps = [s["area"] for s in dg["subjects"] if s["profile"].get("pattern") == "hard_block"]
     # 한 줄 요약(학부모용): 순위 낱말 없이 흐름과 강점 중심
+    def trend(t):
+        return {"오르는 중": "오르는 중입니다", "내려가는 중": "조금 내려가는 중입니다", "꾸준함": "꾸준합니다"}.get(t, "")
+
     lead = []
     if o["overall"] is not None:
-        lead.append(f"내신은 전체 평균 {o['overall']:.2f}등급" + (f"으로 {o['naesin_trend']}입니다" if o["naesin_trend"] else "입니다"))
+        lead.append(f"내신은 전체 평균 {o['overall']:.2f}등급" + (f"으로 {trend(o['naesin_trend'])}" if o["naesin_trend"] else "입니다"))
     if o["last_mock"]:
-        lead.append(f"모의고사는 최근 평균 {o['last_mock']['avg']:.1f}등급" + (f"으로 {o['mock_trend']}입니다" if o["mock_trend"] else "입니다"))
+        lead.append(f"모의고사는 최근 평균 {o['last_mock']['avg']:.1f}등급" + (f"으로 {trend(o['mock_trend'])}" if o["mock_trend"] else "입니다"))
     if o["good"]:
         lead.append(f"특히 {'·'.join(r['area'] for r in o['good'])}에서 강점을 보입니다")
     lead_txt = ". ".join(lead) + "." if lead else "이번 학기 성적을 정리해 드립니다."
@@ -133,7 +137,8 @@ def render(con, pf, o, fs, dg, user):
         tries.append(f"{'·'.join(slips[:3])}{' 등' if len(slips) > 3 else ''}에서 쉬운 문제를 놓치는 일이 있습니다. 실수인지 함께 확인해 볼 필요가 있습니다.")
     if deeps:
         tries.append(f"{'·'.join(deeps[:3])}{' 등' if len(deeps) > 3 else ''}의 어려운 문제에서 막히는 편입니다.")
-    hr = [h for h in records.latest_opinions(con, pf["uid"]) if h["kind"] == "담임"]
+    # 담임 의견: 올해(학생의 지금 학년도) 저장된 담임 의견 중 가장 최근 것
+    hr = [h for h in records.latest_opinions(con, pf["uid"]) if h["kind"] == "담임" and h["year"] == cur["year"]]
     op_text = hr[-1]["text"] if hr else ""
     tips = _home_tips(o, slips, deeps)
     sec = lambda k, title, body: f"<div class='psec' data-opt='{k}'><h5>{title}</h5>{body}</div>"  # noqa: E731
@@ -145,7 +150,10 @@ def render(con, pf, o, fs, dg, user):
         groups[k] = (groups.get(k, (i, i))[0], i)
     m_chart = overview_html.line_chart("모의고사 평균 등급", "9등급제 · 국·수·영·탐구 평균", [f"{m['month']}월" for m in o["mocks"]],
                                        [m["avg"] for m in o["mocks"]], 1, 9, "m", groups, missing="결시", W=420, H=150)
-    teacher = user["name"] if any(a["kind"] == "담임" for a in user["assignments"]) else ""
+    # 담임 이름: 그 학생의 올해 반 담임으로 배정된 선생님(통신문을 연 사람이 아니라)
+    t = con.execute("SELECT u.name FROM assignments a JOIN users u ON u.id=a.user_id WHERE a.kind='담임' AND a.school_year=? "
+                    "AND a.grade=? AND a.class=? AND u.active=1 ORDER BY a.id LIMIT 1", (cur["year"], cur["grade"], cur["class"])).fetchone()
+    teacher = t[0] if t else ""
     paper = (
         "<div class='paper' id='paper'>"
         f"<div class='ptop'><div><div class='k'>가정 통신문 · 학업 성장</div><h4>{E(pf['name'])} 학생</h4></div>"
@@ -168,9 +176,13 @@ def render(con, pf, o, fs, dg, user):
         + "<div class='foot'><span>모의고사는 전국연합학력평가, 내신은 학교 성적 자료로 계산 · 학생 본인 자료만 담음</span>"
           "<span data-opt='sign' class='sign'>학부모 확인 <span>&nbsp;</span> (서명)</span></div></div>")
     opts = "".join(f"<label><input type='checkbox' data-k='{k}'{' checked' if on else ''}> {E(t)}</label>" for k, t, on in OPTIONS)
-    script = ("<script>(function(){const box=[...document.querySelectorAll('.opts input')];"
+    # 내용이 많아 A4(약 1120px)를 넘으면 글자·그래프를 함께 조금 줄여 한 장에 맞춘다(인쇄 직전에도 다시 맞춤)
+    script = ("<script>(function(){const box=[...document.querySelectorAll('.opts input')];const P=document.getElementById('paper');"
+              "function fit(){P.style.zoom='';P.style.minHeight='0';const h=P.scrollHeight;P.style.minHeight='';"
+              "P.style.zoom=h>1110?String(Math.max(0.78,1110/h)):'';}"
               "function sync(){box.forEach(b=>document.querySelectorAll(`[data-opt='${b.dataset.k}']`).forEach(s=>{s.classList.toggle('off',!b.checked);"
-              "s.style.display=b.checked?'':'none';}));}box.forEach(b=>b.addEventListener('change',sync));sync();})();</script>")
+              "s.style.display=b.checked?'':'none';}));fit();}box.forEach(b=>b.addEventListener('change',sync));"
+              "P.addEventListener('input',fit);window.addEventListener('beforeprint',fit);sync();})();</script>")
     return (f"<div class='noprint'><h1>가정 통신문</h1><p class='sub'>넣을 내용을 고른 뒤 <b>Ctrl+P</b>(인쇄)로 종이나 PDF로 뽑으세요. "
             "인쇄 창에서 '배경 그래픽'을 켜면 색이 나옵니다. 담임 의견은 아래 종이에서 바로 고칠 수 있습니다(저장되지는 않습니다).</p></div>"
             f"<div class='rep'><aside class='card opts-col'><b>넣을 내용</b><div class='opts' style='margin-top:6px'>{opts}</div>"

@@ -61,15 +61,16 @@ def spark(vals, w=92, h=26):
             f"<circle cx='{X(li):.1f}' cy='{Y(lv):.1f}' r='3' fill='var(--navy)'/></svg>")
 
 
-def collect(con, y, g, c, counsel_ok):
+def collect(con, y, g, c, can_counsel):
+    """can_counsel: 이 선생님이 상담 기록을 볼 수 있는 학생 uid 모음."""
     members = insights.class_members(con, y, g, c)
     cache = diagnosis.ExamCache(con)
     ncache = naesin_view.NaesinCache(con)
-    due = {d["uid"]: d for d in records.due_followups(con, [m["uid"] for m in members], within_days=3)} if counsel_ok else {}
+    due = {d["uid"]: d for d in records.due_followups(con, [m["uid"] for m in members if m["uid"] in can_counsel], within_days=3)}
     out = []
     for m in members:
         all_ex = insights.student_exams(con, m["uid"])
-        ex = [e for e in all_ex if e["year"] == y]
+        ex = [e for e in all_ex if e["year"] == y and e["grade"] == g]
         last = ex[-1] if ex else None
         prev = ex[-2] if len(ex) > 1 else None
         grades, delta = {}, {}

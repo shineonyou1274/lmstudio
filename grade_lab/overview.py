@@ -71,7 +71,8 @@ def mock_row(e):
     if tp:
         p.append(sum(tp) / len(tp))
     return {"label": e["label"], "exam_id": e["exam_id"], "school_grade": e["grade"], "month": e["month"],
-            "avg": sum(g) / len(g) if g else None, "pct": sum(p) / len(p) if len(p) == 3 else None,
+            # 평균은 국·수·영·탐구 넷이 다 있을 때만(한 과목 결시면 세 과목 평균이 되어 좋아 보이는 일을 막는다)
+            "avg": sum(g) / 4 if len(g) == 4 else None, "pct": sum(p) / len(p) if len(p) == 3 else None,
             "areas": {a: A.get(a) for a in AREAS}}
 
 

@@ -91,9 +91,11 @@ def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
             rel = n[len(top):]
             if not rel or n.endswith("/"):
                 continue
-            if ".." in Path(rel).parts or Path(rel).is_absolute():
-                raise RuntimeError("받은 파일에 이상한 경로가 있어 멈췄습니다.")
             dst = tmp / rel
+            # '..', 절대 경로, 윈도 드라이브(C:x) 등으로 임시 폴더 밖에 쓰지 못하게
+            if ".." in Path(rel).parts or Path(rel).is_absolute() or ":" in rel or "\\" in rel \
+                    or not dst.resolve().is_relative_to(tmp.resolve()):
+                raise RuntimeError("받은 파일에 이상한 경로가 있어 멈췄습니다.")
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(zf.read(n))
         # 파이썬 파일이 모두 문법에 맞는지 먼저 확인
@@ -126,10 +128,22 @@ def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
                 b = backup / rel
                 b.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(cur, b)
-        for rel in changed:
-            cur = root / rel
-            cur.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(tmp / rel, cur)
+        done = []
+        try:
+            for rel in changed:
+                cur = root / rel
+                cur.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(tmp / rel, cur)
+                done.append(rel)
+        except OSError as e:
+            # 중간에 실패하면 바꾼 파일을 되돌린다(옛 파일과 새 파일이 섞이지 않게)
+            for rel in done:
+                b = backup / rel
+                if b.exists():
+                    shutil.copy2(b, root / rel)
+                else:
+                    (root / rel).unlink(missing_ok=True)
+            raise RuntimeError(f"파일을 바꾸다 멈춰서 원래대로 되돌렸습니다: {e}") from e
     (root / "grade_lab" / "VERSION.txt").write_text(ver, encoding="utf-8")
     with (root / "grade_lab" / "update_log.txt").open("a", encoding="utf-8") as f:
         f.write(f"{datetime.now():%Y-%m-%d %H:%M} {ver[:7]} 파일 {len(changed)}개 바꿈\n")

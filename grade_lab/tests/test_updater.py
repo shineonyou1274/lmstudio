@@ -62,6 +62,8 @@ class Update(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             updater.apply(make_zip(dict(BASE, **{"../evil.py": "x = 1\n"})), self.root)
         self.assertFalse((self.root.parent / "evil.py").exists())
+        with self.assertRaises(RuntimeError):
+            updater.apply(make_zip(dict(BASE, **{"C:evil.py": "x = 1\n"})), self.root)   # 윈도 드라이브 경로
 
     def test_download_errors_are_korean(self):
         def no_access(req, timeout):

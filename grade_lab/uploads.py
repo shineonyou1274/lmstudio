@@ -61,9 +61,27 @@ def exam_name(exam_id: str | None) -> str:
     return exam_id
 
 
+_leftover: list[Path] = []
+
+
+def _sweep(db_path):
+    """지난번에 못 지운 임시 파일과, 하루가 지난 임시 파일을 지운다."""
+    import time
+    d = _tmp_dir(db_path)
+    for p in list(_leftover) + [p for p in d.glob("*") if time.time() - p.stat().st_mtime > 3600]:
+        try:
+            p.unlink()
+            if p in _leftover:
+                _leftover.remove(p)
+        except OSError:
+            pass
+
+
 def handle(con, db_path, user, fields, files) -> list[dict]:
     """파일마다 결과: {name, ok, title, lines:[], held:[], problems:[]}."""
-    replace = fields.get("replace") == "1"
+    # 이미 저장된 성적을 새 파일로 바꾸는 일은 관리자만(학교 전체 성적을 덮어쓸 수 있으므로)
+    replace = fields.get("replace") == "1" and bool(user["is_admin"])
+    _sweep(db_path)
     out = []
     for fname, data in files:
         ext = Path(fname).suffix.lower()
@@ -106,11 +124,15 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
             r["problems"] = list(rep["file_problems"])
             r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
             accounts.log(con, user["id"], "upload", detail=f"{r['title']}: {fname} · {r['summary']}")
-        except Exception as e:  # 읽다가 깨진 파일 등: 화면에 이유를 보여 주고 다른 파일은 계속
-            r["problems"].append(f"파일을 읽지 못했습니다: {e}")
+        except Exception as e:  # 읽다가 깨진 파일 등: 반쯤 저장된 것은 되돌리고, 이유를 보여 주고, 다른 파일은 계속
+            con.rollback()
+            r["ok"] = False
+            r["problems"].append(f"파일을 읽지 못해 이 파일은 하나도 저장하지 않았습니다: {e}")
         finally:
             try:
                 tmp.unlink()
             except FileNotFoundError:
                 pass
+            except OSError:      # 윈도에서 백신 등이 잠깐 잡고 있으면: 화면 처리는 계속하고 나중에 지운다
+                _leftover.append(tmp)
     return out
