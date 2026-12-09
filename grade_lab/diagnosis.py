@@ -156,9 +156,9 @@ SUB_ASK = {
 }
 
 PATTERN_TEXT = {
-    "easy_loss": ("쉬운(A·B) 문항 정답률이 같은 점수대보다", "실수로 점수를 잃는 경향인지 확인", "틀린 쉬운 문항",
+    "easy_loss": ("쉬운 문제를 점수가 비슷한 학생들보다 자주 놓침", "실수로 점수를 잃는 경향인지 확인", "틀린 쉬운 문항",
                   "답을 보지 않고 다시 풀게 해 보세요. 다시 풀어 맞히면 실수(문제 읽기·검토 습관), 다시 풀어도 못 풀면 개념 부족으로 나눌 수 있어요."),
-    "hard_block": ("어려운(D·E) 문항 정답률이 같은 점수대보다", "심화 개념·응용에서 막히는 경향인지 확인", "틀린 어려운 문항",
+    "hard_block": ("어려운 문제에서 점수가 비슷한 학생들보다 많이 막힘", "심화 개념·응용에서 막히는 경향인지 확인", "틀린 어려운 문항",
                    "하나를 함께 풀며 어디서 멈추는지 보세요. 개념을 모르는지, 알지만 적용을 못 하는지, 풀이 중간에 계산·해석이 틀리는지 나눌 수 있어요."),
 }
 
@@ -174,12 +174,12 @@ def _pattern_sentences(patterns, out):
             gaps = [abs(g) for _, g, _, _ in hits]
             names = "·".join(a for a, _, _, _ in hits)
             out["facts"].append({"area": hits[0][0], "tone": "down",
-                                 "text": f"여러 과목({names})에서 {lead} {min(gaps):.0f}~{max(gaps):.0f}%p 낮음 (최근 3회) — {check}"})
+                                 "text": f"여러 과목({names})에서 {lead} (정답률 {min(gaps):.0f}~{max(gaps):.0f}%p 낮음, 최근 3회) — {check}"})
             out["questions"].append({"area": "", "text": f"{items_word}을(를) {how}" if key == "easy_loss" else f"{items_word} {how}",
                                      "lines": [f"{a} {nos_text(n)}" for a, _, _, n in hits]})
         else:
             for area, gap, span, nos in hits:
-                out["facts"].append({"area": area, "tone": "down", "text": f"{area} {lead} {abs(gap):.0f}%p 낮음 ({span}) — {check}"})
+                out["facts"].append({"area": area, "tone": "down", "text": f"{area}: {lead} (정답률 {abs(gap):.0f}%p 낮음, {span}) — {check}"})
                 out["questions"].append({"area": area, "text": f"{area}: {items_word}{nos_text(nos)}을 {how}" if key == "easy_loss"
                                          else f"{area}: {items_word}{nos_text(nos)} {how}"})
 
@@ -219,7 +219,7 @@ def diagnose(con, uid, exams_, cache: ExamCache | None = None) -> dict:
             weak_lines.append(f"{area} {name}: {SUB_ASK.get(name, '이 영역 문제를 풀 때 어떤 점이 어려운지')}")
         for mean, name, n, high, p in strong:
             text = (f"{area} {name} {p['got']:g}/{p['max']:g}점 (전국 평균 {p['national']:g}점보다 높음)" if n == 1
-                    else f"{area} {name}: 최근 {n}회 모두 전국 평균보다 높음 (배점 대비 평균 {mean:.0f}%p)")
+                    else f"{area} {name}: 최근 {n}회 모두 전국 평균보다 높음 (배점의 평균 {mean:.0f}%만큼)")
             out["facts"].append({"area": area, "tone": "up", "text": text})
         out["subjects"].append({"subject": subject, "area": area, "profile": prof, "sub_labels": labels,
                                 "sub_rows": rows, "weak": [w[1] for w in weak], "strong": [s[1] for s in strong]})

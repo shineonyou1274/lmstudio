@@ -17,11 +17,12 @@ from overview_html import g_cell
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 
 CSS = """
-.ckpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-top:16px}
-.ckpis .kpi.alert .v{color:var(--rose)}
+.ckpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:16px}
+.ckpis .kpi .v{font-size:30px}
+.ckpis .kpi.alert .v{color:var(--warn)}
 .cgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:14px;align-items:start}
 @media (max-width:960px){.cgrid{grid-template-columns:1fr}}
-.hm{display:grid;grid-template-columns:minmax(118px,1.5fr) repeat(6,minmax(38px,.55fr)) 8px minmax(44px,.55fr) 84px 70px;
+.hm{display:grid;grid-template-columns:minmax(118px,1.5fr) repeat(6,minmax(38px,.55fr)) 8px minmax(44px,.55fr) 86px 84px;
   gap:3px;align-items:center;min-width:700px}
 .hm .h{font-size:11px;font-weight:600;color:var(--muted);text-align:center;padding-bottom:4px}
 .hm .h.l{text-align:left}
@@ -33,12 +34,13 @@ CSS = """
 .hm .cl i{position:absolute;right:3px;top:1px;font-style:normal;font-size:9px;font-weight:700}
 .hm .cl.na{background:var(--sunk);color:var(--muted);font-weight:400}
 .chip{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
-.chip.slip{background:var(--rose-soft);color:var(--rose-ink)} .chip.deep{background:var(--navy-soft);color:var(--navy)}
+.chip.slip{background:var(--warn-soft);color:var(--warn-ink)} .chip.deep{background:var(--sunk);color:var(--ink-2);border:1px solid var(--line)}
 .chip.calm{color:var(--muted)}
+.flow{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .prio{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .prio a{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:9px;border-radius:12px;color:inherit;text-decoration:none}
 .prio a:hover{background:var(--sunk)}
-.prio .rk{font-family:"Noto Serif KR","Batang",serif;font-weight:700;font-size:20px;color:var(--rose);line-height:1}
+.prio .rk{font-family:"Noto Serif KR","Batang",serif;font-weight:700;font-size:20px;color:var(--ink-2);line-height:1}
 .prio p{margin:2px 0 0;font-size:12.5px;color:var(--ink-2)}
 .sortbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}
 .sortbar a{padding:4px 10px;border-radius:99px;border:1px solid var(--line);text-decoration:none;color:var(--ink-2)}
@@ -46,19 +48,15 @@ CSS = """
 """
 
 
-def spark(vals, w=92, h=26):
-    pts = [(i, v) for i, v in enumerate(vals) if v is not None]
-    if len(pts) < 2:
-        return ""
-    n = len(vals)
-    X = lambda i: 3 + (w - 6) * i / max(1, n - 1)  # noqa: E731
-    Y = lambda g: 3 + (h - 6) * (g - 1) / 8  # noqa: E731
-    d = "".join(f"{'L' if k else 'M'}{X(i):.1f},{Y(v):.1f}" for k, (i, v) in enumerate(pts))
-    li, lv = pts[-1]
-    return (f"<svg viewBox='0 0 {w} {h}' style='width:{w}px;max-width:100%' aria-hidden='true'>"
-            f"<line x1='0' x2='{w}' y1='{Y(5):.1f}' y2='{Y(5):.1f}' stroke='var(--grid)'/>"
-            f"<path d='{d}' fill='none' stroke='var(--navy)' stroke-width='1.6' stroke-linejoin='round'/>"
-            f"<circle cx='{X(li):.1f}' cy='{Y(lv):.1f}' r='3' fill='var(--navy)'/></svg>")
+def flow(vals):
+    """모의 평균 등급: 처음 → 지금(0.3등급 넘게 좋아지면 초록, 나빠지면 주황)."""
+    v = [x for x in vals if x is not None]
+    if len(v) < 2:
+        return "<span class='na'>—</span>"
+    d = v[0] - v[-1]
+    cls = "up" if d > 0.3 else ("down" if d < -0.3 else "na")
+    return (f"<span class='flow' title='모의 평균 등급(국·수·영·탐구) 첫 회차 → 최근 회차'>{v[0]:.1f}"
+            f"<span class='na'> → </span><b class='{cls}'>{v[-1]:.1f}</b></span>")
 
 
 def collect(con, y, g, c, can_counsel):
@@ -116,10 +114,11 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
         kp.insert(2, ("상담 확인일이 3일 안·지남", sum(1 for r in rows if r["followup"]), "명", "alert"))
     naes = [r["naesin"] for r in rows if r["naesin"] is not None]
     mocks = [r["mock_now"] for r in rows if r["mock_now"] is not None]
-    kp.append(("반 평균 · 내신 / 모의",
-               f"{statistics.mean(naes):.2f} / {statistics.mean(mocks):.2f}" if naes and mocks else "—", "", ""))
+    # 내신(5등급)과 모의(9등급)는 잣대가 달라 한 칸에 섞지 않는다
+    kp.append(("반 평균 내신 · 최근 학기", f"{statistics.mean(naes):.2f}" if naes else "—", "등급", "n"))
+    kp.append(("반 평균 모의 · 최근 회차", f"{statistics.mean(mocks):.1f}" if mocks else "—", "등급", "m"))
     kpis = "<div class='ckpis'>" + "".join(
-        f"<div class='kpi {k}'><div class='t'>{E(t)}</div><div class='v' style='font-size:{26 if '/' in str(v) else 34}px'>{v}<small>{u}</small></div></div>"
+        f"<div class='kpi {k if (k != 'alert' or (isinstance(v, int) and v > 0)) else ''}'><div class='t'>{E(t)}</div><div class='v'>{v}<small>{u}</small></div></div>"
         for t, v, u, k in kp) + "</div>"
     key = {"prio": lambda r: -r["prio"], "no": lambda r: r["m"]["number"],
            "naesin": lambda r: (r["naesin"] is None, r["naesin"] or 0),
@@ -129,7 +128,7 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
     sorts = "".join(f"<a class='{'on' if s == (sort or 'prio') else ''}' href='{base}&sort={s}'>{t}</a>"
                     for s, t in (("prio", "살펴볼 순서"), ("no", "번호 순"), ("naesin", "내신 순"), ("mock", "모의 순")))
     h = ("<div class='h l'>학생</div>" + "".join(f"<div class='h'>{SHORT[a]}</div>" for a in insights.AREAS)
-         + "<div></div><div class='h'>내신</div><div class='h'>모의 평균 흐름</div><div class='h'>문항 경향</div>")
+         + "<div></div><div class='h'>내신</div><div class='h'>모의 처음→지금</div><div class='h'>문항 경향</div>")
     for r in rs:
         m = r["m"]
         cells = ""
@@ -138,22 +137,23 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
             if gv is None:
                 cells += "<div class='cl na'>—</div>"
                 continue
-            mark = (f"<i style='color:{'var(--gt-dark)' if gv <= 4 else 'var(--navy)'}'>▲</i>" if d and d >= 1
-                    else ("<i style='color:var(--rose)'>▼</i>" if d is not None and d <= -2 else ""))
+            mark = (f"<i style='color:{'var(--gt-dark)' if gv <= 4 else 'var(--good)'}'>▲</i>" if d and d >= 1
+                    else ("<i style='color:var(--warn)'>▼</i>" if d is not None and d <= -2 else ""))
             tip = f"{a} {gv}등급" + (f" (지난 시험 {gv + d}등급)" if d is not None else "")
             cells += f"<div class='cl' style='{g_cell(gv, 'm')}' title='{E(tip)}'>{gv}{mark}</div>"
         nv = r["naesin"]
         ncell = (f"<div class='cl' style='{g_cell(nv, 'n')}' title='{E(r['naesin_label'])} 내신 평균 {nv:.2f}'>{nv:.1f}</div>"
                  if nv is not None else "<div class='cl na'>—</div>")
-        chip = (f"<span class='chip slip' title='쉬운 문항을 같은 점수대보다 자주 놓침: {E('·'.join(r['slips']))}'>실수 {len(r['slips'])}</span>" if r["slips"] else
-                f"<span class='chip deep' title='어려운 문항에서 같은 점수대보다 막힘: {E('·'.join(r['deeps']))}'>심화 {len(r['deeps'])}</span>" if r["deeps"]
+        chip = (f"<span class='chip slip' title='쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목: {E('·'.join(r['slips']))}'>실수 {len(r['slips'])}과목</span>" if r["slips"] else
+                f"<span class='chip deep' title='어려운 문제에서 점수가 비슷한 학생들보다 막히는 과목: {E('·'.join(r['deeps']))}'>심화 {len(r['deeps'])}과목</span>" if r["deeps"]
                 else "<span class='chip calm'>—</span>")
         flag = " <span class='chip slip' style='padding:1px 6px'>확인일</span>" if r["followup"] else ""
         h += (f"<a class='row' href='/student?uid={E(m['uid'])}'><div class='nm'>{m['number']}. {E(m['name'])}{flag}</div>{cells}<div></div>"
-              f"{ncell}<div title='모의 평균 등급 흐름'>{spark(r['mavg'])}</div><div>{chip}</div></a>")
+              f"{ncell}<div>{flow(r['mavg'])}</div><div>{chip}</div></a>")
     ramp = ("<div class='ramp'>모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 · 내신 1" + "".join(f"<span style='background:var(--r{k})'></span>" for k in range(1, 6))
-            + "5등급 · ▲ 지난 시험보다 오름 · ▼ 2등급 이상 내림 · 실수 = 쉬운 문항 놓치는 과목 수, 심화 = 어려운 문항 막히는 과목 수</div>")
+            + "5등급 · 색이 진할수록 좋은 등급 · ▲ 지난 시험보다 오름 · ▼ 2등급 이상 내림<br>"
+            "실수 n과목 = 쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목 수 · 심화 n과목 = 어려운 문제에서 막히는 과목 수</div>")
     top = [r for r in sorted(rows, key=lambda r: -r["prio"]) if r["prio"] > 0][:6]
     pr = ""
     for k, r in enumerate(top, 1):

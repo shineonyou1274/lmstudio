@@ -72,12 +72,12 @@ h2{font-family:"Noto Serif KR","Batang",serif;font-size:21px;margin:32px 0 6px}h
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-weight:600;font-size:12px}td.l,th.l{text-align:left}tr:last-child td{border-bottom:0}
-.up{color:var(--s1);font-weight:700}.down{color:var(--accent);font-weight:700}.na{color:var(--muted)}
+.up{color:var(--good,#2f7d5b);font-weight:700}.down{color:var(--warn,#b4530a);font-weight:700}.na{color:var(--muted)}
 .facts{list-style:none;padding:0;margin:0}.facts li{padding:8px 12px;border-radius:10px;margin:6px 0;font-size:14px}
-.facts li.down{background:var(--tag);color:var(--tag-ink);font-weight:400}.facts li.up{background:var(--up-bg);color:var(--ink);font-weight:400}
+.facts li.down{background:var(--warn-soft);color:var(--warn-ink);font-weight:400}.facts li.up{background:var(--good-soft);color:var(--ink);font-weight:400}
 .facts li.info{background:transparent;border:1px solid var(--line);color:var(--ink-2)}
 .facts li b{font-weight:700;margin-right:6px}
-.pill{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;background:var(--tag);color:var(--tag-ink);font-weight:700}
+.pill{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;background:var(--warn-soft);color:var(--warn-ink);font-weight:700}
 .classlist{display:flex;flex-wrap:wrap;gap:10px}.classlist a{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-decoration:none;color:var(--ink);min-width:150px}
 .classlist a span{display:block;color:var(--muted);font-size:12px}
 svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--muted);font-size:10px;font-family:inherit}
@@ -97,19 +97,54 @@ form label{display:block;font-size:12px;color:var(--muted);margin:6px 0}
 """
 
 
+# 위쪽 띠·관리 버튼·휴대폰 배치
+PHONE_CSS = """
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 20px}
+.top .brand{font-family:"Noto Serif KR","Batang",serif;font-size:19px;font-weight:700;color:var(--ink);text-decoration:none}
+.nav{display:flex;gap:4px;flex-wrap:wrap}
+.nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:600;padding:6px 10px;border-radius:8px}
+.nav a:hover{background:var(--sunk);color:var(--ink)}
+.me{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted)}
+.me a,.me .linkbtn{color:var(--muted);font-size:13px;padding:0;text-decoration:none}
+.me a:hover,.me .linkbtn:hover{color:var(--ink);text-decoration:underline}
+.foot-note{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.btn.danger,.linkbtn.danger{background:transparent;color:#b42318;border:1px solid #e9a8a1;border-radius:8px;padding:3px 9px;text-decoration:none;font-size:12.5px}
+.btn.soft{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.scrollhint{position:relative}
+@media (max-width:640px){
+  .top{gap:8px;padding:8px 14px}.me span{display:none}.nav a{padding:5px 7px;font-size:13px}
+  .wrap{padding-top:14px}
+  .kpis,.ckpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .kpi{padding:10px 12px}.kpi .v{font-size:24px!important}.kpi .t{font-size:11px}.kpi .c{font-size:11px}
+  .verdict{font-size:15px;padding:14px}.verdict b{font-size:18px}
+  .mx td.area{position:sticky;left:0;background:var(--surface);z-index:1}
+  .card[style*='overflow-x:auto'],.cgrid .card>div[style*='overflow-x:auto']{
+    background:linear-gradient(to left,rgba(0,0,0,.06),transparent 18px) right/18px 100% no-repeat,var(--surface)}
+  .hm .nm{position:sticky;left:0;background:var(--surface);z-index:1}
+  .tabbar button,.univbar button{padding:7px 10px;font-size:13.5px}
+  h1{font-size:28px}
+}
+"""
+
+
 def page(title, body, crumb="", user=None):
-    where = "🔒 학교 안에서만 열립니다" if SHARED else "🔒 이 컴퓨터 안에서만 열립니다"
-    who = ""
+    where = "학교 안에서만 열립니다" if SHARED else "이 컴퓨터 안에서만 열립니다"
+    nav = me = ""
     if user:
-        who = (f"<span>{E(user['name'])} 선생님</span> · " + ("<a href='/upload'><b>자료 올리기</b></a> · " if uploads.can_upload(user) else "")
-               + ("<a href='/admin'>관리자</a> · " if user["is_admin"] else "")
-               + "<a href='/password'>비밀번호 바꾸기</a> · "
-               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
-               "<button class='linkbtn' type='submit' style='padding:0'>로그아웃</button></form> · ")
+        links = [("/", "반 고르기")]
+        if uploads.can_upload(user):
+            links.append(("/upload", "자료 올리기"))
+        if user["is_admin"]:
+            links.append(("/admin", "관리자"))
+        nav = "<nav class='nav'>" + "".join(f"<a href='{h}'>{t}</a>" for h, t in links) + "</nav>"
+        me = (f"<div class='me'><span>{E(user['name'])} 선생님</span><a href='/password'>비밀번호</a>"
+              f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
+              "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}</style></head><body>
-<div class="top"><div><span class="k">성적 상담</span><b>성적 상담실</b></div><small>{who}{where} · 인터넷으로 보내지 않습니다</small></div>
-<div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}</div></body></html>"""
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{PHONE_CSS}</style></head><body>
+<div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
+<div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
+<footer class="foot-note noprint">🔒 {where} · 학생 자료는 인터넷으로 보내지 않습니다 · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
 
 
 # ---------- 차트 ----------
@@ -174,7 +209,7 @@ def difficulty_svg(prof):
                  f'<line x1="{X(0)}" x2="{X(100)}" y1="{y}" y2="{y}" stroke="var(--line)"/>')
         if r["me"] is None:
             continue
-        s.append(f'<line x1="{X(r["peer"])}" x2="{X(r["peer"])}" y1="{y - 7}" y2="{y + 7}" stroke="var(--s2)" stroke-width="2.5">'
+        s.append(f'<line x1="{X(r["peer"])}" x2="{X(r["peer"])}" y1="{y - 7}" y2="{y + 7}" stroke="var(--ink-2)" stroke-width="2.5">'
                  f'<title>같은 점수대 {r["peer"]:.0f}%</title></line>'
                  f'<circle cx="{X(r["me"])}" cy="{y}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="1.5"><title>이 학생 {r["me"]:.0f}%</title></circle>'
                  f'<text x="{W}" y="{y + 3}" text-anchor="end" style="fill:var(--ink);font-weight:700">{r["me"]:.0f}'
@@ -190,8 +225,12 @@ def diag_card(sd):
     span = f"최근 {len(prof['exams'])}회 · 같은 점수대 평균 {prof['peers']}명과 비교" if prof["exams"] else "비교할 같은 점수대 학생이 부족함"
     gaps = ""
     if prof["easy_gap"] is not None and prof["hard_gap"] is not None:
-        sign = lambda v: f"{v:+.0f}%p"  # noqa: E731
-        gaps = f"<p class='sub' style='margin:4px 0 0'>같은 점수대와 차이: 쉬운(A·B) {sign(prof['easy_gap'])} · 어려운(D·E) {sign(prof['hard_gap'])}</p>"
+        def say(v, what):
+            if abs(v) < 5:
+                return f"{what} 문제는 비슷하게 맞힘"
+            return f"{what} 문제를 {abs(v):.0f}%p {'덜' if v < 0 else '더'} 맞힘"
+        gaps = (f"<p class='sub' style='margin:4px 0 0'>점수가 비슷한 학생들과 견주면: {say(prof['easy_gap'], '쉬운')} · "
+                f"{say(prof['hard_gap'], '어려운')}</p>")
     sub = ""
     if sd["sub_rows"]:
         head = "".join(f"<th>{E(l)}</th>" for l in sd["sub_labels"])
@@ -209,7 +248,7 @@ def diag_card(sd):
         sub = f"<div style='overflow-x:auto;margin-top:10px'><table style='font-size:13px'><tr><th class='l'>세부영역</th>{head}</tr>{body}</table></div>"
     title = sd["subject"] if sd["subject"] == sd["area"] else f"{sd['area']}탐구"
     return (f"<div class='card'><b>{E(title)}</b><p class='sub' style='margin:0'>{E(span)}</p>{badge}"
-            f"<p class='sub' style='margin:8px 0 2px'>난이도별 정답률 (● 이 학생 / ┃ 같은 점수대 · 오른쪽 숫자 = 이 학생 / 같은 점수대)</p>"
+            f"<p class='sub' style='margin:8px 0 2px'>난이도별 정답률 (● 이 학생 / ┃ 점수가 비슷한 학생들 · 오른쪽 숫자 = 이 학생 / 비슷한 학생들)</p>"
             f"{difficulty_svg(prof)}{gaps}{sub}</div>")
 
 
@@ -532,16 +571,16 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
             f"{overview_html.render(ov)}"
             + tabs_html([
-                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov))),
                 ("prep", "상담 준비",
                  "<h3>눈에 띄는 점</h3><p class='sub'>자료로 확인되는 사실만 적었습니다. 원인은 자료로 알 수 없습니다.</p>"
                  f"<div class='card'><ul class='facts'>{flist}</ul></div>"
                  "<h3 style='margin-top:20px'>상담 때 확인할 것</h3><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
                  f"<div class='card'><ul class='facts'>{qlist}</ul></div>"),
+                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov))),
                 ("diag", "과목별 진단",
-                 "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(분홍 눈금)을 비교합니다. "
+                 "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
-                 "<b>세부영역</b>: 최근 3회 전국 평균과 비교(분홍 = 배점의 15% 이상 낮음, 파랑 = 15% 이상 높음).</p>"
+                 "<b>세부영역</b>: 최근 3회 전국 평균과 비교(주황 = 배점의 15% 이상 낮음, 초록 = 15% 이상 높음).</p>"
                  f"<div class='grid'>{diag_html or '<div class=placeholder>문항 자료 없음</div>'}</div>"),
                 ("mock", "모의고사",
                  "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 같은 학년 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가입니다.</p>"
@@ -549,7 +588,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
                 ("naesin", "내신 상세", naesin_html(con, uid, ex)),
                 ("records", "의견 · 상담", records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)),
-            ], open_="records" if (msg or edit_id or draft or term or as_role) else "adm"))
+            ], open_="records" if (msg or edit_id or draft or term or as_role) else "prep"))
     if user["is_admin"]:
         body += f"<p class='sub' style='margin-top:24px'><a href='/admin/audit?uid={quote(uid)}'>이 학생 카드를 누가 열었는지 보기</a></p>"
     cls_link = (f"<a href='/class?y={cur['year']}&g={cur['grade']}&c={cur['class']}'>{cur['grade']}학년 {cur['class']}반</a>"
@@ -600,15 +639,16 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
                    f"<label>과목(교과만)<input type='text' name='subject'></label>"
                    f"<label>&nbsp;<button class='btn' type='submit'>더하기</button></label></form></details>")
 
-        def act(path, label, extra="", ask=""):
+        def act(path, label, extra="", ask="", danger=False):
             cf = f" class='confirm' data-msg='{E(ask)}'" if ask else ""
             return (f"<form method='post' action='{path}' style='display:inline'{cf}>{tok}<input type='hidden' name='user_id' value='{u['id']}'>"
-                    f"{extra}<button class='linkbtn' type='submit'>{label}</button></form>")
+                    f"{extra}<button class='linkbtn{' danger' if danger else ''}' type='submit'>{label}</button></form> ")
         acts = (act("/admin/reset", "임시 비밀번호")
                 + act("/admin/active", "풀기" if not u["active"] else "막기", f"<input type='hidden' name='on' value='{0 if u['active'] else 1}'>",
-                      "" if not u["active"] else f"{u['name']} 선생님 계정을 막을까요? 바로 로그아웃됩니다.")
+                      "" if not u["active"] else f"{u['name']} 선생님 계정을 막을까요? 바로 로그아웃됩니다.", danger=bool(u["active"]))
                 + act("/admin/admin", "관리자 해제" if u["is_admin"] else "관리자로", f"<input type='hidden' name='on' value='{0 if u['is_admin'] else 1}'>",
-                      f"{u['name']} 선생님을 " + ("관리자에서 해제할까요?" if u["is_admin"] else "관리자로 지정할까요? 계정 관리와 상담 기록 열람 권한이 생깁니다."))
+                      f"{u['name']} 선생님을 " + ("관리자에서 해제할까요?" if u["is_admin"] else "관리자로 지정할까요? 계정 관리와 상담 기록 열람 권한이 생깁니다."),
+                      danger=bool(u["is_admin"]))
                 + f" <a href='/admin/audit?user_id={u['id']}' style='font-size:13px;padding-left:6px'>기록</a>")
         state = ("<span class='pill'>막힘</span> " if not u["active"] else "") + ("<b>관리자</b> " if u["is_admin"] else "") + \
                 ("<span class='na'>첫 로그인 전</span>" if u["must_change"] else "")
@@ -632,9 +672,9 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
             "<div style='margin-top:8px'><button class='btn' type='submit'>명단 넣기</button></div></form></div></div>"
             f"<div class='card' style='margin-top:12px'><b>프로그램 업데이트</b> <span class='na'>· 지금 버전 {E(updater.current_version()[:7] or '확인 전')}</span>"
             "<p class='sub' style='margin:4px 0 8px'>새 버전을 인터넷(GitHub)에서 받아 바꿉니다. 학생 자료는 보내지 않고, 성적 저장 파일은 그대로 둡니다. "
-            "바꾼 뒤에는 이 프로그램의 검은 창을 닫고 다시 켜야 적용됩니다.</p>"
+            "바꾼 뒤에는 성적 상담실 실행 창(검은 창)을 닫았다가 다시 켜야 적용됩니다.</p>"
             f"<form method='post' action='/admin/update' class='confirm' data-msg='새 버전을 받아 바꿀까요? 1분쯤 걸릴 수 있습니다.'>{tok}"
-            "<button class='btn' type='submit'>새 버전 받기</button></form></div>"
+            "<button class='btn soft' type='submit'>새 버전 받기</button></form></div>"
             f"<h2>선생님 계정 <span class='na' style='font-size:14px'>{len(accounts.users(con))}명</span></h2>"
             "<p class='sub'>'막기'를 누르면 그 선생님은 바로 로그아웃되고 다시 들어올 수 없습니다(기록은 남습니다). "
             "새 학년도가 되면 맡은 일을 새로 더하고, 지난 맡은 일은 그대로 두어도 됩니다.</p>"
@@ -698,7 +738,7 @@ def post_admin(con, user, path, form, sessions):
                 msg = f"이미 최신 버전입니다({rep['version'][:7]})."
             else:
                 msg = (f"새 버전({rep['version'][:7]})으로 바꿨습니다. 바뀐 파일 {len(rep['changed'])}개. "
-                       "검은 창을 닫고 다시 켜야 적용됩니다(다른 선생님은 그동안 잠깐 접속이 끊깁니다).")
+                       "성적 상담실 실행 창(검은 창)을 닫았다가 다시 켜야 적용됩니다(그동안 다른 선생님은 잠깐 접속이 끊깁니다).")
             accounts.log(con, user["id"], "admin", detail=msg)
             return view_admin(con, user, msg), 200
         target = accounts.get_user(con, int(form.get("user_id") or 0)) if form.get("user_id") else None

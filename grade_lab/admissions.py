@@ -200,6 +200,18 @@ def verdict(eq, c1, c2):
     return "도전"
 
 
+import re as _re
+# 실기·실적이 들어가는 모집단위: 내신만으로 견줄 수 없어 참고 범위를 매기지 않는다
+PRACTICAL = _re.compile(r"음악|피아노|관현악|성악|작곡|국악|기악|미술|조소|회화|공예|디자인|체육|스포츠|무용|연극|영화|연기|실기")
+
+
+def plain_9(eq):
+    """9등급 환산값을 쉬운 말로: 3.2 → '3등급 초반'."""
+    g = int(eq)
+    f = eq - g
+    return f"{g}등급 " + ("초반" if f < 0.34 else ("중반" if f < 0.67 else "후반"))
+
+
 def load_cuts():
     try:
         return json.loads(CUTS_FILE.read_text(encoding="utf-8"))["rows"]
@@ -233,8 +245,9 @@ def build(o):
                     c = latest_cut(row)
                     if not c:
                         continue
+                    v = "실기" if PRACTICAL.search(row["모집단위"]) else verdict(eq, c["c1"], c["c2"])
                     g["units"].append({"name": row["모집단위"], "계열": row["계열"], "year": c["year"], "c1": c["c1"], "c2": c["c2"],
-                                       "rate": c["rate"], "v": verdict(eq, c["c1"], c["c2"]), "k1": row["기준1"], "k2": row["기준2"]})
+                                       "rate": c["rate"], "v": v, "k1": row["기준1"], "k2": row["기준2"]})
             g["units"].sort(key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]))
         groups.append(g)
     return {"eq": eq, "top": pos["top"] if pos else None, "groups": groups}

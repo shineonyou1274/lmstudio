@@ -11,13 +11,14 @@ E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 CSS = """
 :root{--g1:#18265c;--g2:#253f88;--g3:#3a59a8;--g4:#5a78bd;--g5:#829cd1;--g6:#a9bce2;--g7:#cbd7ee;--g8:#e2e9f6;--g9:#eff3fa;
   --r1:#7e1d46;--r2:#b03566;--r3:#d4648f;--r4:#ea9fbb;--r5:#f6d4e1;--gt-dark:#ffffff;--gt-light:#1a2140;--sunk:#efecf2;--navy:#2c4a9a;--rose:#d0477b;
-  --navy-soft:#e8edf8;--rose-soft:#fbe9f0;--rose-ink:#8c2350}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--g1:#b9cbff;--g2:#93aef5;--g3:#7493e0;--g4:#5b79c4;--g5:#4864a5;--g6:#3a5185;
-  --g7:#2e4067;--g8:#25314d;--g9:#1f283d;--r1:#ffb3cf;--r2:#f487ae;--r3:#d25f8a;--r4:#9c3e63;--r5:#5a2740;--gt-dark:#10131e;--gt-light:#eceef7;
-  --sunk:#1d2233;--navy:#7d9ce6;--rose:#ec6b9b;--navy-soft:#1f2a47;--rose-soft:#3a1d2b;--rose-ink:#f5b6cd}}
-:root[data-theme="dark"]{--g1:#b9cbff;--g2:#93aef5;--g3:#7493e0;--g4:#5b79c4;--g5:#4864a5;--g6:#3a5185;--g7:#2e4067;--g8:#25314d;--g9:#1f283d;
-  --r1:#ffb3cf;--r2:#f487ae;--r3:#d25f8a;--r4:#9c3e63;--r5:#5a2740;--gt-dark:#10131e;--gt-light:#eceef7;--sunk:#1d2233;--navy:#7d9ce6;--rose:#ec6b9b;
-  --navy-soft:#1f2a47;--rose-soft:#3a1d2b;--rose-ink:#f5b6cd}
+  --navy-soft:#e8edf8;--rose-soft:#fbe9f0;--rose-ink:#8c2350;
+  --good:#2f7d5b;--good-soft:#e5f3ec;--warn:#b4530a;--warn-soft:#fdf0e3;--warn-ink:#7f3a06}
+/* 어두운 화면: 등급 색(진할수록 좋음)은 밝은 화면과 똑같이 둔다(안내와 어긋나지 않게). 둘레 색만 바꾼다. */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sunk:#1d2233;--navy:#8fa9ee;--rose:#ef7aa6;--navy-soft:#1f2a47;
+  --rose-soft:#3a1d2b;--rose-ink:#f5b6cd;--good:#62c79b;--good-soft:#16302a;--warn:#f0a35a;--warn-soft:#3a2a14;--warn-ink:#f6cf9c}}
+:root[data-theme="dark"]{--sunk:#1d2233;--navy:#8fa9ee;--rose:#ef7aa6;--navy-soft:#1f2a47;--rose-soft:#3a1d2b;--rose-ink:#f5b6cd;
+  --good:#62c79b;--good-soft:#16302a;--warn:#f0a35a;--warn-soft:#3a2a14;--warn-ink:#f6cf9c}
+.lc text{font-size:13px}
 .verdict{margin:18px 0 0;padding:18px 20px;border-radius:14px;background:var(--navy-soft);font-size:17px;line-height:1.6}
 .verdict b{font-family:"Noto Serif KR","Batang",serif;font-size:21px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:14px}
@@ -27,7 +28,7 @@ CSS = """
 .kpi .v small{font-family:inherit;font-size:14px;color:var(--muted);font-weight:500;margin-left:3px}
 .kpi .c{font-size:12.5px;color:var(--ink-2)}
 .kpi.n{border-top:4px solid var(--rose)} .kpi.m{border-top:4px solid var(--navy)}
-.up{color:var(--navy)} .down{color:var(--rose)}
+.up{color:var(--good)} .down{color:var(--warn)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
 @media (max-width:820px){.two{grid-template-columns:1fr}}
 .mx{border-collapse:separate;border-spacing:3px;width:100%;font-variant-numeric:tabular-nums}
@@ -40,12 +41,12 @@ CSS = """
 .mx td.gap{min-width:8px;background:transparent}
 .mx tr.avg td.area{color:var(--muted)}
 .tag2{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}
-.tag2.good{background:var(--navy-soft);color:var(--navy)} .tag2.weak{background:var(--rose-soft);color:var(--rose-ink)}
+.tag2.good{background:var(--good-soft);color:var(--good)} .tag2.weak{background:var(--warn-soft);color:var(--warn-ink)}
 .ramp{display:flex;gap:2px;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap;margin-top:10px}
 .ramp span{width:20px;height:12px;border-radius:3px;display:inline-block}
 .sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
 .sw .box{border-radius:14px;padding:14px 16px}
-.sw .good{background:var(--navy-soft)} .sw .weak{background:var(--rose-soft)}
+.sw .good{background:var(--good-soft)} .sw .weak{background:var(--warn-soft)}
 .tabbar{position:sticky;top:0;z-index:4;display:flex;gap:4px;flex-wrap:wrap;margin:40px 0 16px;padding:5px;border-radius:12px;background:var(--sunk);
   box-shadow:0 0 0 6px var(--bg)}
 .tabbar button{font:inherit;font-size:14.5px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:9px 16px;border-radius:9px;cursor:pointer}
@@ -79,8 +80,8 @@ def _delta(prev, cur, d=2):
     if prev is None or cur is None:
         return ""
     x = prev - cur
-    if abs(x) < 0.005:
-        return "<span class='c'>지난번과 같음</span>"
+    if abs(x) < 0.1:          # 0.1등급보다 작은 차이는 변화로 보지 않는다
+        return "<span class='c'>비슷함</span>"
     return f"<span class='{'up' if x > 0 else 'down'}'>{'▲' if x > 0 else '▼'} {abs(x):.{d}f}</span>"
 
 
@@ -110,11 +111,11 @@ def kpis(o, ranks=True):
                   f"학기말 {n_sems}개 학기 · 학점 반영 · 5등급제" if o["overall"] is not None else "학기말 성적이 아직 없습니다"))
     cards.append(("n", f"최근 학기 내신 · {ls['label']}" if ls else "최근 학기 내신", fmt(ls["avg"]) if ls else "—", "등급",
                   (_delta(ps["avg"], ls["avg"]) + (f" <span class='c'>{ps['label']} {ps['avg']:.2f}에서</span>" if ps else "")) if ls else ""))
-    cards.append(("m", f"모의 평균 등급 · {lm['label']}" if lm else "모의 평균 등급", fmt(lm["avg"]) if lm else "—", "등급",
-                  ("국·수·영·탐구 평균(9등급) · " + (_delta(fm["avg"], lm["avg"]) + f" <span class='c'>{fm['label']} {fm['avg']:.2f}에서</span>"
+    cards.append(("m", f"모의 평균 등급 · {lm['label']}" if lm else "모의 평균 등급", f"{lm['avg']:.1f}" if lm else "—", "등급",
+                  ("국·수·영·탐구 평균(9등급) · " + (_delta(fm["avg"], lm["avg"], 1) + f" <span class='c'>{fm['label']} {fm['avg']:.1f}에서</span>"
                                                if fm and fm is not lm else "")) if lm else "모의고사 자료가 없습니다"))
     mp = o["mock_pos"]
-    cards.append(("m", "모의 백분위 · 국·수·탐 평균", fmt(lm["pct"], 1) if lm and lm["pct"] is not None else "—", "",
+    cards.append(("m", "모의 백분위 · 국·수·탐 평균", f"{lm['pct']:.0f}" if lm and lm["pct"] is not None else "—", "",
                   f"전국 상위 {100 - lm['pct']:.0f}% 정도" + (f" · 같은 회차 저장된 {mp['n']}명 중 {mp['rank']}번째" if mp and ranks else "")
                   if lm and lm["pct"] is not None else ""))
     return "<div class='kpis'>" + "".join(
@@ -129,7 +130,7 @@ def line_chart(title, sub, labels, vals, lo, hi, kind, groups=None, missing="없
     X = lambda i: L + (W - L - R) * (i + 0.5) / max(1, n)  # noqa: E731
     Y = lambda g: T + (H - T - B) * (g - lo) / (hi - lo)  # noqa: E731
     color = "var(--rose)" if kind == "n" else "var(--navy)"
-    o = f"<svg viewBox='0 0 {W} {H}' role='img' aria-label='{E(title)}'>"
+    o = f"<svg class='lc' viewBox='0 0 {W} {H}' role='img' aria-label='{E(title)}'>"
     for g in range(lo, hi + 1, 1 if hi <= 5 else 2):
         o += f"<line x1='{L}' x2='{W - R}' y1='{Y(g):.1f}' y2='{Y(g):.1f}' stroke='var(--grid)'/><text x='{L - 8}' y='{Y(g) + 4:.1f}' text-anchor='end'>{g}</text>"
     if groups:
@@ -170,7 +171,8 @@ def charts(o):
 
 def matrix(o):
     """교과 × 학기(학년별 묶음 + 학년 평균) 내신, 그리고 모의 최근·최근 4회 평균."""
-    t = o["table"]
+    pending = [x["label"] for x in o["table"] if not x["has_final"] and not any(v is not None for v in x["areas"].values())]
+    t = [x for x in o["table"] if x["label"] not in pending]     # 학기말 성적이 없는 학기는 칸을 빼고 아래에 한 줄로 알린다
     years = []
     for x in t:
         if x["school_grade"] not in years:
@@ -196,40 +198,41 @@ def matrix(o):
             for x in cols:
                 g = x["areas"].get(a)
                 if g is None:
-                    tr += f"<td class='na'>{'학기말 전' if not x['has_final'] else '—'}</td>"
+                    tr += "<td class='na'>—</td>"
                 else:
-                    tr += f"<td style='{g_cell(g, 'n')}' title='{E(x['label'])} {a} {g:.2f}등급'>{fmt(g)}</td>"
+                    tr += f"<td style='{g_cell(g, 'n')}' title='{E(x['label'])} {a} {g:.2f}등급'>{g:.1f}</td>"
             yv = overview._wavg([(x["areas"][a], 1) for x in cols if x["areas"].get(a) is not None])
-            tr += f"<td style='{g_cell(yv, 'n')}'>{fmt(yv)}</td>" if yv is not None else "<td class='na'>—</td>"
+            tr += f"<td style='{g_cell(yv, 'n')}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
         tr += "<td class='gap'></td>"
         s = lm["areas"].get(a) if lm else None
         if s and s.get("grade"):
             detail = f"{s['raw']:g}점" if a in ("영어", "한국사") and s.get("raw") is not None else (
-                f"백분위 {s['percentile']:g}" if s.get("percentile") is not None else "")
+                f"백분위 {s['percentile']:.0f}" if s.get("percentile") is not None else "")
             tr += f"<td style='{g_cell(s['grade'], 'm')}'>{s['grade']}<small>{E(detail)}</small></td>"
         else:
             tr += "<td class='na'>—</td>"
         mg = [m["areas"][a]["grade"] for m in recent if m["areas"].get(a) and m["areas"][a].get("grade")]
         mv = sum(mg) / len(mg) if mg else None
-        tr += f"<td style='{g_cell(mv, 'm')}'>{fmt(mv, 1)}</td>" if mv is not None else "<td class='na'>—</td>"
+        tr += f"<td style='{g_cell(mv, 'm')}'>{mv:.1f}</td>" if mv is not None else "<td class='na'>—</td>"
         body += tr + "</tr>"
     # 평균 줄
     tr = "<tr class='avg'><td class='area'>평균</td>"
     for y in years:
         cols = [x for x in t if x["school_grade"] == y]
         for x in cols:
-            tr += f"<td style='{g_cell(x['avg'], 'n')}'>{fmt(x['avg'])}</td>" if x["avg"] is not None else "<td class='na'>—</td>"
-        yv = o["by_year"].get(y)
-        tr += f"<td style='{g_cell(yv, 'n')}'>{fmt(yv)}</td>" if yv is not None else "<td class='na'>—</td>"
+            tr += f"<td style='{g_cell(x['avg'], 'n')}'>{x['avg']:.2f}</td>" if x["avg"] is not None else "<td class='na'>—</td>"
+        yv = overview._wavg([p for x in cols for p in x["pairs"]])
+        tr += f"<td style='{g_cell(yv, 'n')}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
     tr += "<td class='gap'></td>"
-    tr += (f"<td style='{g_cell(lm['avg'], 'm')}'>{lm['avg']:.2f}</td>" if lm else "<td class='na'>—</td>")
+    tr += (f"<td style='{g_cell(lm['avg'], 'm')}'>{lm['avg']:.1f}</td>" if lm else "<td class='na'>—</td>")
     ra = [m["avg"] for m in recent]
-    tr += (f"<td style='{g_cell(sum(ra) / len(ra), 'm')}'>{sum(ra) / len(ra):.2f}</td>" if ra else "<td class='na'>—</td>") + "</tr>"
+    tr += (f"<td style='{g_cell(sum(ra) / len(ra), 'm')}'>{sum(ra) / len(ra):.1f}</td>" if ra else "<td class='na'>—</td>") + "</tr>"
     ramp = ("<div class='ramp'>내신 1" + "".join(f"<span style='background:var(--r{k})'></span>" for k in range(1, 6))
             + "5등급 &nbsp;·&nbsp; 모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 &nbsp;·&nbsp; 색이 진할수록 좋은 등급</div>")
     return (f"<div class='card' style='overflow-x:auto'><table class='mx'>{head1}{head2}{body}{tr}</table>{ramp}"
-            "<p class='sub table-note' style='margin:6px 0 0'>내신 칸은 그 교과 과목들의 석차등급을 학점으로 평균한 값입니다(체육·예술 제외). "
+            + (f"<p class='sub' style='margin:6px 0 0'>{E('·'.join(pending))}은 학기말 성적이 나오면 표시됩니다.</p>" if pending else "")
+            + "<p class='sub table-note' style='margin:6px 0 0'>내신 칸은 그 교과 과목들의 석차등급을 학점으로 평균한 값입니다(체육·예술 제외). "
             "모의 칸 아래 작은 글씨는 영어·한국사는 원점수, 나머지는 백분위입니다.</p></div>")
 
 
@@ -265,7 +268,8 @@ def render(o):
 # ---------- 진학 참고 ----------
 
 VCOLOR = {"안정": "background:var(--g2);color:var(--gt-dark)", "적정": "background:var(--g4);color:var(--gt-dark)",
-          "소신": "background:var(--g7);color:var(--gt-light)", "도전": "background:var(--sunk);color:var(--muted)"}
+          "소신": "background:var(--g7);color:var(--gt-light)", "도전": "background:var(--sunk);color:var(--muted)",
+          "실기": "background:transparent;color:var(--muted);border:1px dashed var(--line)"}
 CSS += """
 .adm-u{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:10px}
 .adm h4{margin:0;font-size:15px}.adm .src{font-size:11px;color:var(--muted)}
@@ -284,8 +288,9 @@ def admissions_html(a):
     if a["eq"] is None:
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
+        import admissions as _ad0
         head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치 <b style='font-size:18px'>상위 {a['top']:.0f}%</b> "
-                f"→ 지난 합격선(9등급)과 견주기 위한 <b style='font-size:18px'>9등급 환산 약 {a['eq']:.1f}</b>"
+                f"· 지난 합격선(9등급 시절)에 견주면 <b style='font-size:18px'>{_ad0.plain_9(a['eq'])}</b>쯤입니다"
                 "<br><span class='sub'>5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
     from collections import Counter
@@ -308,7 +313,7 @@ def admissions_html(a):
         rule_lines = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
         if g["units"]:
             cnt = Counter(u["v"] for u in g["units"])
-            chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전") if cnt[v])
+            chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전", "실기") if cnt[v])
 
             def trs(us):
                 return "".join(
@@ -320,7 +325,7 @@ def admissions_html(a):
             th = f"<tr><th class='l'>모집단위</th><th>{E(k1)}</th><th>{E(k2)}</th><th>연도</th><th>참고</th></tr>"
             # 기본으로는 이 학생과 가까운 모집단위만: 안정·적정·소신 전부 + 도전 중 합격선이 가장 가까운 5개
             key = lambda u: (u["c2"] if u["c2"] is not None else u["c1"])  # noqa: E731
-            near = [u for u in g["units"] if u["v"] != "도전"]
+            near = [u for u in g["units"] if u["v"] not in ("도전", "실기")]
             far = sorted((u for u in g["units"] if u["v"] == "도전"), key=lambda u: -key(u))
             near = sorted(near + far[:5], key=key, reverse=True)
             warn = ""
@@ -343,7 +348,7 @@ def admissions_html(a):
         bits = []
         for g in gs:
             rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
-            m = f"최저 {max(ln['met'] for ln in rl)}/{rl[0]['n']}" if rl else "최저 없음"
+            m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else "수능 최저 없음"
             good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정"))
             bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
@@ -354,7 +359,7 @@ def admissions_html(a):
     for i, (u, gs) in enumerate(by.items()):
         out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
-                "<p class='sub' style='margin:6px 0 0'>최저 n/m = 최근 m회 모의 중 n회 충족(모집단위 기준이 여럿이면 가장 잘 맞춘 기준)</p></div>"
+                "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
                 f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")
     out += ("<script>(function(){const bs=[...document.querySelectorAll('.univbar button')];"
             "bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-selected',x===b));"
@@ -363,6 +368,7 @@ def admissions_html(a):
               f"<span class='vchip' style='{VCOLOR['안정']}'>안정</span> 50%컷보다 0.2 이상 좋음 · "
               f"<span class='vchip' style='{VCOLOR['적정']}'>적정</span> 70%컷 안 · "
               f"<span class='vchip' style='{VCOLOR['소신']}'>소신</span> 70%컷보다 0.5등급 이내로 낮음 · "
-              f"<span class='vchip' style='{VCOLOR['도전']}'>도전</span> 그보다 낮음. "
+              f"<span class='vchip' style='{VCOLOR['도전']}'>도전</span> 그보다 낮음 · "
+              f"<span class='vchip' style='{VCOLOR['실기']}'>실기</span> 실기·실적이 들어가 내신만으로 견줄 수 없음. "
               "합격선 출처: 학생부 분석기 지식베이스(2027 수시 학과 자료 정리, 등록자 기준). 학교 안 참고용입니다.</p>")
     return out + legend

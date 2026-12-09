@@ -169,5 +169,6 @@ def build(con, uid, exams_=None, cache=None):
         "pos": position(con, uid, cache), "mock_pos": mock_position(con, uid, last_mock["exam_id"]) if last_mock else None,
         "rows": rows, "good": good, "weak": weak,
         "naesin_trend": trend_words([t["avg"] for t in finals]),
-        "mock_trend": trend_words([m["avg"] for m in mocks][-4:]) if len(mocks) >= 2 else None,
+        # 모의는 회차마다 흔들림이 커서 0.5등급 넘게 움직여야 '오르는 중/내려가는 중'으로 본다
+        "mock_trend": trend_words([m["avg"] for m in mocks][-4:], step=0.5) if len(mocks) >= 2 else None,
     }
