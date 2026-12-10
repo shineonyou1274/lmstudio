@@ -185,8 +185,3 @@ def due_followups(con, uids, today: date | None = None, within_days=7):
         if left <= within_days:
             out.append({"uid": uid, "id": r[0], "day": r[1], "topic": r[2], "next_day": r[3], "days_left": left})
     return sorted(out, key=lambda x: x["days_left"])
-
-
-def counsel_counts(con, uids):
-    q = ",".join("?" * len(uids)) or "''"
-    return dict(con.execute(f"SELECT uid, COUNT(*) FROM counsels WHERE deleted=0 AND uid IN ({q}) GROUP BY uid", list(uids)))

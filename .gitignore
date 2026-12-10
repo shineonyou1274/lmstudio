@@ -1,26 +1,32 @@
+# 파이썬이 만드는 파일
 __pycache__/
 *.pyc
 grade_lab/output/
 
-# 실제 학생 성적 PDF가 실수로 올라가지 않게 막는다 (가상 시험용 PDF만 예외)
-*.pdf
-!grade_lab/tests/fixtures/tongjipyo_*.pdf
-
-# 선생님 PC의 성적 저장 파일 (실제 학생 자료) — 절대 올리지 않는다
+# ── 실제 학생 정보는 절대 올리지 않는다 ──
+# 성적 저장 파일(선생님 PC)과 연습 자료
 grade_lab/local_data/
 *.db
-*.sqlite
-
-
-# 실제 성적 일람표(엑셀)도 올리지 않는다
-*.xlsx
-*.xls
-*.csv.real
 *.db-wal
 *.db-shm
+*.sqlite
+# 통지표 PDF(가상 시험용 PDF만 예외)
+*.pdf
+!grade_lab/tests/fixtures/tongjipyo_*.pdf
+# 성적 일람표 엑셀
+*.xlsx
+*.xls
+# 명부·명단 CSV(가상 자료와 빈 양식만 예외)
+*.csv
+!grade_lab/data/sample/*.csv
+!교사명단_양식.csv
+*.csv.real
+# 계정·열쇠
 임시비밀번호_*.csv
+update_token.txt
+
+# 프로그램이 그 PC에서만 만드는 파일
 올린파일_임시/
+프로그램_백업/
 grade_lab/VERSION.txt
 grade_lab/update_log.txt
-프로그램_백업/
-update_token.txt

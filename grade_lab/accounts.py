@@ -328,18 +328,6 @@ def _matches(a, y, g, c):
     return a["kind"] == "학년" or a["class"] == c
 
 
-def roles_for_student(con, user, uid) -> set[str]:
-    """이 선생님이 이 학생에 대해 가진 역할들: {'관리자','학년','담임','교과'} 중."""
-    if not user:
-        return set()
-    out = {"관리자"} if user["is_admin"] else set()
-    for y, g, c in _enrollments(con, uid):
-        for a in user["assignments"]:
-            if _matches(a, y, g, c):
-                out.add(a["kind"])
-    return out
-
-
 def _active(user) -> bool:
     return bool(user) and bool(user.get("active", 1))
 
