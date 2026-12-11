@@ -24,7 +24,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent                                  # 프로그램 폴더(C:\ai-lab\lmstudio)
-OWNER, REPO, BRANCH = "shineonyou1274", "lmstudio", "claude/elegant-pasteur-om7zxv"
+# 학교 PC는 '안정 버전' main 가지만 받는다(작업 중인 가지의 변경은 선생님이 확인하고 main으로 옮긴 뒤에야 들어간다)
+OWNER, REPO, BRANCH = "shineonyou1274", "lmstudio", "main"
 VERSION_FILE = HERE / "VERSION.txt"
 KEEP = {"local_data", "올린파일_임시", "__pycache__", ".git"}   # 덮어쓰지 않는 폴더
 MAX_ZIP = 60 * 1024 * 1024

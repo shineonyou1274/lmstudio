@@ -16,9 +16,8 @@ grade_lab/local_data/
 # 성적 일람표 엑셀
 *.xlsx
 *.xls
-# 명부·명단 CSV(가상 자료와 빈 양식만 예외)
+# 명부·명단 CSV(빈 양식만 예외)
 *.csv
-!grade_lab/data/sample/*.csv
 !교사명단_양식.csv
 *.csv.real
 # 계정·열쇠

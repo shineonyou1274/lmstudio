@@ -589,3 +589,12 @@ sw_vers; sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{print 
 - `.gitignore`를 묶음별로 정리하고 **명부·명단 CSV도 막음**(가상 자료 `grade_lab/data/sample/*.csv`와 `교사명단_양식.csv`만 예외). 실제 명부가 실수로 올라가는 일을 막는다.
 - 시험 132개 통과.
 - 남은 결정: 첫 단계 도구(CSV 분석·학생용 한 장)를 어떻게 할지, 기본 가지(main)를 만들지.
+
+## 2026-12-11 — 정리 2단계: 첫 단계 도구 지우기, 안정 버전(main)
+
+- **결정(선생님): 둘 다 A.**
+- 첫 단계 CSV 도구를 지움: `analysis.py`, `report.py`, `generate_sample.py`, `student_sheet.py`, `data/sample/`, 그 시험(`test_analysis.py`, `test_student_sheet.py`, `test_naesin.py`의 SampleSimulation). GitHub 기록에 남아 되살릴 수 있다.
+- `simulate.py`(기말에 필요한 점수)는 남김 — 학생 카드에 붙일 예정. 그 핵심 계산 시험(필요한 기말 점수·등급 경계)은 그대로 돈다. CSV 자료로 돌리던 `simulate()` 전체 시험은 화면에 붙일 때 저장소 자료로 다시 만든다.
+- 개발자 안내서에서 옛 단원(가상 시험 구성·rules.json·기말 시뮬레이션·학생용 한 장·report 실행)을 뺌.
+- **안정 버전 `main` 가지**를 만들고, 업데이트(`updater.py`)와 시작 안내의 내려받기 주소를 `main`으로 바꿈. 앞으로 작업은 작업 가지에서 하고, 선생님이 확인한 것만 main으로 옮긴다(풀 리퀘스트).
+- 시험 105개 통과(지운 도구의 시험 27개가 빠짐).

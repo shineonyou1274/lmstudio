@@ -13,8 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import analysis  # noqa: E402
-import generate_sample  # noqa: E402
 import naesin  # noqa: E402
 import simulate  # noqa: E402
 from naesin import D  # noqa: E402
@@ -185,83 +183,6 @@ class ThresholdShortcut(unittest.TestCase):
                 self.assertEqual(fast, expect, (trial, tie, cut, g, others, v_self))
                 # 이분 탐색의 전제: 한 번 목표 등급에 들면 점수가 더 올라도 계속 든다
                 self.assertTrue(all(slow[expect:]), (trial, tie, cut, g))
-
-
-class SampleSimulation(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        generate_sample.main()
-        cls.data = analysis.load(generate_sample.OUT_DIR)
-        cls.rules = naesin.load_rules(generate_sample.OUT_DIR)
-        s1, s2 = cls.rules["semesters"]
-        cls.t1 = naesin.transcript(cls.data, cls.rules, s1)
-        cls.sim = simulate.simulate(cls.data, cls.rules, s2, s1)
-
-    def test_transcript_counts(self):
-        self.assertEqual(self.t1["n"], 98)  # 100명 - 중간 결시 1 - 수행 결시 1
-        self.assertEqual({e["student_id"] for e in self.t1["excluded"]}, {"S007", "S088"})
-        self.assertEqual(sum(self.t1["grade_counts"].values()), 98)
-        # 2학기 기말이 아직 없으므로 2학기 성적표는 만들지 않는다
-        self.assertIsNone(naesin.transcript(self.data, self.rules, self.rules["semesters"][1]))
-
-    def test_transcript_matches_independent_ranking(self):
-        rows = self.t1["rows"]
-        totals = sorted((r["total"] for r in rows.values()), reverse=True)
-        for sid, r in rows.items():
-            first = totals.index(r["total"]) + 1
-            last = len(totals) - totals[::-1].index(r["total"])
-            self.assertEqual(r["rank"], first)
-            self.assertEqual(r["ties"], last - first + 1)
-
-    def test_simulation_shape_and_order(self):
-        sim = self.sim
-        self.assertEqual(sim["n"], 99)
-        self.assertEqual(sim["excluded"][0]["student_id"], "S052")
-        for sid, st in sim["students"].items():
-            for scen, by_perf in st["grade"].items():
-                for pk, per_g in by_perf.items():
-                    self.assertAlmostEqual(sum(st["predict"][scen][pk]), 1.0)
-                    prev = Decimal(-1)
-                    for g in (4, 3, 2, 1):  # 높은 등급일수록 필요한 점수는 같거나 높다
-                        v = per_g[g]
-                        if v["p80"] is not None and v["p50"] is not None:
-                            self.assertLessEqual(v["p50"], v["p80"])
-                        cur = v["p80"] if v["p80"] is not None else Decimal(1000)
-                        self.assertGreaterEqual(cur, prev, (sid, scen, pk, g))
-                        prev = cur
-
-    def test_harder_exam_needs_no_more(self):
-        # 다른 학생들이 더 못 보는 시나리오에서 같은 등급에 필요한 점수가 더 높을 수는 없다
-        big = Decimal(1000)
-        for st in self.sim["students"].values():
-            for pk in st["grade"]["base"]:
-                for g in range(1, 5):
-                    h = st["grade"]["hard"][pk][g]["p50"]
-                    b = st["grade"]["base"][pk][g]["p50"]
-                    e = st["grade"]["easy"][pk][g]["p50"]
-                    h, b, e = (x if x is not None else big for x in (h, b, e))
-                    self.assertLessEqual(h, b)
-                    self.assertLessEqual(b, e)
-
-    def test_achievement_need_is_exact(self):
-        s2 = self.rules["semesters"][1]
-        rnd = self.rules["total_rounding"]
-        for st in self.sim["students"].values():
-            for lv in st["perf_levels"]:
-                for L, f in st["achievement"][lv["key"]].items():
-                    cut = s2["achievement"]["cutoffs"][L]
-                    t = lambda x: naesin.semester_values(st["mid"], x, lv["score"], 40, s2["weights"], rnd)["total"]
-                    if f is None:
-                        self.assertLess(t(100), cut)
-                        continue
-                    self.assertGreaterEqual(t(f), cut)
-                    if f > 0:
-                        self.assertLess(t(f - 1), cut)
-
-    def test_reproducible(self):
-        again = simulate.simulate(self.data, self.rules, self.rules["semesters"][1], self.rules["semesters"][0])
-        self.assertEqual(again["students"]["S001"]["grade"], self.sim["students"]["S001"]["grade"])
-
 
 if __name__ == "__main__":
     unittest.main()
