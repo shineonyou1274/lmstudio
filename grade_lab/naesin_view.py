@@ -92,7 +92,7 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
                     r.pop(k, None)
         S["has_final"] = True
         r = S["subjects"].setdefault(subj, {"subject": subj, "rounds": {}})
-        r.update({"credits": cr, "area": area_of(subj), "pe_arts": kind == "체육예술" or is_pe_arts(subj),
+        r.update({"credits": cr, "area": area_of(subj), "kyogwa": area, "pe_arts": kind == "체육예술" or is_pe_arts(subj),
                   "liberal": kind == "교양", "official": True, "sum": None, "total": raw, "avg": avg, "std": std,
                   "achievement": ach, "grade": rk, "takers": n})
     out = []

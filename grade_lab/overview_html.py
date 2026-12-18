@@ -287,7 +287,50 @@ CSS += """
 """
 
 
-def admissions_html(a):
+def _f4(x):
+    return f"{float(x):.4f}"
+
+
+def pnu_html(p):
+    """부산대 2028 학생부교과 교과 성적(원문 규칙으로 계산한 값)."""
+    import pnu as _p
+    if not p["ok"]:
+        return ("<div class='card'><b>부산대 2028 학생부교과 교과 성적</b><p class='sub' style='margin:4px 0 0'>"
+                + " ".join(E(n) for n in p["notes"]) + "</p></div>")
+    g, gn = p["gyogwa"], p["gyogwa_no_history"]
+    terms = f"{p['terms'][0]}~{p['terms'][-1]}" if len(p["terms"]) > 1 else p["terms"][0]
+    w = g["credits"]
+    drop = lambda a, b: float((_p.CONV[a] - _p.CONV[b]) * 4 * _p.SCORE_MAX / 100 / w)
+    hist = ""
+    if gn and gn["score"] != g["score"]:
+        hist = (f"<p class='sub' style='margin:6px 0 0'><b>한국사</b> · 2022 개정 학생부는 한국사를 '사회(역사/도덕포함)' 교과에 적으므로, 원문 '사회교과 전과목'대로 넣었습니다. "
+                f"한국사를 빼면 <b>{_f4(gn['score'])}</b>점입니다(선생님 엑셀은 빼고 계산). 최종 모집요강에서 확인하세요.</p>")
+    rows = ""
+    for line, (ratio, picks, units) in _p.TAMGU.items():
+        t = p["tamgu"][line]
+        rt = " ".join(f"{k[0]}{v}" for k, v in ratio.items())
+        head = f"<td class='l' style='min-width:8.5em' title='{E(units)}'><b>{line}</b><br><span class='na'>{rt}</span></td>"
+        if not t:
+            rows += f"<tr>{head}<td colspan='4' class='na'>반영교과 성적이 모자라 계산하지 않음</td></tr>"
+            continue
+        rows += (f"<tr>{head}"
+                 f"<td>{_f4(t['A'])}</td><td title='{E(', '.join(t['ones']))}'>{float(t['B']):.2f} <span class='na'>({len(t['ones'])}과목)</span></td>"
+                 f"<td><b>{_f4(t['stage1'])}</b></td><td>{_f4(t['as60'])}</td></tr>")
+    return ("<div class='card' style='margin-bottom:14px'><b>부산대 2028 학생부교과 · 교과 성적 계산</b>"
+            f"<div style='margin:8px 0 4px;font-size:15px'>교과우수·교과지역(농어촌·지역저소득 같음) <b style='font-size:22px'>{_f4(g['score'])}</b> / 80점"
+            f" <span class='na'>· 반영교과 평균 {_f4(g['avg100'])} · 국·수·영·사·과 {g['n']}과목 {w}학점 · {E(terms)}</span></div>"
+            f"<p class='sub' style='margin:0'>이 학생 학점 기준으로 4학점 과목 하나가 1→2등급이면 −{drop(1, 2):.2f}점, 2→3등급 −{drop(2, 3):.2f}점, 3→4등급 −{drop(3, 4):.2f}점, "
+            f"4→5등급이면 −{drop(4, 5):.2f}점(5등급은 0점)입니다. 학업역량평가 20점은 따로 평가합니다.</p>{hist}"
+            "<div class='tablewrap' style='margin-top:10px'><table class='ulist'><tr><th class='l'>탐구전형 계열<br><span class='na'>반영비율 %</span></th>"
+            "<th>반영교과 A</th><th>우수과목 B</th><th>1단계(100)</th><th>60점 환산</th></tr>" + rows + "</table></div>"
+            "<p class='sub' style='margin:6px 0 0'>탐구전형 계열: " + " · ".join(f"{k} = {u}" for k, (_, _, u) in _p.TAMGU.items()) + ". 1단계 학생부 교과 100%(모집인원의 7~10배수), 2단계 = 1단계 60점 + 교과역량면접 40점, 수능 최저 없음. "
+            "우수과목 B는 지정교과(인문·사회 국·영·사, 자연 수·과)의 선택과목(공통과목 제외) 중 1등급 과목 수 × 0.05(최대 0.5).</p>"
+            + "".join(f"<p class='sub' style='margin:4px 0 0'>{E(n)}</p>" for n in p["notes"])
+            + f"<p class='sub' style='margin:6px 0 0'>출처: {E(_p.SOURCE)}. 계산은 원문 규칙 그대로(소수 다섯째 자리 버림)이고, "
+            "아직 5등급제 합격선이 없어 합격 가능성은 판단하지 않습니다. 최종 모집요강에서 바뀔 수 있습니다.</p></div>")
+
+
+def admissions_html(a, pnu_res=None):
     if a["eq"] is None:
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
@@ -363,6 +406,7 @@ def admissions_html(a):
     out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
     for i, (u, gs) in enumerate(by.items()):
         out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
+                + (pnu_html(pnu_res) if u == "부산대" and pnu_res else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
                 "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
                 f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")
