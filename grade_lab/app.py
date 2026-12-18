@@ -844,7 +844,9 @@ def view_upload(user, results=None):
             f"<form method='post' action='/upload' enctype='multipart/form-data' class='card' id='upform'>{tok}"
             "<label for='files' id='drop' style='display:block;border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;margin:0'>"
             "<b style='font-size:17px;color:var(--ink)'>여기로 파일을 끌어다 놓거나 눌러서 고르기</b><br>"
-            "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><div id='picked' class='sub' style='margin-top:8px'></div></label>"
+            "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><br>"
+            "<span class='btn' style='display:inline-block;margin-top:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line)'>파일 고르기</span>"
+            "<div id='picked' class='sub' style='margin-top:8px;font-weight:600'>아직 고른 파일이 없습니다</div></label>"
             "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
             + ("<label style='display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px'>"
                "<input type='checkbox' name='make_roster' value='1' style='width:auto;margin-top:3px'"
@@ -872,11 +874,13 @@ def view_upload(user, results=None):
             + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"
             "<script>(function(){const f=document.getElementById('files'),d=document.getElementById('drop'),p=document.getElementById('picked');"
-            "const show=()=>{p.textContent=[...f.files].map(x=>x.name).join(', ');};f.addEventListener('change',show);"
+            "const show=()=>{p.style.color='';d.style.borderColor='';p.textContent=f.files.length?'고른 파일: '+[...f.files].map(x=>x.name).join(', '):'아직 고른 파일이 없습니다';};f.addEventListener('change',show);"
             "['dragover','dragenter'].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.style.borderColor='var(--navy)';}));"
             "d.addEventListener('dragleave',()=>d.style.borderColor='');"
             "d.addEventListener('drop',e=>{e.preventDefault();d.style.borderColor='';f.files=e.dataTransfer.files;show();});"
-            "document.getElementById('upform').addEventListener('submit',()=>{const b=document.getElementById('go');b.textContent='읽는 중… (PDF가 크면 1분쯤)';b.disabled=true;});})();</script>")
+            "document.getElementById('upform').addEventListener('submit',e=>{if(!f.files.length){e.preventDefault();"
+            "p.textContent='먼저 파일을 고르거나 끌어다 놓으세요. (결과 화면이 나온 뒤에는 파일을 다시 골라야 합니다)';p.style.color='var(--accent)';"
+            "d.style.borderColor='var(--accent)';return;}const b=document.getElementById('go');b.textContent='읽는 중… (PDF가 크면 1분쯤)';b.disabled=true;});})();</script>")
     return page("자료 올리기", body, crumb="<a href='/'>반 고르기</a> › 자료 올리기", user=user)
 
 
@@ -1164,6 +1168,12 @@ def make_handler(db_path, sessions=None, demo=False):
                 if u.path == "/upload":
                     if not uploads.can_upload(user):
                         self._send(view_denied(user), 403)
+                        return
+                    if not files:      # 파일 없이 '올리기'를 눌렀거나, 끌어온 곳이 빈 파일을 넘긴 경우
+                        self._send(view_upload(user, [{"name": "", "ok": False, "title": "파일이 오지 않았습니다", "summary": "",
+                                                       "held": [], "problems": [
+                            "파일을 고르지 않았거나 내용이 비어 있습니다. 파일을 폴더(바탕화면 등)에 먼저 저장한 뒤 "
+                            "'파일 고르기'로 다시 골라 올려 주세요. 결과 화면이 나온 뒤에는 파일을 다시 골라야 합니다."]}]))
                         return
                     self._send(view_upload(user, uploads.handle(con, db_path, user, form, files)))
                     return

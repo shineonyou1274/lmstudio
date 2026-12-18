@@ -17,7 +17,10 @@
 """
 from __future__ import annotations
 
+import logging
 import re
+
+logging.getLogger("pdfminer").setLevel(logging.ERROR)     # 글꼴 정보 경고는 화면에 내지 않는다
 
 PE_KIND, LIB_KIND, MAIN_KIND = "체육예술", "교양", "일반"
 COLS = {"학기": "semester", "교과": "area", "과목": "subject", "학점": "credits", "단위수": "credits",
@@ -219,9 +222,7 @@ def _take_table(st: _Student, rows: list[list]):
 
 def read_pdf(path) -> dict:
     """→ {students:[{name, class, number, printed, school_year, cur_grade, history, rows, problems, first_page}], problems}"""
-    import logging
     import pdfplumber
-    logging.getLogger("pdfminer").setLevel(logging.ERROR)     # 글꼴 정보 경고는 화면에 내지 않는다
     out = {"students": [], "problems": []}
     st = None
     with pdfplumber.open(path) as pdf:
