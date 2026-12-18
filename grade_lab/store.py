@@ -7,6 +7,7 @@
   python grade_lab\\store.py roster 2026 명부2026.csv      그해 학년 명부 넣기 (학번, 이름 / 선택: 이전학번)
   python grade_lab\\store.py import 통지표.pdf              모의고사 성적통지표(PDF) 넣기
   python grade_lab\\store.py import 일람표.xlsx             내신 전과목 성적 일람표(엑셀, 지필 회차·학기말) 넣기
+  python grade_lab\\store.py import "6월 모의고사 성적(2026).xlsx"   학교 모의고사 성적 시트(시트 이름 'N학년 data') 넣기
   python grade_lab\\store.py link 2026 2103 2025-0007      명부에서 자동으로 못 이은 학생을 직접 잇기
   python grade_lab\\store.py status                        저장된 시험·인원 요약 (이름 없음)
   --db 경로   를 붙이면 다른 저장 파일을 쓴다. 기본: 프로그램 폴더 옆의 성적자료\\school.db
@@ -267,8 +268,13 @@ def link(con, year: int, hakbun: str, uid: str | None) -> str:
 
 # ---------- 모의고사 통지표 넣기 ----------
 
+def exam_kind(ex: dict) -> str:
+    """고3 6월·9월은 평가원 모의평가, 나머지는 전국연합학력평가."""
+    return "평가원" if ex["grade"] == 3 and ex["month"] in (6, 9) else "전국연합"
+
+
 def exam_id_of(ex: dict) -> str:
-    return f"{ex['year']}-{ex['month']:02d}-고{ex['grade']}-전국연합"
+    return f"{ex['year']}-{ex['month']:02d}-고{ex['grade']}-{ex.get('kind') or '전국연합'}"
 
 
 def record_hash(rec: dict) -> str:
@@ -419,12 +425,108 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
     return rep
 
 
-def import_file(con, path, replace=False) -> dict:
-    """PDF(모의고사 통지표)와 엑셀(내신 일람표)을 확장자로 구분해 넣는다."""
+# ---------- 학교 모의고사 성적 시트(구글 시트 → 엑셀) ----------
+
+AREA_MAX = {"국어": 100, "수학": 100, "영어": 100, "한국사": 50, "사회": 50, "과학": 50}
+
+
+def _empty_rep(file_problems=()):
+    return {"exam_id": None, "saved": 0, "same": 0, "replaced": 0, "held": [], "file_problems": list(file_problems),
+            "seen_before": None}
+
+
+def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=False, exam: dict | None = None,
+                     make_roster=False) -> dict:
+    """mocksheet.read_xlsx 결과를 학년(시트)마다 저장한다. → {parts:[시트마다 보고], file_problems, ...}
+    exam: 파일 이름에 연도·달이 없을 때 화면에서 적은 {year, month}.
+    make_roster: 그해 그 학년 명부가 아예 없으면 시트의 반·번호·이름으로 명부를 만든다(관리자만)."""
+    top = _empty_rep(res["problems"])
+    top["parts"] = []
+    ex0 = exam or res.get("exam")
+    if not ex0:
+        top["file_problems"].append("파일 이름에서 시험 연도·달을 찾지 못함 → 파일 이름을 '2026 6월 …'처럼 바꾸거나 시험 연월을 적어 주세요")
+        return top
+    prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
+    for sh in res["sheets"]:
+        rep = _empty_rep(sh["problems"])
+        rep["seen_before"] = prev[0] if prev else None
+        rep["sheet"] = sh.get("title")
+        top["parts"].append(rep)
+        g = sh["grade"]
+        ex = {"year": ex0["year"], "month": ex0["month"], "grade": g}
+        ex["kind"] = exam_kind(ex)
+        eid = exam_id_of(ex)
+        rep["exam_id"] = eid
+        if sh["problems"] or not sh["students"]:
+            if not sh["students"]:
+                rep["file_problems"].append("학생 줄이 없음")
+            continue
+        if not _roster_exists(con, ex["year"], g):
+            if not make_roster:
+                rep["file_problems"].append(f"{ex['year']}학년도 {g}학년 명부가 없음 → 관리자가 명부를 먼저 넣거나, "
+                                            "'명부가 없으면 시트로 만들기'를 켜고 올려 주세요")
+                continue
+            rows = [{"hakbun": f"{g}{s['class']}{s['number']:02d}", "name": s["name"], "prev_hakbun": ""} for s in sh["students"]]
+            r = import_roster(con, ex["year"], rows)
+            rep["roster_made"] = r
+        con.execute("INSERT OR IGNORE INTO exams VALUES (?,?,?,?,?,?,?)",
+                    (eid, ex["kind"], ex["year"], ex["month"], g, None, None))
+        cur = con.execute("INSERT INTO imports (file_name, file_hash, imported_at, exam_id, n_pages) VALUES (?,?,?,?,?)",
+                          (file_name, file_hash, datetime.now().isoformat(timespec="seconds"), eid, len(sh["students"])))
+        import_id = cur.lastrowid
+        for s in sh["students"]:
+            where = f"{sh.get('title', '')} {s['row']}줄"
+            if s["problems"]:
+                rep["held"].append((where, " · ".join(s["problems"])))
+                continue
+            enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                              (ex["year"], g, s["class"], s["number"])).fetchone()
+            if not enr:
+                rep["held"].append((where, f"{ex['year']}학년도 명부에 {g}학년 {s['class']}반 {s['number']}번이 없음"))
+                continue
+            uid = enr[0]
+            if norm_name(enr[1]) != norm_name(s["name"]):
+                rep["held"].append((where, f"{g}학년 {s['class']}반 {s['number']}번: 시트 이름과 명부 이름이 다름"))
+                continue
+            h = hashlib.sha256(json.dumps({"exam": eid, "class": s["class"], "number": s["number"], "name": s["name"],
+                                           "areas": s["areas"]}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+            old = con.execute("SELECT record_hash FROM mock_sheets WHERE exam_id=? AND uid=?", (eid, uid)).fetchone()
+            if old and old[0] == h:
+                rep["same"] += 1
+                continue
+            if old and not replace:
+                rep["held"].append((where, "이미 저장된 같은 시험 값과 다름 (바꾸려면 관리자가 '바꾸기'를 켜고 올리기)"))
+                continue
+            if old:
+                _delete_sheet(con, eid, uid)
+                rep["replaced"] += 1
+            con.execute("INSERT INTO mock_sheets VALUES (?,?,?,?,?,?,?,?)",
+                        (eid, uid, g, s["class"], s["number"], h, import_id, s["row"]))
+            for area, a in s["areas"].items():
+                con.execute("INSERT INTO mock_scores VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (eid, uid, area, AREA_MAX.get(area), a.get("raw"), a.get("std"), None, None, None,
+                             a.get("percentile"), a.get("grade"), None, a.get("subject")))
+            rep["saved"] += 1
+        con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
+                    (rep["saved"], rep["same"], len(rep["held"]), import_id))
+    con.commit()
+    return top
+
+
+def import_file(con, path, replace=False, file_name=None, exam=None, make_roster=False) -> dict:
+    """PDF(모의고사 통지표), 엑셀(학교 모의고사 성적 시트 또는 내신 일람표)을 구분해 넣는다.
+    file_name: 원래 파일 이름(화면에서 올리면 임시 이름으로 저장되므로). 시트의 시험 연월을 여기서 찾는다."""
     path = Path(path)
+    file_name = file_name or path.name
     if path.suffix.lower() == ".pdf":
         return import_pdf(con, path, replace)
     if path.suffix.lower() in (".xlsx", ".xlsm"):
+        import mocksheet
+        if mocksheet.is_mock_workbook(path):
+            res = mocksheet.read_xlsx(path)
+            res["exam"] = mocksheet.exam_from_name(Path(file_name).stem)
+            return import_mocksheet(con, res, file_name, hashlib.sha256(path.read_bytes()).hexdigest(), replace,
+                                    exam, make_roster)
         import ilramphyo
         res = ilramphyo.read_xlsx(path)
         return import_ilram(con, res, path.name, hashlib.sha256(path.read_bytes()).hexdigest(), replace)
@@ -449,6 +551,8 @@ def status(con) -> str:
 
 
 def _report_import(rep) -> str:
+    if "parts" in rep:
+        return "\n".join([f"  파일 전체: {m}" for m in rep["file_problems"]] + [_report_import(p) for p in rep["parts"]])
     out = [f"시험: {rep['exam_id']}", f"저장 {rep['saved']}명 · 이미 있음 {rep['same']}명 · 바꿈 {rep['replaced']}명 · 보류 {len(rep['held'])}쪽"]
     if rep["seen_before"]:
         out.append(f"(이 파일은 {rep['seen_before']}에 넣은 적이 있습니다)")

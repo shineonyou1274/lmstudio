@@ -827,7 +827,12 @@ def view_upload(user, results=None):
             "<b style='font-size:17px;color:var(--ink)'>여기로 파일을 끌어다 놓거나 눌러서 고르기</b><br>"
             "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><div id='picked' class='sub' style='margin-top:8px'></div></label>"
             "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
+            "<label style='margin-top:10px'>모의고사 성적 시트의 시험 연월 <span class='na'>(파일 이름에 '2026'과 '6월'이 없을 때만)</span> "
+            "<input type='text' name='exam_ym' placeholder='예: 2026-06' style='max-width:140px'></label>"
             f"{admin_roster}"
+            + ("<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='make_roster' value='1' style='width:auto'> "
+               "모의고사 성적 시트: 그해 그 학년 명부가 아직 없으면 시트의 반·번호·이름으로 명부 만들기 <span class='na'>(지난 학년 자료를 처음 넣을 때 · 관리자만)</span></label>"
+               if user["is_admin"] else "")
             + ("<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='replace' value='1' style='width:auto'> "
                "이미 저장된 같은 시험 성적을 새 파일 내용으로 바꾸기 <span class='na'>(성적이 정정되었을 때만 · 관리자만)</span></label>"
                if user["is_admin"] else "<p class='sub' style='margin-top:10px'>이미 저장된 성적을 고쳐야 하면 관리자에게 새 파일로 바꿔 달라고 하세요.</p>")
@@ -836,6 +841,7 @@ def view_upload(user, results=None):
             "<div class='card'><b>무엇을 올리나요?</b><ul class='facts' style='margin-top:8px'>"
             "<li class='info'><b>모의고사</b> 학교로 온 <b>개인별 성적통지표 PDF</b>(반별 파일 그대로). 문항별 정오와 세부영역까지 읽습니다.</li>"
             "<li class='info'><b>내신</b> 나이스 <b>전과목 성적 일람표 엑셀</b>(지필 회차별 또는 학기말). 석차등급을 학년 수강자 안에서 계산하므로 <b>학년 전체</b> 파일을 올려 주세요.</li>"
+            "<li class='info'><b>모의고사 성적 시트</b> OMR로 만든 학교 성적 시트(시트 이름 '1학년 data'·'2학년 data'·'3학년_data'). 학년 시트마다 따로 저장합니다. 원점수·표준점수·백분위·등급만 있고 문항 정오는 없습니다.</li>"
             "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
             + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"

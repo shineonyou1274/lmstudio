@@ -57,7 +57,7 @@ def exam_name(exam_id: str | None) -> str:
     if len(p) == 4 and p[3] == "학기말":
         return f"{p[0]}학년도 {p[1]}학기 {p[2]} 학기말 (내신)"
     if len(p) >= 4:
-        return f"{p[0]}년 {p[1]}월 {p[2]} {'-'.join(p[3:])} (모의고사)"
+        return f"{p[0]}년 {int(p[1]) if p[1].isdigit() else p[1]}월 {p[2]} {'-'.join(p[3:])} (모의고사)"
     return exam_id
 
 
@@ -77,10 +77,37 @@ def _sweep(db_path):
             pass
 
 
+def exam_hint(text: str | None) -> dict | None:
+    """화면에 적은 시험 연월 '2026-06', '2026.6', '2026 6' → {year, month}. 비었거나 모르면 None."""
+    import re
+    m = re.fullmatch(r"\s*(20\d\d)\s*[-./년 ]\s*(1[0-2]|0?[1-9])\s*월?\s*", text or "")
+    return {"year": int(m.group(1)), "month": int(m.group(2))} if m else None
+
+
+def _result_of(rep, fname) -> dict:
+    r = {"name": fname, "title": exam_name(rep["exam_id"]), "summary": "", "held": [], "problems": []}
+    if rep.get("sheet"):
+        r["title"] += f" · {rep['sheet']}"
+    r["ok"] = bool(rep["exam_id"]) and not rep["file_problems"]
+    r["summary"] = (f"새로 저장 {rep['saved']}명 · 이미 있음 {rep['same']}명"
+                    + (f" · 바꿈 {rep['replaced']}명" if rep["replaced"] else "")
+                    + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else ""))
+    if rep.get("roster_made"):
+        m = rep["roster_made"]
+        r["summary"] += f" · 시트로 명부 만듦(새 학생 {m['new']}명, 작년과 이음 {m['linked']}명, 확인 필요 {len(m['pending'])}명)"
+    if rep["seen_before"]:
+        r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
+    r["problems"] = list(rep["file_problems"])
+    r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
+    return r
+
+
 def handle(con, db_path, user, fields, files) -> list[dict]:
-    """파일마다 결과: {name, ok, title, lines:[], held:[], problems:[]}."""
+    """파일마다 결과: {name, ok, title, lines:[], held:[], problems:[]}. 학년 시트가 여럿인 모의 시트는 시트마다 하나."""
     # 이미 저장된 성적을 새 파일로 바꾸는 일은 관리자만(학교 전체 성적을 덮어쓸 수 있으므로)
     replace = fields.get("replace") == "1" and bool(user["is_admin"])
+    make_roster = fields.get("make_roster") == "1" and bool(user["is_admin"])
+    hint = exam_hint(fields.get("exam_ym"))
     _sweep(db_path)
     out = []
     for fname, data in files:
@@ -113,16 +140,19 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                 r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
                 continue
-            rep = store.import_file(con, tmp, replace)
-            r["title"] = exam_name(rep["exam_id"])
-            r["ok"] = bool(rep["exam_id"]) and not rep["file_problems"]
-            r["summary"] = (f"새로 저장 {rep['saved']}명 · 이미 있음 {rep['same']}명"
-                            + (f" · 바꿈 {rep['replaced']}명" if rep["replaced"] else "")
-                            + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else ""))
-            if rep["seen_before"]:
-                r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
-            r["problems"] = list(rep["file_problems"])
-            r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
+            rep = store.import_file(con, tmp, replace, file_name=fname, exam=hint, make_roster=make_roster)
+            if "parts" in rep:          # 학교 모의고사 성적 시트: 학년 시트마다 결과 하나
+                out.pop()
+                if rep["file_problems"] or not rep["parts"]:
+                    r["title"] = "모의고사 성적 시트"
+                    r["problems"] = list(rep["file_problems"]) or ["읽을 학년 시트가 없음"]
+                    out.append(r)
+                for part in rep["parts"]:
+                    pr = _result_of(part, fname)
+                    out.append(pr)
+                    accounts.log(con, user["id"], "upload", detail=f"{pr['title']}: {fname} · {pr['summary']}")
+                continue
+            r.update(_result_of(rep, fname))
             accounts.log(con, user["id"], "upload", detail=f"{r['title']}: {fname} · {r['summary']}")
         except Exception as e:  # 읽다가 깨진 파일 등: 반쯤 저장된 것은 되돌리고, 이유를 보여 주고, 다른 파일은 계속
             con.rollback()
