@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import statistics
 
+import grade_conv
 import insights
 import naesin_view
 
@@ -98,17 +99,13 @@ def position(con, uid, cache=None):
 
 
 MIN_COHORT = 30                              # 같은 학년에서 내신이 저장된 학생이 이보다 적으면 줄 세우지 않는다
-GRADE_MID = {1: 5.0, 2: 22.0, 3: 50.0, 4: 78.0, 5: 95.0}   # 5등급 구간 가운데(상위 %): 1등급 0~10, 2등급 10~34 …
-
-
 def grade_position(table):
-    """학년 학생이 다 저장되지 않았을 때: 과목마다 석차등급 구간의 가운데(상위 %)를 학점으로 평균한 추정 위치."""
-    pairs = [(g, c) for t in table for g, c in t["pairs"] if g in GRADE_MID and c]
-    w = sum(c for _, c in pairs)
-    if not w:
+    """학년 학생이 다 저장되지 않았을 때: 내신 학점가중 평균(5등급)을 부산교육청 실측 대응표에 대어 본 추정 위치."""
+    avg = naesin_overall(table)
+    if avg is None:
         return None
-    top = sum(GRADE_MID[g] * c for g, c in pairs) / w
-    return {"rank": None, "n": None, "top": top, "band": band_of(top), "estimated": True}
+    top = grade_conv.top_from_avg5(avg)
+    return {"rank": None, "n": None, "top": top, "band": band_of(top), "estimated": True, "avg5": avg}
 
 
 def mock_position(con, uid, exam_id):

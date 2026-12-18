@@ -90,7 +90,7 @@ def verdict(o):
     p = o["pos"]
     if p:
         if p.get("estimated"):
-            parts.append(f"<b>학년 {p['band']}</b> · 과목별 석차등급으로 추정한 위치 상위 약 {p['top']:.0f}%")
+            parts.append(f"<b>학년 {p['band']}</b> · 내신 평균 {p['avg5']:.2f}등급으로 추정한 위치 상위 약 {p['top']:.0f}%")
         else:
             parts.append(f"<b>학년 {p['band']}</b> · 내신 전체 평균으로 학년 {p['n']}명 중 {p['rank']}번째(상위 {p['top']:.0f}%)")
     if o["naesin_trend"]:
@@ -294,8 +294,9 @@ def admissions_html(a):
         import admissions as _ad0
         head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치{'(추정)' if a.get('estimated') else ''} <b style='font-size:18px'>상위 {'약 ' if a.get('estimated') else ''}{a['top']:.0f}%</b> "
                 f"· 지난 합격선(9등급 시절)에 견주면 <b style='font-size:18px'>{_ad0.plain_9(a['eq'])}</b>쯤입니다"
-                "<br><span class='sub'>" + ("학년 학생 성적이 아직 다 들어오지 않아, 과목별 석차등급(1등급 상위 10% 안, 2등급 10~34% …)의 "
-                "가운데 값을 학점으로 평균해 위치를 추정했습니다. " if a.get("estimated") else "") + "5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
+                "<br><span class='sub'>" + ("학년 학생 성적이 아직 다 들어오지 않아, 내신 평균(5등급)을 부산 지역 고2 15,978명의 누적 분포에 대어 위치를 추정했습니다. "
+                if a.get("estimated") else "") + "9등급 환산은 같은 위치(상위 %)의 9등급 평균입니다(부산교육청 실측 대응표, 2026-09, 고2 1학기까지 누적). "
+                "공식 환산식이 아니며 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
     from collections import Counter
     import admissions as _ad

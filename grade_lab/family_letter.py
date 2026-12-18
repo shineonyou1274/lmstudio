@@ -127,8 +127,9 @@ def render(con, pf, o, fs, dg, user):
     if o["pos"]:
         p = o["pos"]
         pos = (f"<div class='psec' data-opt='pos'><h5>학년 안 위치</h5><p style='margin:0'>내신 전체 평균으로 보면 학년 상위 약 "
-               f"<b>{p['top']:.0f}%</b>입니다. 학교 공식 석차가 아니라 과목별 석차등급"
-               + ("으로 추정한" if p.get("estimated") else "의 평균으로 견준") + " 참고 값입니다.</p></div>")
+               f"<b>{p['top']:.0f}%</b>입니다. 학교 공식 석차가 아니라 "
+               + ("내신 평균을 부산 지역 고2 누적 분포(부산교육청 자료)에 대어 추정한" if p.get("estimated") else "과목별 석차등급의 평균으로 견준")
+               + " 참고 값입니다.</p></div>")
     good = [f"{r['area']}: 내신 평균 {r['naesin']:.2f}등급" + (f", 모의 최근 평균 {r['mock']:.1f}등급" if r["mock"] is not None else "")
             for r in o["good"] if r["naesin"] is not None]
     # 학부모가 바로 알아볼 수 있는 '등급이 오름·유지' 사실만(세부영역·정답률 같은 전문 표현은 뺀다)

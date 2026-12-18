@@ -72,11 +72,21 @@ class MinRule(unittest.TestCase):
 
 class Convert(unittest.TestCase):
     def test_to_9(self):
-        self.assertEqual(ad.to_9(1), 1.0)
-        self.assertAlmostEqual(ad.to_9(17), 3.0)
-        self.assertAlmostEqual(ad.to_9(50), 5.0)
-        self.assertTrue(3 < ad.to_9(20) < 4)
-        self.assertEqual(ad.to_9(99.5), 9.0)
+        # 부산교육청 실측 대응표(표 2-A) 원표 값은 그대로, 사이는 직선으로
+        import grade_conv as gc
+        self.assertEqual(ad.to_9(0), 1.0)
+        self.assertAlmostEqual(ad.to_9(0.68), 1.28)
+        self.assertAlmostEqual(ad.to_9(16.58), 3.30)
+        self.assertAlmostEqual(ad.to_9(49.96), 5.03)
+        self.assertAlmostEqual(ad.to_9(100), 9.0)
+        self.assertTrue(2.25 < ad.to_9(6) < 2.39)
+        self.assertAlmostEqual(gc.top_from_avg5(1.42), 5.44)
+        self.assertAlmostEqual(gc.eq9_from_avg5(2.5), 4.18)
+        self.assertAlmostEqual(gc.top_from_avg5(55 / 39), 5.315498575, places=6)     # 선생님 엑셀 2번 시트 보간 결과와 같다
+        self.assertAlmostEqual(gc.eq9_from_avg5(55 / 39), 2.230512821, places=6)
+        self.assertEqual(len(gc.TABLE), 29)
+        # 예전 방식(과목 하나의 비율표)보다 평균 등급을 덜 좋게 본다: 상위 10%는 9등급 평균 약 2.8
+        self.assertTrue(2.7 < ad.to_9(10) < 2.9)
 
     def test_verdict(self):
         self.assertEqual(ad.verdict(1.5, 2.0, 2.3), "안정")
