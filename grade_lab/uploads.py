@@ -90,7 +90,9 @@ def _result_of(rep, fname) -> dict:
     r = {"name": fname, "title": exam_name(rep["exam_id"]), "summary": "", "held": [], "problems": []}
     if rep.get("sheet"):
         r["title"] += f" · {rep['sheet']}"
-    r["ok"] = bool(rep["exam_id"]) and not rep["file_problems"]
+    # 하나도 저장하지 못했으면(모두 보류) 성공 표시를 하지 않는다
+    r["ok"] = (bool(rep["exam_id"]) and not rep["file_problems"]
+               and (rep["saved"] + rep["same"] + rep["replaced"] > 0 or not rep["held"]))
     r["summary"] = (f"새로 저장 {rep['saved']}명 · 이미 있음 {rep['same']}명"
                     + (f" · 바꿈 {rep['replaced']}명" if rep["replaced"] else "")
                     + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else ""))

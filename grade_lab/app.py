@@ -829,6 +829,10 @@ def view_upload(user, results=None):
             lines += f"<li class='info'>… 외 {len(r['held']) - 30}건</li>"
         res += (f"<div class='card' style='margin-top:10px'><ul class='facts'><li class='{tone}'><b>{'✓' if r['ok'] else '✕'} {E(r['title'] or r['name'])}</b>"
                 f"<span class='na'> · {E(r['name'])}</span><br>{E(r['summary'])}</li>{lines}</ul></div>")
+    want_roster = bool(user["is_admin"]) and any("명부" in h and "없음" in h for r in results or [] for h in r["held"] + r["problems"])
+    if want_roster:
+        res = ("<div class='notice'><b>명부에 없는 학생이 있습니다.</b> 아래 '명부에 없는 학생도 넣기'를 켜 두었습니다. "
+               "같은 파일을 다시 골라 올리면 명부를 만들고 저장합니다.</div>") + res
     if results:
         res = ("<h2>올린 결과</h2><p class='sub'>검산이 맞지 않거나 명부에 없는 학생은 저장하지 않고 이유를 보여 줍니다. "
                "명부를 고친 뒤 같은 파일을 다시 올리면 됩니다(이미 저장된 학생은 그대로 둡니다).</p>" + res)
@@ -842,12 +846,17 @@ def view_upload(user, results=None):
             "<b style='font-size:17px;color:var(--ink)'>여기로 파일을 끌어다 놓거나 눌러서 고르기</b><br>"
             "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><div id='picked' class='sub' style='margin-top:8px'></div></label>"
             "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
+            + ("<label style='display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px'>"
+               "<input type='checkbox' name='make_roster' value='1' style='width:auto;margin-top:3px'"
+               + (" checked" if want_roster else "") + ">"
+               "<span><b>명부에 없는 학생도 넣기</b> <span class='na'>(관리자만)</span><br>"
+               "<span class='sub'>학생부·모의고사 성적 시트에 있는 반·번호·이름으로 명부를 만들고 성적을 저장합니다. "
+               "학생부는 1학년 학번과 2학년 학번을 같은 학생으로 잇습니다. 명부를 아직 넣지 않았을 때 켜세요.</span></span></label>"
+               if user["is_admin"] else "")
+            + 
             "<label style='margin-top:10px'>모의고사 성적 시트의 시험 연월 <span class='na'>(파일 이름에 '2026'과 '6월'이 없을 때만)</span> "
             "<input type='text' name='exam_ym' placeholder='예: 2026-06' style='max-width:140px'></label>"
             f"{admin_roster}"
-            + ("<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='make_roster' value='1' style='width:auto'> "
-               "모의고사 성적 시트·학생부: 명부에 아직 없는 학생이면 파일의 반·번호·이름으로 명부에 넣기 <span class='na'>(지난 학년 자료를 처음 넣을 때 · 관리자만)</span></label>"
-               if user["is_admin"] else "")
             + ("<label style='display:flex;gap:8px;align-items:center;margin-top:10px'><input type='checkbox' name='replace' value='1' style='width:auto'> "
                "이미 저장된 같은 시험 성적을 새 파일 내용으로 바꾸기 <span class='na'>(성적이 정정되었을 때만 · 관리자만)</span></label>"
                if user["is_admin"] else "<p class='sub' style='margin-top:10px'>이미 저장된 성적을 고쳐야 하면 관리자에게 새 파일로 바꿔 달라고 하세요.</p>")

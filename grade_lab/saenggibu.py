@@ -148,6 +148,7 @@ class _Student:
         self.ncols = 0
         self.semester = None
         self.credit_sum = 0
+        self.credit_subjects = []  # 검산이 틀렸을 때 어떤 과목을 읽었는지 보여 주려고
         self.pages = 0
 
 
@@ -173,11 +174,12 @@ def _take_table(st: _Student, rows: list[list]):
     kind = _kind_of_title(first)
     if kind:
         st.kind, st.hmap, st.semester, st.credit_sum = kind, _header_map(rows[1]) if len(rows) > 1 else None, None, 0
+        st.credit_subjects = []
         st.ncols = len(rows[1]) if len(rows) > 1 else 0
         body = rows[2:]
     elif _header_map(rows[0]):
         if st.kind != MAIN_KIND:                  # 새 일반 과목 표(이어지는 표면 학기·학점 합을 그대로 둔다)
-            st.semester, st.credit_sum = None, 0
+            st.semester, st.credit_sum, st.credit_subjects = None, 0, []
         st.kind, st.hmap, st.ncols = MAIN_KIND, _header_map(rows[0]), len(rows[0])
         body = rows[1:]
     elif st.kind and st.hmap and len(rows[0]) == st.ncols and (first.isdigit() or first == ""):
@@ -193,8 +195,9 @@ def _take_table(st: _Student, rows: list[list]):
         if c0.startswith("이수학점"):
             tot = next((_int(x) for x in row[1:] if _int(x) is not None), None)
             if tot is not None and tot != st.credit_sum:
-                st.problems.append(f"{st.grade}학년 {st.kind} 과목: 학점 합 {st.credit_sum}이 이수학점 합계 {tot}와 다름")
-            st.credit_sum, st.semester = 0, None
+                st.problems.append(f"{st.grade}학년 {st.kind} 과목: 학점 합 {st.credit_sum}이 이수학점 합계 {tot}와 다름 "
+                                   f"(읽은 과목: {', '.join(st.credit_subjects) or '없음'})")
+            st.credit_sum, st.semester, st.credit_subjects = 0, None, []
             continue
         if c0.startswith("※"):
             continue
@@ -210,6 +213,7 @@ def _take_table(st: _Student, rows: list[list]):
         r = _parse_row(cells, st.kind, st.problems)
         r["grade"], r["semester"] = st.grade, st.semester
         st.credit_sum += r["credits"] or 0
+        st.credit_subjects.append(f"{r['semester']}학기 {r['subject']} {r['credits']}")
         st.rows.append(r)
 
 

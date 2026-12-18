@@ -59,7 +59,8 @@ class Read(unittest.TestCase):
 
     def test_credit_check_catches_error(self):
         res = self.sg.read_pdf(FIX / "saenggibu_broken.pdf")
-        self.assertTrue(any("이수학점 합계 9" in p for p in res["students"][0]["problems"]))
+        self.assertTrue(any("이수학점 합계 9" in p and "읽은 과목: 1학기 공통국어1 4, 1학기 공통수학1 4" in p
+                            for p in res["students"][0]["problems"]))
 
     def test_year_of(self):
         a = self.res["students"][0]
@@ -167,6 +168,16 @@ class Save(unittest.TestCase):
         self.assertTrue(out[0]["ok"])
         self.assertIn("학교생활기록부", out[0]["title"])
         self.assertIn("새로 저장 2명", out[0]["summary"])
+        import app
+        page = app.view_upload(ADMIN, out)
+        self.assertNotIn("명부에 없는 학생이 있습니다", page)
+        self.assertNotIn("value='1' style='width:auto;margin-top:3px' checked", page)
+        out = uploads.handle(store.connect(self.d / "t2.db"), self.d / "t2.db", ADMIN, {}, [("a.pdf", data)])
+        page = app.view_upload(ADMIN, out)
+        self.assertIn("명부에 없는 학생이 있습니다", page)
+        self.assertIn("checked", page)                         # 다시 올릴 때 바로 켜져 있음
+        teacher = dict(ADMIN, is_admin=0)
+        self.assertNotIn("make_roster", app.view_upload(teacher, out))
 
 
 if __name__ == "__main__":
