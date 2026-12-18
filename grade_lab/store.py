@@ -7,6 +7,7 @@
   python grade_lab\\store.py roster 2026 명부2026.csv      그해 학년 명부 넣기 (학번, 이름 / 선택: 이전학번)
   python grade_lab\\store.py import 통지표.pdf              모의고사 성적통지표(PDF) 넣기
   python grade_lab\\store.py import 일람표.xlsx             내신 전과목 성적 일람표(엑셀, 지필 회차·학기말) 넣기
+  python grade_lab\\store.py import 학생부.pdf             나이스 학교생활기록부 PDF의 교과 성적 넣기(반 PDF 하나에 여러 명도 됨)
   python grade_lab\\store.py import "6월 모의고사 성적(2026).xlsx"   학교 모의고사 성적 시트(시트 이름 'N학년 data') 넣기
   python grade_lab\\store.py link 2026 2103 2025-0007      명부에서 자동으로 못 이은 학생을 직접 잇기
   python grade_lab\\store.py status                        저장된 시험·인원 요약 (이름 없음)
@@ -98,6 +99,14 @@ CREATE TABLE IF NOT EXISTS naesin_scores (
   uid TEXT NOT NULL REFERENCES students(uid),
   subject TEXT NOT NULL, credits INTEGER, score REAL NOT NULL,
   PRIMARY KEY (nexam_id, uid, subject)
+);
+CREATE TABLE IF NOT EXISTS naesin_official (    -- 학생부(나이스) 교과학습발달상황의 학기 성적. 계산값보다 먼저 쓴다
+  uid TEXT NOT NULL REFERENCES students(uid),
+  school_year INTEGER NOT NULL, grade INTEGER NOT NULL, semester INTEGER NOT NULL,
+  subject TEXT NOT NULL, kind TEXT NOT NULL, area TEXT, credits INTEGER,
+  raw REAL, avg REAL, std REAL, achievement TEXT, dist TEXT, rank_grade INTEGER, takers INTEGER,
+  import_id INTEGER NOT NULL,
+  PRIMARY KEY (uid, school_year, semester, subject)
 );
 CREATE TABLE IF NOT EXISTS mock_supplement (
   exam_id TEXT NOT NULL, uid TEXT NOT NULL, subject TEXT NOT NULL, item_nos TEXT NOT NULL,
@@ -513,12 +522,98 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
     return top
 
 
+# ---------- 학교생활기록부(나이스) PDF: 교과학습발달상황 ----------
+
+OFFICIAL_FIELDS = ("kind", "area", "credits", "raw", "avg", "std", "achievement", "dist", "rank_grade", "takers")
+
+
+def _ensure_enrolled(con, stu, make_roster) -> tuple[str | None, str | None]:
+    """학생부 학생 → (고유번호, 못 찾은 이유). make_roster면 비어 있는 학년 자리에 명부를 채운다(앞 학년 학번으로 이어서)."""
+    import saenggibu
+    y, g = stu["school_year"], stu["cur_grade"]
+    name = norm_name(stu["name"])
+    if make_roster:
+        prev_hb = None
+        for h in stu["history"]:
+            hy = saenggibu.year_of(stu, h["grade"])
+            hb = f"{h['grade']}{h['class']}{h['number']:02d}"
+            have = con.execute("SELECT name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                               (hy, h["grade"], h["class"], h["number"])).fetchone()
+            if not have:
+                import_roster(con, hy, [{"hakbun": hb, "name": name, "prev_hakbun": prev_hb or ""}])
+            ok = con.execute("SELECT name FROM enrollments WHERE school_year=? AND hakbun=?", (hy, hb)).fetchone()
+            prev_hb = hb if ok and norm_name(ok[0]) == name else None
+    enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                      (y, g, stu["class"], stu["number"])).fetchone()
+    if not enr:
+        return None, f"{y}학년도 명부에 {g}학년 {stu['class']}반 {stu['number']}번이 없음"
+    if norm_name(enr[1]) != name:
+        return None, f"{g}학년 {stu['class']}반 {stu['number']}번: 학생부 이름과 명부 이름이 다름"
+    return enr[0], None
+
+
+def import_saenggibu(con, res: dict, file_name: str, file_hash: str, replace=False, make_roster=False) -> dict:
+    """saenggibu.read_pdf 결과를 저장한다. 학생마다: 새 학기 성적은 더하고, 이미 있는 값과 다르면 바꾸지 않는다(관리자 '바꾸기'만)."""
+    import saenggibu
+    rep = _empty_rep(res["problems"])
+    prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
+    rep["seen_before"] = prev[0] if prev else None
+    if not res["students"]:
+        return rep
+    rep["exam_id"] = "학생부"
+    cur = con.execute("INSERT INTO imports (file_name, file_hash, imported_at, exam_id, n_pages) VALUES (?,?,?,?,?)",
+                      (file_name, file_hash, datetime.now().isoformat(timespec="seconds"), "학생부", len(res["students"])))
+    import_id = cur.lastrowid
+    for stu in res["students"]:
+        if stu["problems"]:
+            rep["held"].append((stu["first_page"], f"{stu['class']}반 {stu['number']}번: " + " · ".join(stu["problems"][:3])
+                                + (f" 외 {len(stu['problems']) - 3}건" if len(stu["problems"]) > 3 else "")))
+            continue
+        uid, why = _ensure_enrolled(con, stu, make_roster)
+        if not uid:
+            rep["held"].append((stu["first_page"], why))
+            continue
+        new = {}
+        for r in stu["rows"]:
+            new[(saenggibu.year_of(stu, r["grade"]), r["semester"], r["subject"])] = (r["grade"],) + tuple(r[k] for k in OFFICIAL_FIELDS)
+        old = {(y, s_, sj): rest for y, s_, sj, *rest in con.execute(
+            "SELECT school_year, semester, subject, grade, " + ", ".join(OFFICIAL_FIELDS)
+            + " FROM naesin_official WHERE uid=?", (uid,))}
+        old = {k: tuple(v) for k, v in old.items()}
+        changed = [k for k in new if k in old and old[k] != new[k]]
+        added = [k for k in new if k not in old]
+        if changed and not replace:
+            rep["held"].append((stu["first_page"], f"이미 저장된 학생부 성적과 다른 과목 {len(changed)}개 "
+                                                   "(성적 정정이면 관리자가 '바꾸기'를 켜고 올리기)"))
+            continue
+        if not changed and not added:
+            rep["same"] += 1
+            continue
+        for k in changed + added:
+            con.execute("DELETE FROM naesin_official WHERE uid=? AND school_year=? AND semester=? AND subject=?", (uid,) + k)
+            v = new[k]
+            con.execute("INSERT INTO naesin_official VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (uid, k[0], v[0], k[1], k[2]) + v[1:] + (import_id,))
+        if changed:
+            rep["replaced"] += 1
+        else:
+            rep["saved"] += 1
+    con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
+                (rep["saved"], rep["same"], len(rep["held"]), import_id))
+    con.commit()
+    return rep
+
+
 def import_file(con, path, replace=False, file_name=None, exam=None, make_roster=False) -> dict:
     """PDF(모의고사 통지표), 엑셀(학교 모의고사 성적 시트 또는 내신 일람표)을 구분해 넣는다.
     file_name: 원래 파일 이름(화면에서 올리면 임시 이름으로 저장되므로). 시트의 시험 연월을 여기서 찾는다."""
     path = Path(path)
     file_name = file_name or path.name
     if path.suffix.lower() == ".pdf":
+        import saenggibu
+        if saenggibu.is_saenggibu(path):
+            return import_saenggibu(con, saenggibu.read_pdf(path), file_name,
+                                    hashlib.sha256(path.read_bytes()).hexdigest(), replace, make_roster)
         return import_pdf(con, path, replace)
     if path.suffix.lower() in (".xlsx", ".xlsm"):
         import mocksheet
@@ -545,6 +640,9 @@ def status(con) -> str:
     for eid, n in con.execute("SELECT exam_id, COUNT(*) FROM mock_sheets GROUP BY exam_id ORDER BY exam_id"):
         lines.append(f"  {eid}: {n}명")
     lines.append("[내신]")
+    for y, sem, g, n in con.execute("SELECT school_year, semester, grade, COUNT(DISTINCT uid) FROM naesin_official "
+                                    "GROUP BY school_year, semester, grade ORDER BY 1, 2"):
+        lines.append(f"  학생부 {y}학년도 {sem}학기 고{g}: {n}명")
     for nid, n in con.execute("SELECT nexam_id, COUNT(DISTINCT uid) FROM naesin_scores GROUP BY nexam_id ORDER BY nexam_id"):
         lines.append(f"  {nid}: {n}명")
     return "\n".join(lines)

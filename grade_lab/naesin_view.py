@@ -1,5 +1,6 @@
 """저장된 내신 일람표로 학생의 학기별 성적을 만든다. AI는 쓰지 않는다.
 
+학생부(나이스) PDF의 교과학습발달상황을 넣은 학기는 그 값(원점수·과목평균·성취도·석차등급·수강자수)을 그대로 쓴다.
 일람표 '학기말'에는 과목별 환산 합계(소수 둘째 자리)만 있다. 그래서 이 프로그램이
   원점수(합계를 정수로 반올림) · 성취도(A~E) · 석차등급(5등급, 그 학년 수강자 안에서)
 을 naesin.py의 규칙(교육청 지침 기준, 확인 상태는 rules에 기록)으로 계산한다.
@@ -77,6 +78,23 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
                 r["achievement"] = naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60})
                 rk, n = cache.ranks(nid, subj)
                 r["grade"], r["rank"], r["ties"], r["takers"] = rk[uid]["grade"], rk[uid]["rank"], rk[uid]["ties"], n
+    # 학생부(나이스) 성적이 있는 학기는 그 값을 쓴다. 일람표로 계산한 값보다 학생부가 맞다.
+    for (y, sem, g, subj, kind, area, cr, raw, avg, std, ach, rk, n) in con.execute(
+            "SELECT school_year, semester, grade, subject, kind, area, credits, raw, avg, std, achievement, rank_grade, takers "
+            "FROM naesin_official WHERE uid=? ORDER BY school_year, semester", (uid,)):
+        S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
+                                       "subjects": {}, "has_final": False})
+        if not S.get("official"):
+            S["official"] = True
+            # 학기말을 일람표로 계산한 과목은 지우고(지필 회차 점수만 남긴다) 학생부 값으로 채운다
+            for r in S["subjects"].values():
+                for k in ("sum", "total", "achievement", "grade", "rank", "ties", "takers"):
+                    r.pop(k, None)
+        S["has_final"] = True
+        r = S["subjects"].setdefault(subj, {"subject": subj, "rounds": {}})
+        r.update({"credits": cr, "area": area_of(subj), "pe_arts": kind == "체육예술" or is_pe_arts(subj),
+                  "liberal": kind == "교양", "official": True, "sum": None, "total": raw, "avg": avg, "std": std,
+                  "achievement": ach, "grade": rk, "takers": n})
     out = []
     for key in sorted(sems):
         S = sems[key]

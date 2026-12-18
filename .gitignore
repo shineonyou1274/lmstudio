@@ -13,6 +13,7 @@ grade_lab/local_data/
 # 통지표 PDF(가상 시험용 PDF만 예외)
 *.pdf
 !grade_lab/tests/fixtures/tongjipyo_*.pdf
+!grade_lab/tests/fixtures/saenggibu_*.pdf
 # 성적 일람표 엑셀
 *.xlsx
 *.xls

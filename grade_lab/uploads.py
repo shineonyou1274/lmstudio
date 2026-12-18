@@ -1,6 +1,6 @@
 """화면에서 성적 파일 올리기. 시험이 끝나면 담임·학년부가 바로 올린다.
 
-- 모의고사 통지표 PDF, 내신 전과목 일람표 엑셀(.xlsx, 구글 시트는 '파일 → 다운로드 → Microsoft Excel'로 받은 것)
+- 모의고사 통지표 PDF, 나이스 학교생활기록부 PDF(교과 성적만), 학교 모의고사 성적 시트, 내신 전과목 일람표 엑셀(.xlsx, 구글 시트는 '파일 → 다운로드 → Microsoft Excel'로 받은 것)
 - 학년 명부 CSV(관리자만, 학년도 필요)
 올린 파일은 성적 저장 파일 옆의 임시 폴더에 잠깐 두었다가 읽고 바로 지운다(원본 파일을 남기지 않는다).
 """
@@ -51,6 +51,8 @@ def exam_name(exam_id: str | None) -> str:
     """'2026-10-고2-전국연합' → '2026년 10월 고2 전국연합', '2026-1-고2-지필1' → '2026학년도 1학기 고2 지필 1회'."""
     if not exam_id:
         return "알 수 없는 시험"
+    if exam_id == "학생부":
+        return "학교생활기록부 교과 성적 (내신)"
     p = exam_id.split("-")
     if len(p) == 4 and p[3].startswith("지필"):
         return f"{p[0]}학년도 {p[1]}학기 {p[2]} 지필 {p[3][2:]}회 (내신)"
@@ -126,7 +128,7 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                 r["problems"].append("명부를 넣으려면 학년도(예: 2026)를 적어 주세요.")
                 continue
         elif ext not in SCORE_EXT:
-            r["problems"].append("모의고사 통지표(PDF), 내신 일람표(엑셀 .xlsx), 명부(CSV)만 올릴 수 있습니다. "
+            r["problems"].append("모의고사 통지표·학생부(PDF), 모의고사 성적 시트·내신 일람표(엑셀 .xlsx), 명부(CSV)만 올릴 수 있습니다. "
                                  "구글 시트는 '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받아 올려 주세요.")
             continue
         tmp = _tmp_dir(db_path) / f"{secrets.token_hex(8)}{ext}"

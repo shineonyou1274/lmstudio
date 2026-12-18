@@ -1,0 +1,53 @@
+{
+ "students": [
+  {
+   "name": "이가상",
+   "class": 3,
+   "number": 8,
+   "school_year": 2026,
+   "cur_grade": 2,
+   "history": [
+    {
+     "grade": 1,
+     "class": 2,
+     "number": 4
+    },
+    {
+     "grade": 2,
+     "class": 3,
+     "number": 8
+    }
+   ],
+   "rows": [
+    {
+     "grade": 1,
+     "semester": 1,
+     "kind": "일반",
+     "area": "국어",
+     "subject": "공통국어1",
+     "credits": 4,
+     "raw": 70,
+     "avg": 70.2,
+     "std": null,
+     "achievement": "C",
+     "rank_grade": 3,
+     "takers": 252
+    },
+    {
+     "grade": 1,
+     "semester": 1,
+     "kind": "일반",
+     "area": "수학",
+     "subject": "공통수학1",
+     "credits": 4,
+     "raw": 66,
+     "avg": 61.5,
+     "std": null,
+     "achievement": "D",
+     "rank_grade": 4,
+     "takers": 252
+    }
+   ]
+  }
+ ]
+}
