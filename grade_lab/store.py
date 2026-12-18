@@ -11,6 +11,7 @@
   python grade_lab\\store.py import "6월 모의고사 성적(2026).xlsx"   학교 모의고사 성적 시트(시트 이름 'N학년 data') 넣기
   python grade_lab\\store.py link 2026 2103 2025-0007      명부에서 자동으로 못 이은 학생을 직접 잇기
   python grade_lab\\store.py status                        저장된 시험·인원 요약 (이름 없음)
+  python grade_lab\\store.py backup                        지금 바로 백업 한 벌 만들기 (성적자료\\백업)
   --db 경로   를 붙이면 다른 저장 파일을 쓴다. 기본: 프로그램 폴더 옆의 성적자료\\school.db
 
 원칙
@@ -687,6 +688,11 @@ def main(argv):
         print(f"이었습니다: {argv[2]} → {uid}")
     elif cmd == "status":
         print(status(con))
+    elif cmd == "backup":
+        con.close()
+        import backup as bk
+        print(bk.report(bk.backup(db, force=True)))
+        return 0
     else:
         print(__doc__)
         return 1

@@ -18,6 +18,7 @@ import socket
 import sqlite3
 import sys
 import threading
+import time
 import webbrowser
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1283,6 +1284,26 @@ def open_server(host, port, handler, tries=20):
     raise OSError(f"{port}~{port + tries - 1}번 포트를 모두 다른 프로그램이 쓰고 있습니다: {last}")
 
 
+def start_daily_backup(db):
+    """켤 때 오늘 백업이 없으면 만들고, 켜 둔 동안 한 시간마다 날짜가 바뀌었는지 보고 하루 한 벌을 더 만든다."""
+    import backup
+
+    def once():
+        rep = backup.daily(db)
+        if rep and rep["made"]:
+            print(backup.report(rep))
+        elif rep and rep["extra_problem"]:
+            print(rep["extra_problem"])
+
+    def loop():
+        while True:
+            time.sleep(3600)
+            once()
+
+    once()
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def main(argv):
     global SHARED, CLOUD, SECURE
     import os
@@ -1330,6 +1351,8 @@ def main(argv):
         for a in addrs or ["(이 컴퓨터의 학교 망 주소를 찾지 못했습니다. 정보부에서 IP를 확인해 주세요)"]:
             print(f"   http://{a}:{port}/")
         print("윈도 방화벽 창이 뜨면 '개인/도메인 네트워크'만 허용하고 '공용 네트워크'는 허용하지 마세요.")
+    if not demo and not CLOUD:     # 클라우드는 서버가 매일 새벽 따로 백업한다(deploy/setup.sh)
+        start_daily_backup(db)
     print("끝내려면 Ctrl+C")
     if "--no-browser" not in argv and not CLOUD:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
