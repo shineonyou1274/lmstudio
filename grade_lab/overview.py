@@ -97,6 +97,20 @@ def position(con, uid, cache=None):
     return {"rank": rank, "n": len(vals), "top": top, "band": band_of(top), "values": sorted(vals.values()), "me": me}
 
 
+MIN_COHORT = 30                              # 같은 학년에서 내신이 저장된 학생이 이보다 적으면 줄 세우지 않는다
+GRADE_MID = {1: 5.0, 2: 22.0, 3: 50.0, 4: 78.0, 5: 95.0}   # 5등급 구간 가운데(상위 %): 1등급 0~10, 2등급 10~34 …
+
+
+def grade_position(table):
+    """학년 학생이 다 저장되지 않았을 때: 과목마다 석차등급 구간의 가운데(상위 %)를 학점으로 평균한 추정 위치."""
+    pairs = [(g, c) for t in table for g, c in t["pairs"] if g in GRADE_MID and c]
+    w = sum(c for _, c in pairs)
+    if not w:
+        return None
+    top = sum(GRADE_MID[g] * c for g, c in pairs) / w
+    return {"rank": None, "n": None, "top": top, "band": band_of(top), "estimated": True}
+
+
 def mock_position(con, uid, exam_id):
     """같은 회차를 본 저장된 학생들 안에서 평균 등급의 위치."""
     rows = con.execute("SELECT uid, area, grade FROM mock_scores WHERE exam_id=? AND grade IS NOT NULL", (exam_id,)).fetchall()
@@ -153,6 +167,13 @@ def trend_words(vals, lower_is_better=True, step=0.3):
     return "꾸준함"
 
 
+def _pos(con, uid, table, cache):
+    p = position(con, uid, cache)
+    if p and p["n"] >= MIN_COHORT:
+        return p
+    return grade_position(table)
+
+
 def build(con, uid, exams_=None, cache=None):
     sems = naesin_view.student_naesin(con, uid, cache)
     table = naesin_table(sems)
@@ -166,7 +187,7 @@ def build(con, uid, exams_=None, cache=None):
         "last_sem": finals[-1] if finals else None, "prev_sem": finals[-2] if len(finals) > 1 else None,
         "mocks": mocks, "last_mock": last_mock,
         "first_mock": next((m for m in mocks if m["avg"] is not None), None),
-        "pos": position(con, uid, cache), "mock_pos": mock_position(con, uid, last_mock["exam_id"]) if last_mock else None,
+        "pos": _pos(con, uid, table, cache), "mock_pos": mock_position(con, uid, last_mock["exam_id"]) if last_mock else None,
         "rows": rows, "good": good, "weak": weak,
         "naesin_trend": trend_words([t["avg"] for t in finals]),
         # 모의는 회차마다 흔들림이 커서 0.5등급 넘게 움직여야 '오르는 중/내려가는 중'으로 본다

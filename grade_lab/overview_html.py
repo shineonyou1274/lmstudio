@@ -89,7 +89,10 @@ def verdict(o):
     parts = []
     p = o["pos"]
     if p:
-        parts.append(f"<b>학년 {p['band']}</b> · 내신 전체 평균으로 학년 {p['n']}명 중 {p['rank']}번째(상위 {p['top']:.0f}%)")
+        if p.get("estimated"):
+            parts.append(f"<b>학년 {p['band']}</b> · 과목별 석차등급으로 추정한 위치 상위 약 {p['top']:.0f}%")
+        else:
+            parts.append(f"<b>학년 {p['band']}</b> · 내신 전체 평균으로 학년 {p['n']}명 중 {p['rank']}번째(상위 {p['top']:.0f}%)")
     if o["naesin_trend"]:
         parts.append(f"내신은 {o['naesin_trend']}")
     if o["mock_trend"]:
@@ -289,9 +292,10 @@ def admissions_html(a):
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
         import admissions as _ad0
-        head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치 <b style='font-size:18px'>상위 {a['top']:.0f}%</b> "
+        head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치{'(추정)' if a.get('estimated') else ''} <b style='font-size:18px'>상위 {'약 ' if a.get('estimated') else ''}{a['top']:.0f}%</b> "
                 f"· 지난 합격선(9등급 시절)에 견주면 <b style='font-size:18px'>{_ad0.plain_9(a['eq'])}</b>쯤입니다"
-                "<br><span class='sub'>5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
+                "<br><span class='sub'>" + ("학년 학생 성적이 아직 다 들어오지 않아, 과목별 석차등급(1등급 상위 10% 안, 2등급 10~34% …)의 "
+                "가운데 값을 학점으로 평균해 위치를 추정했습니다. " if a.get("estimated") else "") + "5등급 내신 첫해라 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
     from collections import Counter
     import admissions as _ad

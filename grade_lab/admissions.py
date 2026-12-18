@@ -250,4 +250,4 @@ def build(o):
                                        "rate": c["rate"], "v": v, "k1": row["기준1"], "k2": row["기준2"]})
             g["units"].sort(key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]))
         groups.append(g)
-    return {"eq": eq, "top": pos["top"] if pos else None, "groups": groups}
+    return {"eq": eq, "top": pos["top"] if pos else None, "estimated": bool(pos and pos.get("estimated")), "groups": groups}

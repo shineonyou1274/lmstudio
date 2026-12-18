@@ -143,7 +143,15 @@ class Save(unittest.TestCase):
         self.assertAlmostEqual(s1["weighted_grade"], 38 / 23)
         o = overview.build(self.con, self.uid())
         self.assertEqual((o["table"][0]["areas"]["사회"], o["table"][0]["areas"]["한국사"]), (3, 2))
+        # 학년에 2명뿐이면 줄 세우지 않고 석차등급으로 위치를 추정한다(혼자면 '상위 100%'가 되던 문제)
+        self.assertTrue(o["pos"]["estimated"])
+        self.assertLess(o["pos"]["top"], 34)
+        import admissions
+        a = admissions.build(o)
+        self.assertTrue(a["estimated"] and a["eq"] < 4)
         card = app.view_student(self.con, self.uid(), ADMIN)
+        self.assertIn("내신 학년 위치(추정)", card)
+        self.assertNotIn("상위 100%", card)
         for part in ("나이스 학생부 값", "공통국어1", "과목평균", "없음(성취도만)", "없음(교양)"):
             self.assertIn(part, card)
 
