@@ -6,7 +6,7 @@
   python grade_lab\\app.py --demo       → 연습용 가상 자료(연습용 계정이 로그인 화면에 나온다)
 끝낼 때는 이 창에서 Ctrl+C.
 
-선생님마다 계정으로 로그인한다. 모든 선생님이 전교생을 보고, 상담 기록·의견 쓰기는 맡은 일에 따른다(accounts.py).
+선생님마다 계정으로 로그인한다. 보이는 학생은 관리자가 고른 범위(학년별·전교생)를, 상담 기록·의견 쓰기는 맡은 일을 따른다(accounts.py).
 누가 어느 학생을 봤는지 기록이 남는다.
 --share 없이 켜면 이 컴퓨터 안(127.0.0.1)에서만 접속을 받는다.
 """
@@ -479,7 +479,7 @@ def view_home(con, user):
     rows = accounts.visible_classes(con, user, insights.classes(con))
     if not rows:
         msg = ("아직 저장된 자료가 없습니다. 먼저 명부와 통지표를 넣어 주세요." if not insights.classes(con) else
-               "선생님께 맡겨진 반이 아직 없습니다. 관리자(정보부장)에게 담임·교과 배정을 요청해 주세요.")
+               "선생님께 맡겨진 학년이 아직 없습니다. 관리자(정보부장)에게 담임·교과·학년 배정을 요청해 주세요.")
         return page("성적 상담실", f"<h1>성적 상담실</h1><div class='notice'>{msg}</div>", user=user)
     mine = accounts.my_classes(user)
 
@@ -491,7 +491,13 @@ def view_home(con, user):
     by_year = {}
     for y, g, c, n in rows:
         by_year.setdefault(y, []).append(tile(y, g, c, n))
-    body = ("<h1>반 고르기</h1><p class='sub'>모든 선생님이 전교생을 볼 수 있습니다(누가 어느 학생을 열었는지는 기록됩니다). "
+    if user["is_admin"]:
+        who = "관리자는 전교생을 봅니다"
+    elif user.get("scope") == "all":
+        who = "모든 선생님이 전교생을 볼 수 있습니다"
+    else:
+        who = "선생님이 맡은 학년의 학생을 볼 수 있습니다(지난해 맡았던 학년의 학생 포함)"
+    body = (f"<h1>반 고르기</h1><p class='sub'>{who}. 누가 어느 학생을 열었는지는 기록됩니다. "
             "반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>")
     my_tiles = [tile(*r) for r in rows if is_mine(r[0], r[1], r[2])]
     if my_tiles:
@@ -638,6 +644,19 @@ def _pw_table(created):
             f"<div class='tablewrap' style='margin-bottom:16px'><table><tr><th class='l'>아이디</th><th class='l'>이름</th><th>임시 비밀번호</th></tr>{rows}</table></div>")
 
 
+def scope_card(con, tok):
+    cur = accounts.get_scope(con)
+    opts = "".join(
+        f"<label style='display:block;margin:4px 0'><input type='radio' name='scope' value='{k}'{' checked' if k == cur else ''}> <b>{v}</b> · {d}</label>"
+        for k, v, d in (("grade", "학년별", "선생님은 맡은 학년(담임·교과·학년부장)의 학생만 봅니다. 지난해 맡았던 학년의 학생도 계속 봅니다."),
+                        ("all", "전교생", "모든 선생님이 전교생을 봅니다.")))
+    return (f"<div class='card' style='margin-top:12px'><b>학생 보기 범위</b> <span class='na'>· 지금: {accounts.SCOPES[cur]}</span>"
+            f"<form method='post' action='/admin/scope' style='margin-top:6px'>{tok}{opts}"
+            "<p class='sub' style='margin:4px 0 8px'>관리자는 늘 전교생을 봅니다. 상담 기록은 범위와 상관없이 지금 담임·학년부장·관리자만 봅니다. "
+            "새 학년도가 되면 선생님마다 그해 맡은 일을 더해야 새 학생이 보입니다.</p>"
+            "<button class='btn soft' type='submit'>바꾸기</button></form></div>")
+
+
 def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
     tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
     cy = records.current_term()[0]
@@ -688,6 +707,7 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
             "칸을 머리말째 복사해 붙여 넣습니다. 한 줄에 맡은 일 하나. 이미 있는 아이디는 맡은 일만 더합니다.</p>"
             f"<form method='post' action='/admin/import'>{tok}<textarea name='text' rows='6' placeholder='아이디&#9;이름&#9;학년도&#9;구분&#9;학년&#9;반&#9;과목'>{E(pasted)}</textarea>"
             "<div style='margin-top:8px'><button class='btn' type='submit'>명단 넣기</button></div></form></div></div>"
+            + scope_card(con, tok) +
             f"<div class='card' style='margin-top:12px'><b>프로그램 업데이트</b> <span class='na'>· 지금 버전 {E(updater.current_version()[:7] or '확인 전')}</span>"
             "<p class='sub' style='margin:4px 0 8px'>새 버전을 인터넷(GitHub)에서 받아 바꿉니다. 학생 자료는 보내지 않고, 성적 저장 파일은 그대로 둡니다. "
             "바꾼 뒤에는 성적 상담실 실행 창(검은 창)을 닫았다가 다시 켜야 적용됩니다.</p>"
@@ -764,6 +784,11 @@ def post_admin(con, user, path, form, sessions):
                        "성적 상담실 실행 창(검은 창)을 닫았다가 다시 켜야 적용됩니다(그동안 다른 선생님은 잠깐 접속이 끊깁니다).")
             accounts.log(con, user["id"], "admin", detail=msg)
             return view_admin(con, user, msg), 200
+        if path == "/admin/scope":
+            accounts.set_scope(con, form.get("scope", ""))
+            msg = f"학생 보기 범위를 '{accounts.SCOPES[form['scope']]}'(으)로 바꿨습니다."
+            accounts.log(con, user["id"], "admin", detail=msg)
+            return None, "/admin?msg=" + quote(msg)
         target = accounts.get_user(con, int(form.get("user_id") or 0)) if form.get("user_id") else None
         if path == "/admin/unassign":
             accounts.unassign(con, form["id"])
@@ -911,7 +936,7 @@ def view_login(msg="", demo=False, next_=""):
     if demo:
         hint = ("<div class='notice'><b>연습용 계정</b> (비밀번호는 모두 <code>" + DEMO_PW + "</code>)<br>"
                 + "<br>".join(f"<code>{lg}</code> {E(nm)}" for lg, nm, _, _ in DEMO_USERS)
-                + "<br>모든 선생님이 전교생을 보고, 상담 기록과 의견 쓰기만 맡은 일에 따라 다릅니다.</div>")
+                + "<br>선생님은 맡은 학년의 학생만 보고(관리자는 전교생), 상담 기록과 의견 쓰기는 맡은 일에 따라 다릅니다.</div>")
     body = (f"<h1>로그인</h1><p class='sub'>선생님 계정으로 들어갑니다. 누가 어느 학생 카드를 열었는지 기록됩니다.</p>"
             + (f"<div class='notice'>{E(msg)}</div>" if msg else "") + hint
             + f"<div class='card' style='max-width:420px'><form method='post' action='/login'>"

@@ -52,11 +52,26 @@ class Accounts(unittest.TestCase):
         admin = self.user([], admin=True)
         other = self.user([])                                  # 맡은 반이 없는 선생님
         V, C, W = accounts.can_view_student, accounts.can_see_counsels, accounts.can_write_counsels
-        # 모든 선생님이 전교생을 본다
-        for u in (hr_now, hr_last, math, head, admin, other):
+        grade1 = self.user([(2026, "담임", 1, 1)])               # 올해 1학년 담임(이 학생들은 올해 2학년)
+        # 학년별(기본): 맡은 (학년도, 학년)의 학생 전체 + 지난해 맡았던 학년의 학생
+        self.assertEqual(accounts.get_scope(self.con), "grade")
+        for u in (hr_now, hr_last, math, head, admin):
             self.assertTrue(V(self.con, u, self.ga) and V(self.con, u, self.na))
+        for u in (other, grade1):
+            self.assertFalse(V(self.con, u, self.ga) or V(self.con, u, self.na))
+        VC = accounts.can_view_class
+        self.assertTrue(VC(hr_now, 2026, 2, 4) and VC(math, 2026, 2, 1) and VC(hr_last, 2025, 1, 2))
+        self.assertFalse(VC(hr_now, 2026, 1, 1) or VC(hr_now, 2025, 1, 1) or VC(other, 2026, 2, 3))
+        self.assertTrue(VC(admin, 2026, 1, 1))
         self.assertFalse(V(self.con, None, self.ga))
-        self.assertFalse(V(self.con, other, "없는학생"))
+        self.assertFalse(V(self.con, admin, "없는학생"))
+        # 전교생으로 바꾸면 모두 본다(바로 적용: 새로 읽은 계정에 범위가 들어 있다)
+        accounts.set_scope(self.con, "all")
+        other2, g1 = (accounts.get_user(self.con, u["id"]) for u in (other, grade1))
+        self.assertTrue(V(self.con, other2, self.ga) and V(self.con, g1, self.na) and VC(other2, 2026, 1, 1))
+        with self.assertRaises(ValueError):
+            accounts.set_scope(self.con, "아무나")
+        accounts.set_scope(self.con, "grade")
         # 상담 기록: 지금 담임·학년부장·관리자만 보고, 지금 담임만 쓴다
         self.assertTrue(C(self.con, hr_now, self.ga) and W(self.con, hr_now, self.ga))
         self.assertFalse(C(self.con, hr_now, self.na))

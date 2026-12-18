@@ -1,7 +1,11 @@
 """선생님 계정, 로그인, 권한, 열람 기록. 교내 공유(학교 안 컴퓨터 한 대에 두고 여러 선생님이 접속)를 위한 것.
 
-권한(학교 결정, 2026-11-28):
-  모든 선생님이 전교생의 성적·분석·의견을 본다("모든 교사가 내 반 학생처럼 봐 준다").
+권한:
+  보기 범위    관리자가 고른다(관리자 화면 '학생 보기 범위').
+               학년별(기본, 2026-12-18 정보부장 결정): 그 학년도에 그 학년을 맡은 선생님(담임·교과·학년부장)이
+                 그 학년 학생 전체를 본다. 지난해에 맡았던 학년의 학생도 그 학생의 지난 기록과 함께 계속 본다.
+               전교생: 모든 선생님이 전교생을 본다(2026-11-28 결정, 다시 고를 수 있게 남겨 둠).
+               관리자는 늘 전교생을 본다.
   의견 쓰기   담임은 맡은 반 학생에게 담임 의견, 교과는 가르치는 반 학생에게 교과 의견.
   상담 기록   학생의 지금 학년(가장 최근 명부)의 담임·학년부장(학년)·관리자만 보고, 담임만 쓴다.
   관리자      계정 관리.
@@ -34,12 +38,15 @@ CREATE TABLE IF NOT EXISTS assignments (
   grade INTEGER NOT NULL, class INTEGER, subject TEXT,
   UNIQUE (user_id, school_year, kind, grade, class, subject)
 );
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL, user_id INTEGER, action TEXT NOT NULL, uid TEXT, detail TEXT
 );
 """
 KINDS = ("담임", "교과", "학년")
+SCOPES = {"grade": "학년별", "all": "전교생"}
+DEFAULT_SCOPE = "grade"
 ITER = 200_000
 MIN_PW = 8
 IDLE_SECONDS = 60 * 60          # 한 시간 동안 아무것도 안 하면 다시 로그인
@@ -112,7 +119,21 @@ def get_user(con, user_id):
     u["assignments"] = [dict(zip(("id", "year", "kind", "grade", "class", "subject"), a)) for a in con.execute(
         "SELECT id, school_year, kind, grade, class, subject FROM assignments WHERE user_id=? ORDER BY school_year DESC, kind, grade, class",
         (user_id,))]
+    u["scope"] = get_scope(con)
     return u
+
+
+def get_scope(con) -> str:
+    r = con.execute("SELECT value FROM settings WHERE key='view_scope'").fetchone()
+    return r[0] if r and r[0] in SCOPES else DEFAULT_SCOPE
+
+
+def set_scope(con, scope: str):
+    if scope not in SCOPES:
+        raise ValueError("보기 범위는 학년별 또는 전교생만 고를 수 있습니다")
+    con.execute("INSERT INTO settings (key, value) VALUES ('view_scope', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (scope,))
+    con.commit()
 
 
 def _admins_left(con, except_id):
@@ -344,13 +365,27 @@ def _active(user) -> bool:
     return bool(user) and bool(user.get("active", 1))
 
 
+def _sees_all(user) -> bool:
+    return bool(user["is_admin"]) or user.get("scope", DEFAULT_SCOPE) == "all"
+
+
+def _my_grades(user) -> set[tuple]:
+    """맡은 일이 있는 (학년도, 학년). 담임·교과·학년부장 모두."""
+    return {(a["year"], a["grade"]) for a in user.get("assignments", [])}
+
+
 def can_view_student(con, user, uid) -> bool:
-    """모든 선생님이 전교생을 본다."""
-    return _active(user) and con.execute("SELECT 1 FROM students WHERE uid=?", (uid,)).fetchone() is not None
+    """학년별: 학생이 다닌 (학년도, 학년) 가운데 하나라도 선생님이 맡은 (학년도, 학년)이면 본다. 전교생: 모두 본다."""
+    if not _active(user) or con.execute("SELECT 1 FROM students WHERE uid=?", (uid,)).fetchone() is None:
+        return False
+    if _sees_all(user):
+        return True
+    mine = _my_grades(user)
+    return any((y, g) in mine for y, g, _ in _enrollments(con, uid))
 
 
 def can_view_class(user, y, g, c) -> bool:
-    return _active(user)
+    return _active(user) and (_sees_all(user) or (y, g) in _my_grades(user))
 
 
 def _latest(con, uid):
