@@ -45,6 +45,7 @@ E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 # 저장 요청 확인용 비밀값(token)은 로그인할 때마다 새로 만든다(accounts.Sessions). 이 화면의 입력 칸에만 들어 있어서,
 # 다른 인터넷 사이트가 상담실로 몰래 저장 요청을 보내도 거절된다.
 SHARED = False   # --share로 켰는지(머리말 안내에만 쓴다)
+CLOUD = False    # --cloud: 인터넷(클라우드)에 https 문지기(Caddy) 뒤에서 돈다 → 쿠키 Secure·HSTS·접속 주소는 문지기가 알려 준 것
 
 CSS = """
 :root{--bg:#fbf8f6;--surface:#fff;--ink:#18233a;--ink-2:#4a5468;--muted:#7a8293;--line:#e6e0dc;--grid:#efeae6;
@@ -128,7 +129,8 @@ PHONE_CSS = """
 
 
 def page(title, body, crumb="", user=None):
-    where = "학교 안에서만 열립니다" if SHARED else "이 컴퓨터 안에서만 열립니다"
+    where = ("암호화된 연결(https)로만 열립니다" if CLOUD else
+             "학교 안에서만 열립니다" if SHARED else "이 컴퓨터 안에서만 열립니다")
     nav = me = ""
     if user:
         links = [("/", "반 고르기")]
@@ -144,7 +146,7 @@ def page(title, body, crumb="", user=None):
 <title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
-<footer class="foot-note noprint">🔒 {where} · 학생 자료는 인터넷으로 보내지 않습니다 · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
+<footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
 
 
 # ---------- 차트 ----------
@@ -736,6 +738,11 @@ def post_admin(con, user, path, form, sessions):
                 return view_admin(con, user, f"업데이트하지 못했습니다: {e}"), 200
             if rep["status"] == "same":
                 msg = f"이미 최신 버전입니다({rep['version'][:7]})."
+            elif CLOUD:
+                # 클라우드: 잠시 뒤 스스로 끝내면 서버 관리 프로그램(systemd)이 새 버전으로 다시 켠다
+                import os
+                threading.Timer(2.0, lambda: os._exit(0)).start()
+                msg = f"새 버전({rep['version'][:7]})으로 바꿨습니다. 바뀐 파일 {len(rep['changed'])}개. 몇 초 뒤 저절로 다시 켜집니다(잠깐 접속이 끊깁니다)."
             else:
                 msg = (f"새 버전({rep['version'][:7]})으로 바꿨습니다. 바뀐 파일 {len(rep['changed'])}개. "
                        "성적 상담실 실행 창(검은 창)을 닫았다가 다시 켜야 적용됩니다(그동안 다른 선생님은 잠깐 접속이 끊깁니다).")
@@ -905,6 +912,13 @@ _SAFE_NEXT = re.compile(r"/(?![/\\])[A-Za-z0-9/_\-.?=&%#]*")
 def safe_next(nxt):
     """로그인 뒤 돌아갈 주소: 이 프로그램 안의 주소만(다른 사이트로 보내거나 머리말을 끼워 넣지 못하게)."""
     return nxt if nxt and _SAFE_NEXT.fullmatch(nxt) else "/"
+SECURE = ""      # 클라우드에서는 '; Secure'(쿠키를 https로만 보냄)
+
+
+def cloud_headers():
+    return {"Strict-Transport-Security": "max-age=31536000"} if CLOUD else {}
+
+
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",                       # 공용 PC 브라우저에 학생 화면을 남기지 않는다
     "X-Frame-Options": "DENY",
@@ -940,7 +954,7 @@ def make_handler(db_path, sessions=None, demo=False):
             self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            for k, v in SECURITY_HEADERS.items():
+            for k, v in {**SECURITY_HEADERS, **cloud_headers()}.items():
                 self.send_header(k, v)
             if cookie is not None:
                 self.send_header("Set-Cookie", cookie)
@@ -954,6 +968,15 @@ def make_handler(db_path, sessions=None, demo=False):
             if cookie is not None:
                 self.send_header("Set-Cookie", cookie)
             self.end_headers()
+
+        def _ip(self):
+            """접속한 곳의 주소. 클라우드에서는 같은 컴퓨터의 문지기(Caddy)가 알려 준 주소를 쓴다."""
+            peer = self.client_address[0]
+            if CLOUD and peer in ("127.0.0.1", "::1"):
+                fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+                if fwd:
+                    return fwd
+            return peer
 
         def _same_origin(self):
             # 다른 사이트에서 보낸 저장 요청을 거절한다(브라우저가 붙이는 Origin과 접속한 주소가 같아야 함)
@@ -1071,11 +1094,11 @@ def make_handler(db_path, sessions=None, demo=False):
             try:
                 if u.path == "/login":
                     try:
-                        sid, _ = sessions.login(con, form.get("login"), form.get("password"))
+                        sid, _ = sessions.login(con, form.get("login"), form.get("password"), ip=self._ip())
                     except ValueError as e:
                         self._send(view_login(str(e), demo=demo, next_=form.get("next", "")), 401)
                         return
-                    self._redirect(safe_next(form.get("next")), cookie=f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict")
+                    self._redirect(safe_next(form.get("next")), cookie=f"{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict{SECURE}")
                     return
                 user = self._user(con)
                 if not user or form.get("token") != user["csrf"]:
@@ -1085,7 +1108,7 @@ def make_handler(db_path, sessions=None, demo=False):
                 if u.path == "/logout":
                     sessions.logout(self._sid())
                     accounts.log(con, user["id"], "logout")
-                    self._redirect("/login", cookie=f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+                    self._redirect("/login", cookie=f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict{SECURE}")
                     return
                 if u.path == "/password":
                     try:
@@ -1219,9 +1242,10 @@ def open_server(host, port, handler, tries=20):
 
 
 def main(argv):
-    global SHARED
-    port = 8765
-    db = store.DEFAULT_DB
+    global SHARED, CLOUD, SECURE
+    import os
+    port = int(os.environ.get("GRADE_LAB_PORT") or 8765)
+    db = Path(os.environ["GRADE_LAB_DB"]) if os.environ.get("GRADE_LAB_DB") else store.DEFAULT_DB
     demo = "--demo" in argv
     if demo:
         import demo_data
@@ -1233,14 +1257,20 @@ def main(argv):
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
     SHARED = "--share" in argv
+    CLOUD = "--cloud" in argv or os.environ.get("GRADE_LAB_CLOUD") == "1"
+    if CLOUD:
+        SECURE = "; Secure"
+        SHARED = False          # 클라우드에서는 문지기(Caddy)만 이 프로그램에 닿는다(127.0.0.1)
     con = store.connect(db)   # 새 표(계정·의견·상담 기록)가 없으면 만든다
     if demo:
         ensure_demo_users(con)
     n_admin = con.execute("SELECT COUNT(*) FROM users WHERE is_admin=1 AND active=1").fetchone()[0]
     con.close()
     if not n_admin:
-        print("아직 관리자 계정이 없습니다. 먼저 '8_관리자_계정_만들기.bat'을 실행해 주세요.")
-        return 1
+        print("아직 관리자 계정이 없습니다. 먼저 관리자 계정을 만들어 주세요"
+              + (" (서버에서: sudo grade-lab-admin). 만들면 바로 로그인할 수 있습니다." if CLOUD else " ('8_관리자_계정_만들기.bat')."))
+        if not CLOUD:            # 클라우드는 계속 켜 둔다(서버 관리 프로그램이 다시 켜기를 반복하지 않게)
+            return 1
     host = "0.0.0.0" if SHARED else "127.0.0.1"
     want = port
     try:
@@ -1259,7 +1289,7 @@ def main(argv):
             print(f"   http://{a}:{port}/")
         print("윈도 방화벽 창이 뜨면 '개인/도메인 네트워크'만 허용하고 '공용 네트워크'는 허용하지 마세요.")
     print("끝내려면 Ctrl+C")
-    if "--no-browser" not in argv:
+    if "--no-browser" not in argv and not CLOUD:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
         srv.serve_forever()

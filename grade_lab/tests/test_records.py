@@ -392,3 +392,50 @@ class Server(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudMode(unittest.TestCase):
+    """클라우드(https 문지기 뒤)에서: 쿠키 Secure, HSTS, 문지기가 알려 준 주소로 로그인 실패를 센다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        db = Path(cls.tmp.name) / "c.db"
+        con = store.connect(db)
+        accounts.add_user(con, "t1", "선생님", PW, must_change=False)
+        con.close()
+        app.CLOUD, app.SECURE = True, "; Secure"
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(str(db)))
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        app.CLOUD, app.SECURE = False, ""
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.tmp.cleanup()
+
+    def login(self, pw, ip, who="t1"):
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.request("POST", "/login", urlencode({"login": who, "password": pw}),
+                  {"Content-Type": "application/x-www-form-urlencoded", "X-Forwarded-For": ip})
+        r = c.getresponse()
+        r.read()
+        return r.status, r.getheader("Set-Cookie") or "", r.getheader("Strict-Transport-Security")
+
+    def test_secure_cookie_and_hsts(self):
+        st, ck, _ = self.login(PW, "203.0.113.5")
+        self.assertEqual(st, 303)
+        self.assertIn("Secure", ck)
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.request("GET", "/login")
+        r = c.getresponse()
+        r.read()
+        self.assertIn("max-age", r.getheader("Strict-Transport-Security") or "")
+
+    def test_one_place_trying_many_times_is_blocked(self):
+        for i in range(accounts.IP_LIMIT):                # 아이디를 바꿔 가며 시도(아이디 하나 잠금으로는 못 막는 공격)
+            self.login("틀림", "198.51.100.7", who=f"guess{i}")
+        self.assertEqual(self.login(PW, "198.51.100.7")[0], 401)        # 그 곳은 맞는 비밀번호도 잠시 막힘
+        self.assertEqual(self.login(PW, "203.0.113.9")[0], 303)         # 다른 곳은 그대로

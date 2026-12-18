@@ -44,6 +44,7 @@ ITER = 200_000
 MIN_PW = 8
 IDLE_SECONDS = 60 * 60          # 한 시간 동안 아무것도 안 하면 다시 로그인
 LOCK_AFTER, LOCK_SECONDS = 5, 5 * 60
+IP_LIMIT, IP_WINDOW = 20, 10 * 60      # 한 곳(주소)에서 10분에 20번 넘게 틀리면 그곳을 10분 막는다(여러 아이디를 번갈아 시도하는 것 막기)
 
 
 def ensure(con):
@@ -235,12 +236,20 @@ class Sessions:
 
     def __init__(self, clock=time.monotonic):
         self._s, self._fail, self._lock, self.clock = {}, {}, threading.Lock(), clock
+        self._ipfail = {}
 
-    def login(self, con, login, password):
+    def login(self, con, login, password, ip=None):
         """성공하면 (세션값, 사용자), 실패하면 ValueError(안내 문장)."""
         login = (login or "").strip()
         t = self.clock()
         with self._lock:
+            if ip:
+                c, start = self._ipfail.get(ip, (0, t))
+                if t - start > IP_WINDOW:
+                    c, start = 0, t
+                    self._ipfail.pop(ip, None)
+                if c >= IP_LIMIT:
+                    raise ValueError("이 곳에서 로그인 실패가 너무 많아 잠시 막았습니다. 10분 뒤에 다시 해 주세요.")
             n, until = self._fail.get(login, (0, 0))
             if until > t:
                 raise ValueError(f"비밀번호를 여러 번 틀려 잠시 잠겼습니다. {int(until - t) // 60 + 1}분 뒤에 다시 해 주세요.")
@@ -253,16 +262,19 @@ class Sessions:
                 n, until = self._fail.get(login, (0, 0))
                 n += 1
                 self._fail[login] = (0, t + LOCK_SECONDS) if n >= LOCK_AFTER else (n, 0)
+                if ip:
+                    c, start = self._ipfail.get(ip, (0, t))
+                    self._ipfail[ip] = (c + 1, start)
                 if len(self._fail) > 5000:          # 오래된 기록이 끝없이 쌓이지 않게
                     for k in [k for k, (_, u) in self._fail.items() if u <= t][:2500]:
                         self._fail.pop(k, None)
-            log(con, r[0] if r else None, "login_fail", detail=login)
+            log(con, r[0] if r else None, "login_fail", detail=f"{login}" + (f" · {ip}" if ip else ""))
             raise ValueError("아이디 또는 비밀번호가 맞지 않습니다.")
         with self._lock:
             self._fail.pop(login, None)
             sid = secrets.token_urlsafe(32)
             self._s[sid] = {"user_id": r[0], "csrf": secrets.token_urlsafe(24), "seen": t}
-        log(con, r[0], "login")
+        log(con, r[0], "login", detail=ip)
         return sid, get_user(con, r[0])
 
     def get(self, sid):
