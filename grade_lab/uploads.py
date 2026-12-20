@@ -140,7 +140,8 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                 rep = store.import_roster(con, year, store.read_roster_csv(tmp))
                 r["ok"] = True
                 r["title"] = f"{year}학년도 명부"
-                r["summary"] = f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                r["summary"] = (f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                                + (f" · 확인 필요 {len(rep['pending'])}명은 '관리자 → 명부 확인'에서 이어 주세요" if rep["pending"] else ""))
                 r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
                 continue

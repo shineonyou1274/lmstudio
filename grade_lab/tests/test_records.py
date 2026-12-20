@@ -295,6 +295,23 @@ class Server(unittest.TestCase):
         self.assertIn("<br>담임 담임", html_)
 
     # --- 관리자 화면 ---
+    def test_roster_check_page_links_new_student(self):
+        con = store.connect(self.db)
+        store.import_roster(con, 2027, [{"hakbun": "3105", "name": "라", "prev_hakbun": ""}])   # 작년 명부에 없는 학생
+        con.close()
+        self.assertEqual(self.get(self.hr, "/admin/roster")[0], 403)
+        st, html_, _ = self.get(self.boss, "/admin/roster")
+        self.assertEqual(st, 200)
+        self.assertIn("3105", html_)
+        self.assertIn("새 학생(전입생)으로 등록", html_)
+        self.assertIn("이 학생과 잇기", html_)          # 작년 2학년 중 아직 안 이어진 학생이 후보로 나온다
+        self.assertEqual(self.post(self.hr, "/admin/link", {"year": 2027, "hakbun": "3105", "uid": "new"})[0], 403)
+        st, _, loc = self.post(self.boss, "/admin/link", {"year": 2027, "hakbun": "3105", "uid": "new"})
+        self.assertEqual(st, 303)
+        self.assertTrue(loc.startswith("/admin/roster"))
+        self.assertEqual(self.count("SELECT COUNT(*) FROM roster_pending WHERE school_year=2027"), 0)
+        self.assertEqual(self.count("SELECT COUNT(*) FROM enrollments WHERE school_year=2027 AND hakbun='3105'"), 1)
+
     def test_admin_pages_are_admin_only(self):
         self.assertEqual(self.get(self.boss, "/admin")[0], 200)
         self.assertEqual(self.get(self.boss, "/admin/audit")[0], 200)

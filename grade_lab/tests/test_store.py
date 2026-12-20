@@ -65,6 +65,20 @@ class Roster(unittest.TestCase):
         self.assertEqual(self.uid_of(2026, "2202"), self.uid["1101"])
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM roster_pending").fetchone()[0], 0)
 
+    def test_pending_lists_candidates_same_name_first(self):
+        store.import_roster(self.con, 2026, [R("2101", "이나"), R("2201", "김가"), R("2202", "김가")])
+        p = {x["hakbun"]: x for x in store.pending(self.con)}
+        self.assertEqual(set(p), {"2201", "2202"})
+        c = p["2201"]["cands"]
+        self.assertEqual(p["2201"]["same"], 2)
+        self.assertEqual([x["hakbun"] for x in c[:2]], ["1101", "1202"])      # 같은 이름이 먼저
+        self.assertNotIn(self.uid["1102"], [x["uid"] for x in c])            # 이미 올해 명부에 이어진 학생은 빠짐
+
+    def test_roster_csv_with_grade_class_number(self):
+        p = Path(self.tmp.name) / "m.csv"
+        p.write_text("학년,반,번호,성명\n3,1,5,김가\n3,10,12,이나\n", encoding="utf-8-sig")
+        self.assertEqual([(r["hakbun"], r["name"]) for r in store.read_roster_csv(p)], [("3105", "김가"), ("31012", "이나")])
+
     def test_prev_hakbun_resolves_same_names(self):
         rep = store.import_roster(self.con, 2026, [R("2201", "김가", "1202"), R("2202", "김가", "1101")])
         self.assertEqual(rep["pending"], [])

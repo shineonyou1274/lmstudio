@@ -163,6 +163,12 @@ def read_roster_csv(path) -> list[dict]:
     rows = []
     for r in csv.DictReader(text.splitlines()):
         r = {k.strip(): (v or "").strip() for k, v in r.items() if k}
+        if not r.get("학번") and r.get("학년") and r.get("반") and r.get("번호"):
+            # 나이스 명렬표처럼 학년·반·번호가 따로 있으면 학번을 만든다(3학년 1반 5번 → 3105, 10반 이상은 5자리)
+            try:
+                r["학번"] = f"{int(r['학년'])}{int(r['반'])}{int(r['번호']):02d}"
+            except ValueError:
+                continue
         if not r.get("학번"):
             continue
         rows.append({"hakbun": r["학번"], "name": r.get("이름") or r.get("성명", ""),
@@ -231,17 +237,17 @@ def import_roster(con, year: int, rows: list[dict]) -> dict:
             prev_c = _candidates(con, year - 1, g - 1, name, year) if prev_exists else []
             next_c = _candidates(con, year + 1, g + 1, name, year) if next_exists else []
             if (prev_c or next_c) and same_now > 1:
-                why = "같은 이름이 여러 명 → 이전학번 열을 채우거나 link로 직접 잇기"
+                why = "같은 이름이 여러 명 → 이전학번 열을 채우거나 '관리자 → 명부 확인'에서 잇기"
             elif len(prev_c) == 1:
                 uid = prev_c[0]
             elif len(prev_c) > 1:
-                why = "작년 명부에 같은 이름이 여러 명 → 이전학번 열을 채우거나 link로 직접 잇기"
+                why = "작년 명부에 같은 이름이 여러 명 → 이전학번 열을 채우거나 '관리자 → 명부 확인'에서 잇기"
             elif len(next_c) == 1:
                 uid = next_c[0]
             elif len(next_c) > 1:
-                why = "다음 해 명부에 같은 이름이 여러 명 → link로 직접 잇기"
+                why = "다음 해 명부에 같은 이름이 여러 명 → '관리자 → 명부 확인'에서 잇기"
             elif prev_exists:
-                why = "작년 명부에서 같은 이름을 찾지 못함 (전입생이면 link로 새로 등록)"
+                why = "작년 명부에서 같은 이름을 찾지 못함 (전입생이면 '관리자 → 명부 확인'에서 새로 등록)"
             else:
                 entry = year - (g - 1)
                 uid = _next_uid(con, entry)
@@ -257,6 +263,23 @@ def import_roster(con, year: int, rows: list[dict]) -> dict:
             rep["pending"].append((r["hakbun"], name, why))
     con.commit()
     return rep
+
+
+def pending(con) -> list[dict]:
+    """명부 확인 필요 학생과 이어 줄 후보(한 학년 아래 작년 명부에서 아직 올해 명부에 없는 학생, 같은 이름 먼저)."""
+    out = []
+    for y, hb, name, g, c, n, why in con.execute(
+            "SELECT school_year, hakbun, name, grade, class, number, reason FROM roster_pending ORDER BY school_year DESC, hakbun"):
+        cands = []
+        if g > 1:
+            taken = {u for (u,) in con.execute("SELECT uid FROM enrollments WHERE school_year=?", (y,))}
+            cands = [{"uid": u, "name": nm, "hakbun": h} for u, nm, h in con.execute(
+                "SELECT uid, name, hakbun FROM enrollments WHERE school_year=? AND grade=? ORDER BY hakbun", (y - 1, g - 1))
+                if u not in taken]
+            cands.sort(key=lambda x: norm_name(x["name"]) != name)
+        out.append({"year": y, "hakbun": hb, "name": name, "grade": g, "class": c, "number": n, "why": why,
+                    "cands": cands, "same": sum(1 for x in cands if norm_name(x["name"]) == name)})
+    return out
 
 
 def link(con, year: int, hakbun: str, uid: str | None) -> str:

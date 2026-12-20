@@ -69,6 +69,8 @@ def collect(con, y, g, c, can_counsel):
     for m in members:
         all_ex = insights.student_exams(con, m["uid"])
         ex = [e for e in all_ex if e["year"] == y and e["grade"] == g]
+        if not ex:      # 새 학년 첫 시험 전: 작년(한 학년 아래) 시험으로 보여 준다
+            ex = [e for e in all_ex if e["year"] == y - 1 and e["grade"] == g - 1]
         last = ex[-1] if ex else None
         prev = ex[-2] if len(ex) > 1 else None
         grades, delta = {}, {}

@@ -517,7 +517,12 @@ def view_class(con, y, g, c, user, sort=None):
     can_counsel = {m["uid"] for m in members if accounts.can_see_counsels(con, user, m["uid"])}
     year_exams = [e for e in insights.exams(con) if e["year"] == y and e["grade"] == g]
     rows = class_view.collect(con, y, g, c, can_counsel)
-    body = class_view.render(y, g, c, rows, sort, bool(can_counsel), year_exams[-1]["label"] if year_exams else "—")
+    last_label = year_exams[-1]["label"] if year_exams else "—"
+    if not year_exams:     # 새 학년 첫 시험 전에는 작년 시험을 보여 준다(반 재배정 직후 3월 등)
+        prev = [e for e in insights.exams(con) if e["year"] == y - 1 and e["grade"] == g - 1]
+        if prev:
+            last_label = f"{prev[-1]['label']} (작년 {g - 1}학년 · 올해 첫 시험 전)"
+    body = class_view.render(y, g, c, rows, sort, bool(can_counsel), last_label)
     if can_counsel:
         body += followups_html(con, [r["m"] for r in rows if r["m"]["uid"] in can_counsel])
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
@@ -626,7 +631,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
 # ---------- 관리자 화면 ----------
 
 def _admin_tabs(cur):
-    tabs = [("/admin", "선생님 계정"), ("/admin/audit", "열람 기록")]
+    tabs = [("/admin", "선생님 계정"), ("/admin/roster", "명부 확인"), ("/admin/audit", "열람 기록")]
     return "<p class='sub' style='margin:8px 0 16px'>" + " · ".join(
         f"<b>{t}</b>" if p == cur else f"<a href='{p}'>{t}</a>" for p, t in tabs) + "</p>"
 
@@ -724,6 +729,36 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
     return page("관리자", body, crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
 
 
+def view_roster(con, user, msg=""):
+    """명부를 넣을 때 자동으로 잇지 못한 학생(전입생, 같은 이름, 이름이 바뀐 학생)을 화면에서 잇는다."""
+    tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
+    rows = store.pending(con)
+    body = f"<h1>관리자</h1>{_admin_tabs('/admin/roster')}" + (f"<div class='notice'>{E(msg)}</div>" if msg else "")
+    body += ("<p class='sub'>새 학년 명부를 넣으면 작년 명부와 이름으로 학생을 잇습니다. 같은 이름이 여럿이거나, 작년 명부에 없는 학생"
+             "(전입생 등)은 여기 남습니다. 작년 학생과 잇거나 새 학생으로 등록해 주세요. 잇기 전에는 그 학생의 지난 성적이 새 반에 보이지 않습니다.</p>")
+    if not rows:
+        return page("명부 확인", body + "<div class='notice'>확인할 학생이 없습니다. 명부가 모두 이어졌습니다.</div>",
+                    crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
+    trs = ""
+    for r in rows:
+        opts = "".join(f"<option value='{E(c['uid'])}'>{E(c['name'])} · 작년 {E(c['hakbun'])}"
+                       + (" (같은 이름)" if store.norm_name(c["name"]) == r["name"] else "") + "</option>" for c in r["cands"])
+        hidden = f"{tok}<input type='hidden' name='year' value='{r['year']}'><input type='hidden' name='hakbun' value='{E(r['hakbun'])}'>"
+        link = (f"<form method='post' action='/admin/link' style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'>{hidden}"
+                f"<select name='uid' style='max-width:260px'>{opts}</select><button class='btn' type='submit'>이 학생과 잇기</button></form>"
+                if r["cands"] else "<span class='na'>이어 줄 작년 학생이 없습니다</span>")
+        new = (f"<form method='post' action='/admin/link' class='confirm' data-msg='{E(r['name'])} 학생을 새 학생(전입생 등)으로 등록할까요?' "
+               f"style='margin-top:6px'>{hidden}<input type='hidden' name='uid' value='new'>"
+               f"<button class='linkbtn' type='submit'>새 학생(전입생)으로 등록</button></form>")
+        trs += (f"<tr><td class='l'><b>{r['year']}학년도 {r['grade']}학년 {r['class']}반 {r['number']}번</b><br>{E(r['name'])} "
+                f"<span class='na'>{E(r['hakbun'])}</span></td><td class='l' style='white-space:normal'>{E(r['why'])}</td>"
+                f"<td class='l' style='white-space:normal'>{link}{new}</td></tr>")
+    body += (f"<div class='tablewrap'><table><tr><th class='l'>학생</th><th class='l'>이유</th><th class='l'>잇기</th></tr>{trs}</table></div>"
+             "<script>document.querySelectorAll('form.confirm').forEach(f => f.addEventListener('submit', e => "
+             "{ if (!confirm(f.dataset.msg)) e.preventDefault(); }));</script>")
+    return page("명부 확인", body, crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
+
+
 def view_audit(con, user, q):
     us = accounts.users(con)
     sel_user = q.get("user_id", "")
@@ -791,6 +826,16 @@ def post_admin(con, user, path, form, sessions):
             msg = f"학생 보기 범위를 '{accounts.SCOPES[form['scope']]}'(으)로 바꿨습니다."
             accounts.log(con, user["id"], "admin", detail=msg)
             return None, "/admin?msg=" + quote(msg)
+        if path == "/admin/link":
+            year, hb, uid = int(form.get("year") or 0), form.get("hakbun", ""), form.get("uid") or "new"
+            try:
+                got = store.link(con, year, hb, uid)
+            except ValueError as e:
+                return view_roster(con, user, f"잇지 못했습니다: {e}"), 400
+            name = con.execute("SELECT name FROM students WHERE uid=?", (got,)).fetchone()[0]
+            msg = f"{year}학년도 {hb} {name} 학생을 " + ("새 학생으로 등록했습니다." if uid == "new" else "작년 학생과 이었습니다.")
+            accounts.log(con, user["id"], "admin", detail=msg)
+            return None, "/admin/roster?msg=" + quote(msg)
         target = accounts.get_user(con, int(form.get("user_id") or 0)) if form.get("user_id") else None
         if path == "/admin/unassign":
             accounts.unassign(con, form["id"])
@@ -1073,6 +1118,8 @@ def make_handler(db_path, sessions=None, demo=False):
                         out = view_admin(con, user, q.get("msg", ""))
                     elif u.path == "/admin/audit":
                         out = view_audit(con, user, q)
+                    elif u.path == "/admin/roster":
+                        out = view_roster(con, user, q.get("msg", ""))
                     else:
                         self.send_error(404)
                         return
