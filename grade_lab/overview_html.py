@@ -303,8 +303,8 @@ def pnu_html(p):
     drop = lambda a, b: float((_p.CONV[a] - _p.CONV[b]) * 4 * _p.SCORE_MAX / 100 / w)
     hist = ""
     if gn and gn["score"] != g["score"]:
-        hist = (f"<p class='sub' style='margin:6px 0 0'><b>한국사</b> · 2022 개정 학생부는 한국사를 '사회(역사/도덕포함)' 교과에 적으므로, 원문 '사회교과 전과목'대로 넣었습니다. "
-                f"한국사를 빼면 <b>{_f4(gn['score'])}</b>점입니다(선생님 엑셀은 빼고 계산). 최종 모집요강에서 확인하세요.</p>")
+        hist = (f"<p class='sub' style='margin:6px 0 0'><b>한국사</b> · 2022 개정 학생부는 한국사를 '사회(역사/도덕포함)' 교과에 적고, 부산대 2027 수시모집요강도 반영교과에 한국사를 넣었으므로(예시 계산 포함) 넣어서 계산했습니다. "
+                f"참고로 한국사를 빼면 <b>{_f4(gn['score'])}</b>점입니다. 2028 수시모집요강이 나오면 다시 확인하세요.</p>")
     rows = ""
     for line, (ratio, picks, units) in _p.TAMGU.items():
         t = p["tamgu"][line]
