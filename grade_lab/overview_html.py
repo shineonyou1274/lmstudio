@@ -330,7 +330,26 @@ def pnu_html(p):
             "아직 5등급제 합격선이 없어 합격 가능성은 판단하지 않습니다. 최종 모집요강에서 바뀔 수 있습니다.</p></div>")
 
 
-def admissions_html(a, pnu_res=None):
+def kyogwa_html(r):
+    """univ2028 결과 한 대학 카드."""
+    if r["status"] == "score" and r["score"] is not None:
+        big = (f"<div style='display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px'>"
+               f"<b style='font-family:\"Noto Serif KR\",serif;font-size:30px'>{r['score']}</b>"
+               f"<span class='sub'>/ {r['max']}점</span></div>")
+    elif r["status"] == "avg":
+        big = "<div class='notice' style='margin:6px 0'>점수표 미공개 · 반영 과목 평균 등급만 보여 줍니다</div>"
+    else:
+        big = ""
+    parts = "".join(f"<li><b>{E(k)}</b> {E(v)}</li>" for k, v in r["parts"])
+    notes = "".join(f"<li>{E(n)}</li>" for n in r["notes"])
+    return (f"<div class='card adm' style='border-top:4px solid var(--rose)'><h4>2028 교과 성적 · {E(r['name'])}</h4>{big}"
+            f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13.5px'>{parts}</ul>"
+            f"<details><summary class='sub' style='cursor:pointer;margin-top:6px'>계산 기준과 빠진 것</summary>"
+            f"<ul class='sub' style='margin:4px 0 0;padding-left:18px'>{notes}</ul></details>"
+            f"<div class='src' style='margin-top:8px'>출처: {E(r['src'])} (원문 확인) · 합격 판단은 하지 않습니다(5등급제 합격선 없음)</div></div>")
+
+
+def admissions_html(a, pnu_res=None, kyo=None):
     if a["eq"] is None:
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
@@ -406,7 +425,8 @@ def admissions_html(a, pnu_res=None):
     out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
     for i, (u, gs) in enumerate(by.items()):
         out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
-                + (pnu_html(pnu_res) if u == "부산대" and pnu_res else "") +
+                + (pnu_html(pnu_res) if u == "부산대" and pnu_res else "")
+                + (kyogwa_html(kyo["by"][u]) if kyo and u in kyo.get("by", {}) else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
                 "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
                 f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")

@@ -37,6 +37,7 @@ import insights  # noqa: E402
 import naesin_view  # noqa: E402
 import overview  # noqa: E402
 import pnu  # noqa: E402
+import univ2028  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
@@ -601,7 +602,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='card'><ul class='facts'>{flist}</ul></div>"
                  "<h3 style='margin-top:20px'>상담 때 확인할 것</h3><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
                  f"<div class='card'><ul class='facts'>{qlist}</ul></div>"),
-                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov), pnu.build(naesin_view.student_naesin(con, uid)))),
+                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov), pnu.build(_ns := naesin_view.student_naesin(con, uid)), univ2028.build(_ns))),
                 ("diag", "과목별 진단",
                  "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
