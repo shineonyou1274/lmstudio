@@ -1,0 +1,68 @@
+"""상담 한 장(선생님용 A4). 상담 바로 전에 훑어보고, 상담하면서 적는 종이다. 학생에게 주는 종이가 아니다.
+
+지난 약속 → 지금 위치 → 달라진 점 → 물어볼 것 → 관심 대학 → 오늘 적을 칸.
+상담 기록은 볼 수 있는 선생님(지금 담임·학년부장·관리자)에게만 넣고, 인쇄할 때 뺄 수 있다.
+"""
+from __future__ import annotations
+
+import html
+from datetime import date
+
+import overview_html
+import visuals
+
+E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
+
+CSS = """
+.brief ul{margin:0;padding-left:18px}.brief li{margin:3px 0;line-height:1.5}
+.brief .last{background:#fbe9f0;border-radius:10px;padding:10px 14px;line-height:1.6}
+.brief .blank{border:1px solid #d9d5df;border-radius:10px;height:96px;padding:8px 12px;font-size:11.5px;color:#7a7f98}
+.brief .vz{max-height:150px}
+@media screen and (max-width:640px){.brief.paper{width:auto!important;min-height:0!important;padding:16px!important;zoom:1!important}.brief .two{grid-template-columns:1fr}}
+.brief table{font-size:12px}.brief td,.brief th{padding:4px 6px;white-space:normal}
+"""
+
+
+def render(pf, ov, fs, dg, counsels, uni, targets):
+    """counsels: 볼 수 없으면 None. uni: visuals.univ_rows 결과. targets: {univs, memo}|None."""
+    cur = pf["enrollments"][-1]
+    sec = lambda t, b, k="": f"<div class='psec'{f' data-opt={k}' if k else ''}><h5>{t}</h5>{b}</div>"  # noqa: E731
+    last = ""
+    if counsels is not None:
+        if counsels:
+            c = counsels[0]
+            last = (f"<div class='last'><b>{E(c['day'])} · {E(c['target'])} · {E(c['topic'])}</b><br>"
+                    + (f"약속: {E(c['agreed'])}" if c["agreed"] else "적어 둔 약속 없음")
+                    + (f"<br>다음 확인일 {E(c['next_day'])}" if c["next_day"] else "") + "</div>")
+        else:
+            last = "<p style='margin:0'>첫 상담입니다(저장된 상담 기록 없음).</p>"
+        last = sec("지난 상담에서", last, "last")
+    downs = [f["text"] for f in fs if f["tone"] == "down"][:3]
+    ups = [f["text"] for f in fs if f["tone"] == "up"][:3]
+    li = lambda xs, no: "<ul>" + ("".join(f"<li>{E(x)}</li>" for x in xs) or f"<li>{no}</li>") + "</ul>"  # noqa: E731
+    qs = [q["text"] + (" " + " / ".join(q["lines"][:2]) if q.get("lines") else "") for q in dg["questions"]][:3]
+    pick = (targets or {}).get("univs") or []
+    rows = "".join(f"<tr><td class='l'><b>{E(r['univ'])}</b></td><td class='l'>{E(r['track'])} · {E(r['text'])}</td><td>{E(r['count'])}</td>"
+                   f"<td>{E(r['state'])}</td><td>{r['score']}</td></tr>" for r in uni if r["univ"] in pick)
+    uni_t = (f"<table><tr><th class='l'>대학</th><th class='l'>가장 잘 맞춘 최저</th><th>맞춘 회차</th><th>마지막 모의</th><th>교과 점수</th></tr>{rows}</table>" if rows else
+             "<p style='margin:0'>아직 고른 관심 대학이 없습니다. 학생 카드 '진학 참고'에서 고르면 여기 나옵니다.</p>")
+    if targets and targets.get("memo"):
+        uni_t += f"<p style='margin:4px 0 0'>희망 학과·메모: {E(targets['memo'])}</p>"
+    paper = ("<div class='paper brief' id='paper'>"
+             f"<div class='ptop'><div><div class='k'>상담 한 장 · 선생님용</div><h4>{E(pf['name'])}</h4></div>"
+             f"<div class='who'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번<br>{date.today():%Y년 %m월 %d일}</div></div>"
+             + last + sec("지금", overview_html.kpis(ov, ranks=False) + visuals.position(ov))
+             + "<div class='two'>" + sec("살펴볼 것", li(downs, "특별히 살펴볼 점이 없습니다.")) + sec("먼저 칭찬할 것", li(ups, "꾸준히 이어 온 점을 찾아 이야기해 주세요.")) + "</div>"
+             + sec("물어볼 것", li(qs, "요즘 가장 어렵게 느끼는 과목이 무엇인지 먼저 물어보세요."))
+             + sec("관심 대학", uni_t)
+             + "<div class='two'>" + sec("오늘 나눈 이야기", "<div class='blank'></div>") + sec("다음까지 약속", "<div class='blank'>다음 확인일 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일</div>") + "</div>"
+             "<div class='foot'><span>선생님만 보는 종이입니다. 다 쓰면 파쇄해 주세요. 내용은 학생 카드 '의견 · 상담'에 옮겨 적으면 다음 상담 때 다시 나옵니다.</span></div></div>")
+    opt = ("<label><input type='checkbox' id='nolast' checked> 지난 상담 내용 넣기</label>" if counsels is not None else "")
+    return (f"<div class='noprint' style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><div><h1>상담 한 장</h1>"
+            f"<p class='sub'>상담 전에 훑어보고, 상담하면서 적는 종이입니다.</p></div><div class='opts' style='display:flex;gap:14px;align-items:center'>{opt}"
+            "<button class='btn' type='button' onclick='window.print()'>인쇄하기</button></div></div>"
+            f"<div class='paper-wrap'>{paper}</div>"
+            "<script>(function(){const P=document.getElementById('paper'),b=document.getElementById('nolast');"
+            "function fit(){P.style.zoom='';P.style.minHeight='0';if(innerWidth<=640&&!matchMedia('print').matches)return;const h=P.scrollHeight;P.style.minHeight='';P.style.zoom=h>1110?String(Math.max(.72,1110/h)):'';}"
+            "if(b)b.addEventListener('change',()=>{document.querySelector(\"[data-opt='last']\").style.display=b.checked?'':'none';fit();});"
+            "window.addEventListener('beforeprint',fit);fit();})();</script>")

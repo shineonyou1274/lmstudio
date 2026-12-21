@@ -51,11 +51,18 @@ ITER = 200_000
 MIN_PW = 8
 IDLE_SECONDS = 60 * 60          # 한 시간 동안 아무것도 안 하면 다시 로그인
 LOCK_AFTER, LOCK_SECONDS = 5, 5 * 60
-IP_LIMIT, IP_WINDOW = 20, 10 * 60      # 한 곳(주소)에서 10분에 20번 넘게 틀리면 그곳을 10분 막는다(여러 아이디를 번갈아 시도하는 것 막기)
+IP_LIMIT, IP_WINDOW = 60, 10 * 60      # 한 곳(주소)에서 10분에 60번 넘게 틀리면 그곳을 10분 막는다(여러 아이디를 번갈아 시도하는 것 막기).
+                                       # 클라우드에서는 학교 전체가 한 주소로 보이므로 비밀번호 나눠 주는 날 막히지 않을 만큼 둔다
 
 
 def ensure(con):
     con.executescript(SCHEMA)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='assignments_once'").fetchone():
+        # 반·과목이 빈 칸이면 UNIQUE가 걸리지 않아 같은 일이 두 줄 생기던 것을 정리하고 막는다
+        key = "user_id, school_year, kind, grade, IFNULL(class, 0), IFNULL(subject, '')"
+        con.execute(f"DELETE FROM assignments WHERE id NOT IN (SELECT MIN(id) FROM assignments GROUP BY {key})")
+        con.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS assignments_once ON assignments ({key})")
+        con.commit()
 
 
 def now():
@@ -154,9 +161,17 @@ def set_admin(con, user_id, is_admin: bool):
     con.commit()
 
 
-def unassign(con, assignment_id):
+def job_text(a) -> str:
+    return f"{a['year']}학년도 {a['grade']}학년" + (f" {a['class']}반" if a["class"] else "") + f" {a['kind']}" + (f"({a['subject']})" if a["subject"] else "")
+
+
+def unassign(con, assignment_id) -> str | None:
+    """맡은 일 하나를 뺀다. 무엇을 뺐는지(선생님 이름 · 맡은 일)를 돌려준다."""
+    r = con.execute("SELECT u.name, a.school_year, a.kind, a.grade, a.class, a.subject FROM assignments a JOIN users u ON u.id=a.user_id "
+                    "WHERE a.id=?", (int(assignment_id),)).fetchone()
     con.execute("DELETE FROM assignments WHERE id=?", (int(assignment_id),))
     con.commit()
+    return f"{r[0]} · {job_text(dict(zip(('year', 'kind', 'grade', 'class', 'subject'), r[1:])))}" if r else None
 
 
 def parse_pasted(text: str) -> list[dict]:
@@ -181,6 +196,8 @@ def users(con):
 def assign(con, user_id, year, kind, grade, cls=None, subject=None):
     if kind not in KINDS:
         raise ValueError(f"구분은 {', '.join(KINDS)} 중 하나입니다: {kind}")
+    if not 2000 <= int(year) <= 2100 or not 1 <= int(grade) <= 3:
+        raise ValueError("학년도는 2026처럼, 학년은 1~3으로 적어 주세요")
     if kind in ("담임", "교과") and cls is None:
         raise ValueError(f"{kind}은(는) 반을 적어야 합니다")
     if kind == "교과" and not subject:
@@ -331,7 +348,9 @@ def log(con, user_id, action, uid=None, detail=None):
 
 ACTION_NAME = {"view": "학생 카드 열람", "denied": "열람 거절", "login": "로그인", "login_fail": "로그인 실패", "logout": "로그아웃",
                "password": "비밀번호 바꿈", "opinion": "의견 저장", "counsel": "상담 기록 저장", "counsel_delete": "상담 기록 지움",
-               "counsel_restore": "상담 기록 되살림", "admin": "계정 관리", "upload": "자료 올리기", "letter": "가정 통신문"}
+               "counsel_restore": "상담 기록 되살림", "admin": "계정 관리", "upload": "자료 올리기", "letter": "가정 통신문",
+               "class": "반 화면 열람", "class_denied": "반 화면 거절", "save_denied": "저장 거절", "upload_fail": "올리기 실패",
+               "brief": "상담 한 장", "target": "관심 대학 저장"}
 
 
 def audit_rows(con, limit=200, uid=None, user_id=None, action=None):

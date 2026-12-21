@@ -161,39 +161,66 @@ def _pool(areas, rule):
     return out
 
 
-def check_min(rule, areas: dict):
-    """areas: {'국어': 등급, ..., '사회', '과학', '한국사'}. (충족 여부, 설명)"""
-    if rule is None:
-        return True, "최저 없음"
+def _judge(rule, areas: dict):
+    """(충족 여부, 설명, 모자란 등급 합 또는 None)"""
     for a, cap in rule["caps"].items():
         if not areas.get(a) or areas[a] > cap:
-            return False, f"{a} {areas.get(a) or '없음'}등급(기준 {cap}등급 이내)"
+            return False, (f"{a} {areas[a]}등급(기준 {cap}등급 이내)" if areas.get(a) else f"{a} 성적 없음"), None
     pool = _pool(areas, rule)
     if any(m not in pool for m in rule["must"]):
-        return False, "필수 영역 성적 없음"
+        return False, "필수 영역 성적 없음", None
     picked = [(m, pool[m]) for m in rule["must"]]
     rest = sorted(((a, g) for a, g in pool.items() if a not in rule["must"]), key=lambda x: x[1])
     if rule["any_of"] and not any(a in rule["any_of"] for a, _ in picked):
         best = min(((a, g) for a, g in rest if a in rule["any_of"]), key=lambda x: x[1], default=None)
         if best is None:
-            return False, "필수 영역 성적 없음"
+            return False, "필수 영역 성적 없음", None
         picked.append(best)
         rest = [x for x in rest if x[0] != best[0]]
     picked += rest[:rule["n"] - len(picked)]
     if len(picked) < rule["n"]:
-        return False, "영역 수 부족"
+        return False, "영역 수 부족", None
     names = "+".join(a for a, _ in picked)
     if rule["each"]:
-        ok = all(g <= rule["each"] for _, g in picked)
-        return ok, f"{names}: " + ", ".join(f"{g:g}" for _, g in picked)
+        over = sum(max(0, g - rule["each"]) for _, g in picked)
+        return over == 0, f"{names}: " + ", ".join(f"{g:g}" for _, g in picked), over
     s = sum(g for _, g in picked)
-    return s <= rule["k"] + 1e-9, f"{names} = {s:g}"
+    return s <= rule["k"] + 1e-9, f"{names} = {s:g}", max(0, s - rule["k"])
+
+
+def _fill_missing(rule, areas):
+    """규칙에 쓰는 영역 가운데 성적이 없는 칸을 1등급으로 채운 것. 사회·과학은 하나만 봤으면 다른 하나는 '안 고른 과목'으로 본다."""
+    want = set(rule["caps"]) | set(rule["must"]) | set(rule["any_of"]) | set(rule["pool"])
+    full = dict(areas)
+    if want & {"탐구", "사회", "과학"} and not areas.get("사회") and not areas.get("과학"):
+        full["사회"] = full["과학"] = 1
+    for a in want - {"탐구", "사회", "과학"}:
+        full[a] = areas.get(a) or 1
+    return full
+
+
+def judge(rule, areas: dict):
+    """(True/False/None, 설명, 모자란 등급). None = 성적이 없는 영역 때문에 판정할 수 없음."""
+    if rule is None:
+        return True, "최저 없음", 0
+    ok, how, short = _judge(rule, areas)
+    if not ok and _judge(rule, _fill_missing(rule, areas))[0]:
+        full = _fill_missing(rule, areas)
+        if any(not areas.get(a) and full.get(a) for a in full):
+            miss = "·".join(a for a in ("국어", "수학", "영어", "한국사", "사회", "과학") if full.get(a) and not areas.get(a))
+            return None, f"{miss} 성적이 없어 판정 못 함", None
+    return ok, how, short
+
+
+def check_min(rule, areas: dict):
+    """areas: {'국어': 등급, ..., '사회', '과학', '한국사'}. (충족 여부, 설명). 성적이 없어 모르면 충족 여부가 None."""
+    return judge(rule, areas)[:2]
 
 
 def rule_text(rule):
     if rule is None:
         return "수능 최저 없음"
-    pool = "국·수·영·사·과" if rule["pool"] == list(SEP) else ("국·수·사·과" if rule["pool"] == list(SEP_NO_ENG) else "국·수·영·탐")
+    pool = "·".join(a[0] for a in rule["pool"])       # 국·수·영·탐, 국·수·영·사·과, 국·수·영·과 …
     head = ("수학 포함 " if rule["must"] else "") + ("국·수 중 1개 포함 " if rule["any_of"] else "")
     t = (f"{pool} 중 {head}{rule['n']}개 각 {rule['each']}등급 이내" if rule["each"]
          else f"{pool} 중 {head}{rule['n']}개 합 {rule['k']} 이내")
@@ -210,8 +237,8 @@ def min_history(rule, mocks):
         A = {a: (m["areas"].get(a) or {}).get("grade") for a in ("국어", "수학", "영어", "사회", "과학", "한국사")}
         if not any(A.values()):
             continue
-        ok, how = check_min(rule, A)
-        out.append({"label": m["label"], "ok": ok, "how": how})
+        ok, how, short = judge(rule, A)
+        out.append({"label": m["label"], "ok": ok, "how": how, "short": short})
     return out
 
 
@@ -267,7 +294,8 @@ def latest_cut(row):
 def build(o):
     """o: overview.build 결과. 학생 카드 '진학 참고'에 쓸 값."""
     pos = o.get("pos")
-    eq = to_9(pos["top"]) if pos else None
+    nine = o.get("scale") == 9
+    eq = (o["overall"] if nine else to_9(pos["top"])) if pos else None
     cuts = load_cuts()
     groups = []
     for r in RULES:
@@ -275,7 +303,8 @@ def build(o):
         for label, rule in r["rules"]:
             hist = min_history(rule, o["mocks"]) if rule else []
             lines.append({"label": label, "rule": rule, "text": rule_text(rule), "hist": hist,
-                          "met": sum(h["ok"] for h in hist), "n": len(hist)})
+                          "met": sum(h["ok"] is True for h in hist), "n": sum(h["ok"] is not None for h in hist),
+                          "short": next((h["short"] for h in reversed(hist) if h["ok"] is not None), None)})
         g = {"r": r, "lines": lines, "units": []}
         if r["cut_from"] and eq is not None:
             for row in cuts:
@@ -288,4 +317,4 @@ def build(o):
                                        "rate": c["rate"], "v": v, "k1": row["기준1"], "k2": row["기준2"]})
             g["units"].sort(key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]))
         groups.append(g)
-    return {"eq": eq, "top": pos["top"] if pos else None, "estimated": bool(pos and pos.get("estimated")), "groups": groups}
+    return {"eq": eq, "nine": nine, "top": pos["top"] if pos else None, "estimated": bool(pos and pos.get("estimated")), "groups": groups}

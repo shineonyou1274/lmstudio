@@ -19,35 +19,12 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
+import subjects
+
 AREAS = ("국어", "수학", "영어", "사회", "과학")
 
 # ---------- 과목 구분 (2022 개정 교육과정 보통교과) ----------
-_N = lambda s: (s or "").replace(" ", "").replace("Ⅰ", "1").replace("Ⅱ", "2").replace("·", "")  # noqa: E731
-COMMON_PREFIX = ("공통국어", "공통수학", "공통영어", "기본수학", "기본영어", "한국사", "통합사회", "통합과학", "과학탐구실험")
-GENERAL = {_N(s) for s in (
-    "화법과 언어", "독서와 작문", "문학", "대수", "미적분Ⅰ", "확률과 통계", "영어Ⅰ", "영어Ⅱ", "영어 독해와 작문",
-    "세계시민과 지리", "세계사", "사회와 문화", "현대사회와 윤리", "물리학", "화학", "생명과학", "지구과학")}
-CAREER = {_N(s) for s in (
-    "주제 탐구 독서", "문학과 영상", "직무 의사소통", "기하", "미적분Ⅱ", "경제 수학", "인공지능 수학", "직무 수학",
-    "영미 문학 읽기", "영어 발표와 토론", "심화 영어", "심화 영어 독해와 작문", "직무 영어",
-    "한국지리 탐구", "도시의 미래 탐구", "동아시아 역사 기행", "정치", "법과 사회", "경제", "윤리와 사상", "인문학과 윤리",
-    "국제 관계의 이해", "역학과 에너지", "전자기와 양자", "물질과 에너지", "화학 반응의 세계", "세포와 물질대사",
-    "생물의 유전", "지구시스템과학", "행성우주과학")}
-FUSION = {_N(s) for s in (
-    "독서 토론과 글쓰기", "매체 의사소통", "언어생활 탐구", "수학과 문화", "실용 통계", "수학과제 탐구",
-    "실생활 영어 회화", "미디어 영어", "세계 문화와 영어", "여행지리", "역사로 탐구하는 현대 세계", "사회문제 탐구",
-    "금융과 경제생활", "윤리문제 탐구", "기후변화와 지속가능한 세계", "과학의 역사와 문화", "기후변화와 환경생태", "융합과학 탐구")}
-
-
-def kind_of(subject: str) -> str | None:
-    """'공통' · '일반' · '진로' · '융합' · None(목록에 없는 과목)."""
-    n = _N(subject)
-    if any(n.startswith(p) for p in COMMON_PREFIX):
-        return "공통"
-    for name, k in ((GENERAL, "일반"), (CAREER, "진로"), (FUSION, "융합")):
-        if n in name:
-            return k
-    return None
+kind_of = subjects.kind_of
 
 
 def area_of(r) -> str | None:
@@ -55,8 +32,11 @@ def area_of(r) -> str | None:
     k = (r.get("kyogwa") or "").replace(" ", "")
     if k:
         return next((a for a in AREAS if k.startswith(a)), None)
-    a = r.get("area")
+    a = r.get("area") or subjects.area_of(r["subject"])
     return "사회" if a == "한국사" else (a if a in AREAS else None)
+
+
+NOTE9 = "9등급 성적이 있어 계산하지 않습니다. 아래 전형은 2028년 졸업예정자(5등급제)만 지원할 수 있습니다."
 
 
 def rows(sems) -> tuple[list[dict], list[str]]:
@@ -65,13 +45,15 @@ def rows(sems) -> tuple[list[dict], list[str]]:
     for S in sems:
         if not S.get("has_final"):
             continue
+        if S.get("scale") == 9:
+            return [], [NOTE9]
         if S["grade"] == 3 and S["semester"] == 2:
             notes.append("고3 2학기는 졸업예정자 반영범위(3학년 1학기까지) 밖이라 넣지 않았습니다.")
             continue
         for r in S["subjects"]:
             g = r.get("grade")
             if g and g > 5:
-                return [], ["9등급 성적이 있어 계산하지 않습니다. 아래 전형은 2028년 졸업예정자(5등급제)만 지원할 수 있습니다."]
+                return [], [NOTE9]
             if not r.get("credits") or r.get("liberal"):
                 continue
             ach = r.get("achievement") if r.get("achievement") in ("A", "B", "C", "D", "E") else None
@@ -190,8 +172,10 @@ def skku(R):
     sa = wavg(sel, lambda s: SK_SEL[s["grade"]]) if sel else None
     cs = ca * Fraction(35, 100) if ca is not None else Fraction(0)
     ss = sa * Fraction(35, 100) if sa is not None else Fraction(0)
-    return _res("성균관대", "추천인재 정량(70%)", "score", src, rnd(cs + ss, 2), 700,
-                [("공통과목", f"{rnd(cs, 2)}/350 ({len(c)}과목)"), ("선택과목", f"{rnd(ss, 2)}/350 ({len(sel)}과목)")],
+    half = not c or not sel      # 아직 한쪽 과목이 없으면 700점 만점 합계를 내지 않는다(반 토막 점수로 보인다)
+    return _res("성균관대", "추천인재 정량(70%)", "part" if half else "score", src, None if half else rnd(cs + ss, 2), 700,
+                [("공통과목", f"{rnd(cs, 2)}/350 ({len(c)}과목)" if c else "아직 없음"),
+                 ("선택과목", f"{rnd(ss, 2)}/350 ({len(sel)}과목)" if sel else "아직 없음(2학년부터)")],
                 ["정성평가 30%(교과 학업수월성·충실성, 출결)는 계산하지 않습니다.",
                  "한국사는 공통과목으로 넣었습니다(원문 '전교과', 한국사 별도 언급 없음).",
                  "반올림 규칙은 원문에 없습니다."], c + sel)

@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS counsels (
   topic TEXT NOT NULL, content TEXT NOT NULL, agreed TEXT NOT NULL DEFAULT '', next_day TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS targets (          -- 관심 대학(담임이 상담하며 고름). 고칠 때마다 새 줄로 남긴다
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid TEXT NOT NULL REFERENCES students(uid),
+  univs TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '', author_id INTEGER, created_at TEXT NOT NULL
+);
 """
 TARGETS = ("학생", "학부모", "학생과 학부모")
 METHODS = ("대면", "전화", "기타")
@@ -131,6 +136,25 @@ def latest_opinions(con, uid):
     return sorted(out, key=lambda h: (h["year"], h["semester"], h["kind"] != "담임", h["subject"]))
 
 
+# ---------- 관심 대학 ----------
+
+def save_targets(con, uid, univs, memo, author_id=None) -> bool:
+    import admissions
+    univs = [u for u in admissions.UNIVS if u in set(univs)]
+    memo = _clean(memo, 200)
+    old = targets(con, uid)
+    if old and (old["univs"], old["memo"]) == (univs, memo) or (not old and not univs and not memo):
+        return False
+    con.execute("INSERT INTO targets (uid, univs, memo, author_id, created_at) VALUES (?,?,?,?,?)", (uid, "|".join(univs), memo, author_id, now()))
+    con.commit()
+    return True
+
+
+def targets(con, uid) -> dict | None:
+    r = con.execute("SELECT univs, memo, created_at FROM targets WHERE uid=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    return {"univs": [u for u in r[0].split("|") if u], "memo": r[1], "at": r[2]} if r else None
+
+
 # ---------- 상담 기록 ----------
 
 def save_counsel(con, uid, form: dict, counsel_id=None, author_id=None) -> int:
@@ -160,8 +184,11 @@ def save_counsel(con, uid, form: dict, counsel_id=None, author_id=None) -> int:
 
 
 def delete_counsel(con, uid, counsel_id, restore=False):
-    con.execute("UPDATE counsels SET deleted=?, updated_at=? WHERE id=? AND uid=?", (0 if restore else 1, now(), int(counsel_id), uid))
+    cur = con.execute("UPDATE counsels SET deleted=?, updated_at=? WHERE id=? AND uid=? AND deleted=?",
+                      (0 if restore else 1, now(), int(counsel_id), uid, 1 if restore else 0))
     con.commit()
+    if cur.rowcount != 1:
+        raise ValueError("그 상담 기록을 찾지 못했습니다(이미 지웠거나 되살린 기록일 수 있습니다)")
 
 
 def counsels(con, uid, include_deleted=False):

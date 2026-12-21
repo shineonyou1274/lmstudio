@@ -104,7 +104,24 @@ def _result_of(rep, fname) -> dict:
         r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
     r["problems"] = list(rep["file_problems"])
     r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
+    r["notes"] = [f"{pg}: {why}" for pg, why in rep.get("warnings", [])]
     return r
+
+
+def why_failed(e) -> str:
+    """읽기 오류를 선생님이 알아볼 말로. 모르는 오류는 원래 글을 괄호에 남긴다."""
+    s = str(e)
+    if "/Root" in s or "No /Root" in s or type(e).__name__ in ("PDFSyntaxError", "PdfminerException"):
+        return "PDF 파일이 깨졌거나 PDF가 아닙니다. 원래 프로그램에서 다시 저장해 주세요."
+    if type(e).__name__ == "PDFPasswordIncorrect" or "assword" in s:
+        return "비밀번호가 걸린 파일입니다. 비밀번호를 풀고 저장한 파일을 올려 주세요."
+    if type(e).__name__ in ("BadZipFile", "InvalidFileException") or "zip file" in s:
+        return "엑셀(.xlsx) 파일이 아니거나 깨졌습니다. 엑셀에서 열어 'Excel 통합 문서(.xlsx)'로 다시 저장해 주세요."
+    if "database is locked" in s:
+        return "다른 선생님이 큰 파일을 저장하는 중입니다. 잠시 뒤 다시 올려 주세요."
+    if any("가" <= ch <= "힣" for ch in s):
+        return s
+    return f"파일 모양이 예상과 다릅니다. 파일 종류를 확인해 주세요(오류: {type(e).__name__})."
 
 
 def handle(con, db_path, user, fields, files) -> list[dict]:
@@ -138,12 +155,22 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
         try:
             tmp.write_bytes(data)
             if ext == ".csv":
-                rep = store.import_roster(con, year, store.read_roster_csv(tmp))
-                r["ok"] = True
                 r["title"] = f"{year}학년도 명부"
+                rows = store.read_roster_csv(tmp)
+                if not rows:
+                    r["problems"].append("읽은 학생이 없습니다. 첫 줄에 '학번, 이름'(또는 '학년, 반, 번호, 이름')이 있고 쉼표로 나뉜 CSV인지 확인해 주세요. "
+                                         "엑셀에서 '다른 이름으로 저장 → CSV(쉼표로 분리)'로 만들면 됩니다.")
+                    accounts.log(con, user["id"], "upload_fail", detail=f"명부 {year}: {fname} · 읽은 학생 없음")
+                    continue
+                rep = store.import_roster(con, year, rows)
+                r["ok"] = True
                 r["summary"] = (f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                                + (f" · 반·번호 바뀜 {len(rep['moved'])}명" if rep["moved"] else "")
+                                + (f" · 새 명부에 없어 자리를 비움 {len(rep['left'])}명" if rep["left"] else "")
                                 + (f" · 확인 필요 {len(rep['pending'])}명은 '관리자 → 명부 확인'에서 이어 주세요" if rep["pending"] else ""))
                 r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
+                r["notes"] = ([f"{nm}: {a} → {b}로 옮김(성적은 그대로 이어짐)" for a, b, nm in rep["moved"]]
+                              + [f"{hb} {nm}: 새 명부에 없어 올해 반에서 뺌(지난 성적은 남아 있음)" for hb, nm in rep["left"]])
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
                 continue
             if ext in (".xlsx", ".xlsm") and alumni.is_alumni_workbook(tmp):
@@ -181,7 +208,8 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
         except Exception as e:  # 읽다가 깨진 파일 등: 반쯤 저장된 것은 되돌리고, 이유를 보여 주고, 다른 파일은 계속
             con.rollback()
             r["ok"] = False
-            r["problems"].append(f"파일을 읽지 못해 이 파일은 하나도 저장하지 않았습니다: {e}")
+            r["problems"].append(f"파일을 읽지 못해 이 파일은 하나도 저장하지 않았습니다. {why_failed(e)}")
+            accounts.log(con, user["id"], "upload_fail", detail=f"{fname} · {type(e).__name__}")
         finally:
             try:
                 tmp.unlink()

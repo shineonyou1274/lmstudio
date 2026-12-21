@@ -3,6 +3,7 @@ import io
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import urllib.error
 import zipfile
 from pathlib import Path
@@ -52,7 +53,7 @@ class Update(unittest.TestCase):
         self.assertEqual(updater.apply(make_zip(BASE), self.root)["status"], "same")                        # 같은 버전
 
     def test_broken_python_is_not_applied(self):
-        with self.assertRaises(py_compile_error()):
+        with self.assertRaises(RuntimeError):
             updater.apply(make_zip(dict(BASE, **{"grade_lab/app.py": "def (:\n"}), sha="b" * 40), self.root)
         self.assertEqual((self.root / "grade_lab" / "app.py").read_bytes(), b"print('v1')\n")
 
@@ -65,17 +66,27 @@ class Update(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             updater.apply(make_zip(dict(BASE, **{"C:evil.py": "x = 1\n"})), self.root)   # 윈도 드라이브 경로
 
+    def test_login_page_instead_of_zip_and_half_written_file(self):
+        with self.assertRaises(RuntimeError):
+            updater.apply(b"<html>login</html>", self.root)
+        real = updater.shutil.copyfile
+
+        def full(src, dst, **k):          # 디스크가 가득 차 쓰다가 멈춘 경우
+            if not str(dst).endswith(".새파일"):
+                return real(src, dst, **k)
+            Path(dst).write_bytes(b"X")
+            raise OSError("No space left on device")
+        with mock.patch.object(updater.shutil, "copyfile", full), self.assertRaises(RuntimeError):
+            updater.apply(make_zip(BASE), self.root)
+        self.assertEqual((self.root / "grade_lab" / "app.py").read_bytes(), b"print('v1')\n")
+        self.assertEqual(list(self.root.rglob("*.새파일")), [])
+
     def test_download_errors_are_korean(self):
         def no_access(req, timeout):
             raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
         with self.assertRaises(RuntimeError) as cm:
             updater.download(None, opener=no_access)
         self.assertIn("update_token.txt", str(cm.exception))
-
-
-def py_compile_error():
-    import py_compile
-    return py_compile.PyCompileError
 
 
 if __name__ == "__main__":

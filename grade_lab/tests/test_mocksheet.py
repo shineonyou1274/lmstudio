@@ -95,7 +95,7 @@ class MockSheet(unittest.TestCase):
         x, y = s3["students"]
         self.assertEqual((x["areas"]["사회"]["subject"], x["areas"]["과학"]["subject"]), ("생활과윤리", "지구과학Ⅰ"))
         self.assertEqual(set(y["areas"]) & {"사회", "과학"}, {"과학"})                       # 과탐 둘: 둘째는 넣지 않음
-        self.assertTrue(any("과학 계열" in p for p in y["problems"]))
+        self.assertTrue(not y["problems"] and any("과학 계열" in p for p in y["warnings"]))
 
     def test_bad_values_and_duplicates(self):
         bad = row2(1, 1, "가나다")
@@ -110,15 +110,15 @@ class MockSheet(unittest.TestCase):
         p = self.book()
         rep = store.import_file(self.con, p)
         self.assertEqual([x["exam_id"] for x in rep["parts"]], ["2026-06-고2-전국연합", "2026-06-고3-평가원"])
-        self.assertEqual([x["saved"] for x in rep["parts"]], [2, 1])                          # 고3 2번은 탐구 문제로 보류
-        self.assertEqual(len(rep["parts"][1]["held"]), 1)
+        self.assertEqual([x["saved"] for x in rep["parts"]], [2, 2])                          # 과탐 둘이어도 국·수·영은 저장
+        self.assertEqual((rep["parts"][1]["held"], len(rep["parts"][1]["warnings"])), ([], 1))
         uid = self.con.execute("SELECT uid FROM enrollments WHERE hakbun='2101'").fetchone()[0]
         r = self.con.execute("SELECT max, raw, std, percentile, grade, subject_name FROM mock_scores "
                              "WHERE exam_id='2026-06-고2-전국연합' AND uid=? AND area='국어'", (uid,)).fetchone()
         self.assertEqual(r, (100, 83, 123, 88, 2, "공통"))
         self.assertEqual(self.con.execute("SELECT max FROM mock_scores WHERE area='사회' LIMIT 1").fetchone()[0], 50)
         again = store.import_file(self.con, p)                                                 # 같은 파일 다시
-        self.assertEqual([x["same"] for x in again["parts"]], [2, 1])
+        self.assertEqual([x["same"] for x in again["parts"]], [2, 2])
         self.assertTrue(again["parts"][0]["seen_before"])
         # 값이 바뀐 파일: 관리자 '바꾸기' 없이는 덮어쓰지 않음
         p2 = self.book(rows2=[row2(1, 1, "가나다", 9), row2(1, 2, "라마바", 5)])

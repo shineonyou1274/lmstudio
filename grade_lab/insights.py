@@ -105,7 +105,8 @@ def facts(exams_: list[dict], extra: list[dict] | None = None, easy_loss_areas=(
     for area in AREAS:
         seq = [(e["label"], e["areas"][area]["grade"]) for e in exams_
                if area in e["areas"] and e["areas"][area]["grade"] is not None]
-        t = _trend(seq)
+        # 마지막 시험에 이 영역이 없으면(결시 등) '지난 시험보다'라고 말하지 않는다
+        t = _trend(seq) if (last["areas"].get(area) or {}).get("grade") is not None else None
         if t:
             kind, k, gs = t
             path = "→".join(str(g) for g in gs)

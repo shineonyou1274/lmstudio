@@ -122,7 +122,7 @@ def render(con, pf, o, fs, dg, user):
         lead.append(f"모의고사는 최근 평균 {o['last_mock']['avg']:.1f}등급" + (f"으로 {trend(o['mock_trend'])}" if o["mock_trend"] else "입니다"))
     if o["good"]:
         lead.append(f"특히 {'·'.join(r['area'] for r in o['good'])}에서 강점을 보입니다")
-    lead_txt = ". ".join(lead) + "." if lead else "이번 학기 성적을 정리해 드립니다."
+    lead_txt = ". ".join(lead) + "." if lead else "아직 저장된 성적 자료가 없습니다."
     pos = ""
     if o["pos"]:
         p = o["pos"]
@@ -144,8 +144,8 @@ def render(con, pf, o, fs, dg, user):
     op_text = hr[-1]["text"] if hr else ""
     tips = _home_tips(o, slips, deeps)
     sec = lambda k, title, body: f"<div class='psec' data-opt='{k}'><h5>{title}</h5>{body}</div>"  # noqa: E731
-    n_chart = overview_html.line_chart("내신 학기별 평균", "5등급제 · 위쪽이 1등급", [t["label"] for t in o["table"]],
-                                       [t["avg"] for t in o["table"]], 1, 5, "n", missing="학기말 전", W=420, H=150)
+    n_chart = overview_html.line_chart("내신 학기별 평균", f"{o['scale']}등급제 · 위쪽이 1등급", [t["label"] for t in o["table"]],
+                                       [t["avg"] for t in o["table"]], 1, o["scale"], "n", missing="학기말 전", W=420, H=150)
     groups = {}
     for i, m in enumerate(o["mocks"]):
         k = f"고{m['school_grade']}"
@@ -168,10 +168,9 @@ def render(con, pf, o, fs, dg, user):
         + f"<div class='psec' data-opt='nchart'>{n_chart}</div><div class='psec' data-opt='mchart'>{m_chart}</div></div>"
         + sec("table", "교과별 성적", overview_html.matrix(o))
         + "<div class='two'>"
-        + sec("good", "잘하고 있는 점", "<ul class='l good'>" + "".join(f"<li>{E(x)}</li>" for x in good[:4])
-              + ("" if good else "<li>고르게 꾸준히 공부하고 있습니다.</li>") + "</ul>")
-        + sec("try", "더 해 볼 점", "<ul class='l try'>" + "".join(f"<li>{E(x)}</li>" for x in tries[:3])
-              + ("" if tries else "<li>지금처럼 꾸준히 이어 가면 좋겠습니다.</li>") + "</ul>")
+        # 근거가 없으면 칸을 만들지 않는다(성적이 없거나 내려가는 학생에게 근거 없는 칭찬이 나가지 않게)
+        + (sec("good", "잘하고 있는 점", "<ul class='l good'>" + "".join(f"<li>{E(x)}</li>" for x in good[:4]) + "</ul>") if good else "")
+        + (sec("try", "더 해 볼 점", "<ul class='l try'>" + "".join(f"<li>{E(x)}</li>" for x in tries[:3]) + "</ul>") if tries else "")
         + "</div>"
         + sec("home", "가정에서 이렇게 도와주세요", "<div class='homes'>" + "".join(f"<div><b>{E(t)}</b>{E(b)}</div>" for t, b in tips) + "</div>")
         + sec("op", "담임 의견", f"<div class='note' contenteditable='true' spellcheck='false' data-ph='여기를 눌러 담임 의견을 적어 주세요(인쇄용, 저장되지 않음)'>{E(op_text)}</div>")

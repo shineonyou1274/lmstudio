@@ -44,6 +44,11 @@ def top_from_avg5(avg5: float) -> float:
     return _interp(avg5, [(a, p) for a, p, _ in TABLE])
 
 
+def top_from_avg9(avg9: float) -> float:
+    """9등급 평균 → 상위 %(같은 대응표를 거꾸로)."""
+    return _interp(avg9, [(g, p) for p, g in TOP_EDGE] + [(g, p) for _, p, g in TABLE])
+
+
 def eq9_from_top(top: float) -> float:
     """상위 % → 같은 위치의 9등급 평균(부산 2024 고3 기준)."""
     return _interp(top, TOP_EDGE + [(p, g) for _, p, g in TABLE])

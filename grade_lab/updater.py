@@ -78,11 +78,16 @@ def _version_of(zf: zipfile.ZipFile) -> str:
 
 def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
     """받은 압축 파일을 적용한다. 결과: {status: 'same'|'updated', version, changed: [...]}"""
-    zf = zipfile.ZipFile(io.BytesIO(data))
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as e:      # 학교 망 로그인 화면이 대신 온 경우 등
+        raise RuntimeError("받은 것이 프로그램 압축 파일이 아닙니다. 인터넷 로그인 화면이 떠 있지 않은지 확인하고 다시 해 주세요.") from e
     ver = _version_of(zf)
     if ver and ver == current_version_at(root) and not force:
         return {"status": "same", "version": ver, "changed": []}
     names = zf.namelist()
+    if not names:
+        raise RuntimeError("받은 압축 파일이 비어 있습니다. 업데이트를 멈췄습니다.")
     top = names[0].split("/")[0] + "/"
     if not all(n.startswith(top) for n in names) or top + "grade_lab/app.py" not in names:
         raise RuntimeError("받은 파일이 성적 상담실 프로그램이 아닙니다. 업데이트를 멈췄습니다.")
@@ -103,6 +108,8 @@ def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
         for p in tmp.rglob("*.py"):
             try:
                 py_compile.compile(str(p), doraise=True, cfile=str(p) + "c.tmp")
+            except py_compile.PyCompileError as e:
+                raise RuntimeError(f"새 버전의 {p.name} 파일에 문제가 있어 바꾸지 않았습니다. 지금 버전을 그대로 씁니다.") from e
             finally:
                 Path(str(p) + "c.tmp").unlink(missing_ok=True)
         changed = []
@@ -121,20 +128,29 @@ def apply(data: bytes, root: Path = ROOT, force=False) -> dict:
             (root / "grade_lab" / "VERSION.txt").write_text(ver, encoding="utf-8")
             return {"status": "same", "version": ver, "changed": []}
         backup = root / "프로그램_백업"
-        if backup.exists():
-            shutil.rmtree(backup)
-        for rel in changed:
-            cur = root / rel
-            if cur.exists():
-                b = backup / rel
-                b.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(cur, b)
+        try:
+            if backup.exists():
+                shutil.rmtree(backup)
+            for rel in changed:
+                cur = root / rel
+                if cur.exists():
+                    b = backup / rel
+                    b.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(cur, b)
+        except OSError as e:
+            raise RuntimeError(f"지난 프로그램을 '프로그램_백업' 폴더에 남기지 못해 바꾸지 않았습니다. 그 폴더를 열어 둔 창을 닫고 다시 해 주세요: {e}") from e
         done = []
         try:
             for rel in changed:
                 cur = root / rel
                 cur.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(tmp / rel, cur)
+                # 옆에 다 써 놓고 한 번에 바꿔 끼운다(쓰다가 멈춰도 반쪽 파일이 남지 않게)
+                part = cur.with_name(cur.name + ".새파일")
+                try:
+                    shutil.copyfile(tmp / rel, part)
+                    os.replace(part, cur)
+                finally:
+                    part.unlink(missing_ok=True)
                 done.append(rel)
         except OSError as e:
             # 중간에 실패하면 바꾼 파일을 되돌린다(옛 파일과 새 파일이 섞이지 않게)

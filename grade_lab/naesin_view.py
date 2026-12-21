@@ -10,31 +10,30 @@
 """
 from __future__ import annotations
 
-from collections import defaultdict
+import json
+from collections import Counter, defaultdict
 
 import naesin
+import subjects
 from naesin import D, round_half_up
 
 PE_ARTS = ("체육", "운동", "스포츠", "음악", "미술", "연극", "예술")
-AREA_KEYS = [("국어", ("국어", "문학", "독서", "화법", "작문", "언어", "매체")),
-             ("수학", ("수학", "대수", "기하", "미적분", "확률", "통계")),
-             ("영어", ("영어",)),
-             ("한국사", ("한국사",)),
-             ("사회", ("사회", "지리", "역사", "세계사", "윤리", "정치", "경제", "법", "동아시아")),
-             ("과학", ("과학", "물리", "화학", "생명", "지구"))]
+AREA_ORDER = [*subjects.ORDER]
+CUM9 = [4, 11, 23, 40, 60, 77, 89, 96, 100]      # 9등급제 누적 비율(2024년까지 입학)
+LAST9 = 2024                                      # 이 해까지 고1이 된 학년은 9등급제, 다음 해부터 5등급제
+
+
+def scale_of(year, grade) -> int:
+    """그 학년도·학년 성적의 등급제. 입학 연도로 정한다(좋은 성적만 있으면 숫자로는 알 수 없다)."""
+    return 9 if year - (grade - 1) <= LAST9 else 5
 
 
 def is_pe_arts(subject: str) -> bool:
     return any(k in subject for k in PE_ARTS)
 
 
-def area_of(subject: str) -> str | None:
-    if "한국사" in subject:
-        return "한국사"
-    for area, keys in AREA_KEYS:
-        if area != "한국사" and any(k in subject for k in keys):
-            return area
-    return None
+def area_of(subject: str, kyogwa: str | None = None) -> str | None:
+    return subjects.area_of(subject, kyogwa)
 
 
 class NaesinCache:
@@ -42,13 +41,24 @@ class NaesinCache:
         self.con, self.rules, self._rank = con, rules or naesin.DEFAULT_RULES, {}
 
     def ranks(self, nid, subject):
-        """그 학기말·과목 수강자 전체의 석차등급(원점수 기준)."""
+        """그 학기말·과목 수강자 전체의 석차등급(원점수 기준). 일람표에 있던 점수 전체(naesin_dist)로 줄 세운다.
+        명부에 없어 저장하지 못한 학생도 석차에는 들어가야 등급이 맞다."""
         k = (nid, subject)
         if k not in self._rank:
-            rnd = self.rules["total_rounding"]
-            tot = {u: round_half_up(D(sc), int(rnd["places"])) for u, sc in self.con.execute(
+            places = int(self.rules["total_rounding"]["places"])
+            tot = {u: round_half_up(D(sc), places) for u, sc in self.con.execute(
                 "SELECT uid, score FROM naesin_scores WHERE nexam_id=? AND subject=?", (nid, subject))}
-            self._rank[k] = (naesin.rank_grades(tot, self.rules), len(tot))
+            row = self.con.execute("SELECT scores FROM naesin_dist WHERE nexam_id=? AND subject=?", (nid, subject)).fetchone()
+            if row:
+                rest = Counter(round_half_up(D(x), places) for x in json.loads(row[0]))
+                rest.subtract(tot.values())
+                if min(rest.values(), default=0) >= 0:      # 저장된 점수가 모두 그 안에 있을 때만
+                    tot.update({("명부 밖", i): v for i, v in enumerate(rest.elements())})
+            y, g = self.con.execute("SELECT school_year, grade FROM naesin_exams WHERE nexam_id=?", (nid,)).fetchone()
+            rules = self.rules
+            if scale_of(y, g) == 9:
+                rules = {**rules, "grade_ratio": {**rules["grade_ratio"], "cumulative": CUM9}}
+            self._rank[k] = (naesin.rank_grades(tot, rules), len(tot))
         return self._rank[k]
 
 
@@ -63,7 +73,7 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
     sems = {}
     for nid, y, sem, g, kind, rnd, subj, cr, score in rows:
         S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
-                                       "subjects": {}, "has_final": False})
+                                       "subjects": {}, "has_final": False, "scale": scale_of(y, g)})
         r = S["subjects"].setdefault(subj, {"subject": subj, "credits": cr, "area": area_of(subj), "rounds": {},
                                             "pe_arts": is_pe_arts(subj)})
         if kind == "지필":
@@ -74,6 +84,11 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
             r["sum"], r["total"] = score, total
             if r["pe_arts"]:
                 r["achievement"] = "A" if total >= 80 else ("B" if total >= 60 else "C")
+            elif subjects.no_rank(subj):
+                n = subjects.norm(subj)
+                r["liberal"] = n in subjects.LIBERAL
+                r["achievement"] = (None if r["liberal"] else ("A" if total >= 80 else ("B" if total >= 60 else "C"))
+                                    if n.startswith("과학탐구실험") else naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60}))
             else:
                 r["achievement"] = naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60})
                 rk, n = cache.ranks(nid, subj)
@@ -83,7 +98,7 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
             "SELECT school_year, semester, grade, subject, kind, area, credits, raw, avg, std, achievement, rank_grade, takers "
             "FROM naesin_official WHERE uid=? ORDER BY school_year, semester", (uid,)):
         S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
-                                       "subjects": {}, "has_final": False})
+                                       "subjects": {}, "has_final": False, "scale": scale_of(y, g)})
         if not S.get("official"):
             S["official"] = True
             # 학기말을 일람표로 계산한 과목은 지우고(지필 회차 점수만 남긴다) 학생부 값으로 채운다
@@ -92,13 +107,13 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
                     r.pop(k, None)
         S["has_final"] = True
         r = S["subjects"].setdefault(subj, {"subject": subj, "rounds": {}})
-        r.update({"credits": cr, "area": area_of(subj), "kyogwa": area, "pe_arts": kind == "체육예술" or is_pe_arts(subj),
+        r.update({"credits": cr, "area": area_of(subj, area), "kyogwa": area, "pe_arts": kind == "체육예술" or is_pe_arts(subj),
                   "liberal": kind == "교양", "official": True, "sum": None, "total": raw, "avg": avg, "std": std,
                   "achievement": ach, "grade": rk, "takers": n})
     out = []
     for key in sorted(sems):
         S = sems[key]
-        S["subjects"] = sorted(S["subjects"].values(), key=lambda r: ([a for a, _ in AREA_KEYS].index(r["area"])
+        S["subjects"] = sorted(S["subjects"].values(), key=lambda r: (AREA_ORDER.index(r["area"])
                                                                       if r["area"] else 9, r["subject"]))
         graded = [r for r in S["subjects"] if r.get("grade")]
         cr = sum(r["credits"] or 0 for r in graded)

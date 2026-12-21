@@ -70,6 +70,8 @@ def subjects(sems) -> tuple[list[dict], list[str]]:
     for S in sems:
         if not S.get("has_final"):
             continue
+        if S.get("scale") == 9:
+            return [], ["9등급 성적이 있어 계산하지 않습니다(2015 개정 이수자 산출방법은 모집요강에서 공지 예정)."]
         if S["grade"] == 3 and S["semester"] == 2:
             notes.append("고3 2학기는 졸업예정자 반영범위(3학년 1학기까지) 밖이라 넣지 않았습니다.")
             continue

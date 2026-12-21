@@ -1,0 +1,354 @@
+"""분석 결과를 한눈에 보여 주는 그림 모음(학생 카드·반 화면). 저장된 자료만 쓰고 새로 추측하지 않는다.
+
+- position: 학년 안 위치(내신·모의를 같은 0~100% 자에)
+- balance: 교과별로 자기 평균보다 좋은지 나쁜지(내신·모의를 따로)
+- goal: 남은 학기에 몇 등급을 받아야 목표 내신이 되나(학점 반영, 고3 1학기까지)
+- univ_table: 대학별 최저·교과 점수·선배 기록 비교표
+- class_map: 반 학생 내신 × 모의 분포
+내신은 로즈, 모의는 네이비로 화면 전체와 같다.
+"""
+from __future__ import annotations
+
+import html
+import statistics
+
+E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
+
+CSS = """
+.vz text{font-size:12px}
+.vz .strong{fill:var(--ink);font-weight:700}
+.vz a:hover circle,.vz a:focus circle{stroke:var(--ink);stroke-width:2.5}
+.goal input[type=range]{width:100%;accent-color:var(--rose)}
+.goal .now{font-family:"Noto Serif KR","Batang",serif;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.goal,.goal+.card,.two>.card{min-width:0}.goal table{margin-top:10px;width:100%}.goal td,.goal th{white-space:normal}.lev td,.lev th{white-space:normal}
+.ucmp td,.ucmp th{padding:7px 8px}
+.ucmp td{white-space:normal}.ucmp td:nth-child(3){min-width:200px}.ucmp td:nth-child(4),.ucmp td:nth-child(5),.ucmp td:nth-child(6){white-space:nowrap}
+.ucmp tr.pick td{background:var(--rose-soft)}.ucmp input{accent-color:var(--rose);width:17px;height:17px}
+.ucmp tr[data-go]{cursor:pointer}.ucmp tr[data-go]:hover td{background:var(--sunk)}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}
+.dots i{width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;
+  border:1.5px solid var(--line);color:var(--muted)}
+.dots i.un{border-style:dashed}.dots i.ok{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.top3{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.top3 li{padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:14px;line-height:1.5}
+.top3 li b{display:block;font-size:12px}
+.top3 li.down b{color:var(--warn-ink)}.top3 li.up b{color:var(--good)}.top3 li.info b{color:var(--muted)}
+.pn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.find{display:flex;gap:6px}.find input[type=text]{width:140px;padding:5px 10px;font-size:13px}
+.kpi .t,.sub,.verdict,.facts li,.top3 li,h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere}
+"""
+
+
+# ---------- 학년 안 위치 ----------
+
+def position(o, min_n=30):
+    """상위 몇 %인지. 왼쪽이 하위, 오른쪽이 상위. 기준 집단을 줄마다 밝힌다."""
+    rows = []
+    p, mp, lm = o["pos"], o["mock_pos"], o["last_mock"]
+    if p:
+        rows.append(("내신", "var(--rose)", p["top"], "부산 고2 분포로 추정" if p.get("estimated") else f"우리 학교 {p['n']}명 안에서"))
+    if mp and mp["n"] >= min_n:
+        rows.append(("모의", "var(--navy)", mp["top"], f"{lm['label']} 저장된 {mp['n']}명 안에서"))
+    if lm and lm["pct"] is not None:
+        rows.append(("모의(전국)", "var(--navy)", 100 - lm["pct"], f"{lm['label']} 국·수·탐 백분위 평균"))
+    if not rows:
+        return ""
+    W, L, R, rh, T = 720, 84, 66, 46, 22
+    X = lambda top: L + (W - L - R) * (100 - top) / 100  # noqa: E731
+    H = T + rh * len(rows) + 4
+    s = f"<svg class='vz' viewBox='0 0 {W} {H}' role='img' aria-label='학년 안 위치'>"
+    ends = {100: '맨 아래', 50: '가운데', 0: '맨 위'}
+    for t in (100, 75, 50, 25, 0):
+        s += (f"<line x1='{X(t):.0f}' x2='{X(t):.0f}' y1='{T - 4}' y2='{H - 4}' stroke='var(--grid)'/>"
+              f"<text x='{X(t):.0f}' y='12' text-anchor='middle'>{ends.get(t) or f'상위 {t}%'}</text>")
+    for i, (name, color, top, note) in enumerate(rows):
+        y = T + rh * i + 12
+        s += (f"<text class='strong' x='0' y='{y + 4}'>{E(name)}</text>"
+              f"<rect x='{X(100):.1f}' y='{y - 4}' width='{X(0) - X(100):.1f}' height='8' rx='4' fill='var(--sunk)'/>"
+              f"<rect x='{X(100):.1f}' y='{y - 4}' width='{max(0, X(top) - X(100)):.1f}' height='8' rx='4' fill='{color}' opacity='.35'/>"
+              f"<circle cx='{X(top):.1f}' cy='{y}' r='7' fill='{color}' stroke='var(--surface)' stroke-width='2'><title>{E(name)} 상위 {top:.0f}%</title></circle>"
+              f"<text class='strong' x='{W}' y='{y + 4}' text-anchor='end'>상위 {top:.0f}%</text>"
+              f"<text x='{L}' y='{y + 20}'>{E(note)}</text>")
+    return (f"<div class='card'><b>지금 위치</b><p class='sub' style='margin:2px 0 8px'>오른쪽으로 갈수록 앞선 위치입니다. "
+            f"줄마다 비교한 집단이 다릅니다.</p><div style='overflow-x:auto'><div style='min-width:430px'>{s}</svg></div></div></div>")
+
+
+# ---------- 교과 균형 ----------
+
+def balance(o):
+    """교과마다 자기 평균과의 차이. 오른쪽(초록 쪽)이 자기 평균보다 좋은 교과."""
+    recent = [m["avg"] for m in o["mocks"] if m["avg"] is not None][-4:]
+    m_all = statistics.mean(recent) if recent else None
+
+    def panel(title, color, base, key, step, span):
+        rs = [(r["area"], r[key]) for r in o["rows"] if r[key] is not None]
+        if base is None or not rs:
+            return ""
+        W, L, R, rh, T = 340, 52, 40, 28, 20
+        mid = L + (W - L - R) / 2
+        half = (W - L - R) / 2
+        H = T + rh * len(rs)
+        s = f"<svg class='vz' viewBox='0 0 {W} {H}' role='img' aria-label='{E(title)}'>"
+        s += f"<text x='{mid}' y='11' text-anchor='middle'>내 평균 {base:.2f}</text>"
+        for sg in (-1, 1):
+            x = mid + sg * half * step / span
+            s += f"<line x1='{x:.1f}' x2='{x:.1f}' y1='{T}' y2='{H}' stroke='var(--grid)' stroke-dasharray='3 3'/>"
+        for i, (a, g) in enumerate(rs):
+            d = max(-span, min(span, base - g))          # +면 자기 평균보다 좋은 등급
+            y = T + rh * i + rh / 2
+            w = abs(d) / span * half
+            x = mid if d >= 0 else mid - w
+            s += (f"<text x='0' y='{y + 4}' style='fill:var(--ink-2)'>{E(a)}</text>"
+                  f"<rect x='{x:.1f}' y='{y - 7}' width='{max(w, 1):.1f}' height='14' rx='3' fill='{color}' opacity='{1 if abs(d) >= step else .45}'>"
+                  f"<title>{E(a)} {g:.2f}등급 · 내 평균보다 {abs(base - g):.2f}등급 {'좋음' if base >= g else '낮음'}</title></rect>"
+                  f"<text class='strong' x='{W}' y='{y + 4}' text-anchor='end'>{g:.1f}</text>")
+        s += f"<line x1='{mid}' x2='{mid}' y1='{T - 4}' y2='{H}' stroke='var(--ink-2)'/></svg>"
+        return f"<div class='card'><b>{E(title)}</b><p class='sub' style='margin:2px 0 6px'>← 낮은 교과 · 좋은 교과 → (점선 {step:g}등급 차이)</p>{s}</div>"
+    a = panel("내신 교과 균형 (5등급)", "var(--rose)", o["overall"], "naesin", 0.5, 2.0)
+    b = panel("모의 교과 균형 (9등급 · 최근 4회)", "var(--navy)", m_all, "mock", 1.0, 3.0)
+    return f"<div class='two'>{a}{b}</div>" if a or b else ""
+
+
+# ---------- 목표 내신 ----------
+
+LAST_TERM = (3, 1)       # 수시에 들어가는 마지막 학기
+
+
+def goal_data(table):
+    """지금까지 합(등급×학점)·학점, 남은 학기 수(고3 1학기까지), 학기당 학점(지금까지 평균)."""
+    done = [t for t in table if t["avg"] is not None]
+    pairs = [(g, c) for t in done for g, c in t["pairs"] if g and c]
+    if not pairs or any(g > 5 for g, _ in pairs):
+        return None
+    last = max((t["school_grade"], t["semester"]) for t in done)
+    terms = [(g, s) for g in (1, 2, 3) for s in (1, 2) if last < (g, s) <= LAST_TERM]
+    w = sum(c for _, c in pairs)
+    return {"sum": sum(g * c for g, c in pairs), "w": w, "per": w / len(done), "left": len(terms),
+            "terms": [f"고{g} {s}학기" for g, s in terms], "recent": done[-1]["avg"], "now": sum(g * c for g, c in pairs) / w}
+
+
+def need(d, target):
+    """목표 전체 평균이 되려면 남은 학기에 받아야 할 평균 등급. (값, 상태)"""
+    left = d["per"] * d["left"]
+    x = (target * (d["w"] + left) - d["sum"]) / left
+    if x < 1 - 1e-9:
+        return None, "남은 학기를 모두 1등급으로 받아도 닿지 않습니다"
+    if x >= 5:
+        return 5.0, "이미 넉넉합니다"
+    return x, ""
+
+
+def goal(o):
+    d = goal_data(o["table"])
+    if not d or not d["left"]:
+        return ""
+    left = d["per"] * d["left"]
+    best = (d["sum"] + left) / (d["w"] + left)
+    keep = (d["sum"] + d["recent"] * left) / (d["w"] + left)
+    targets = [t / 10 for t in range(10, 50) if t % 5 in (0,) or t in (12, 17, 22, 27)]
+    targets = [t for t in targets if best - 0.3 <= t <= d["now"] + 0.25][-6:]
+    rows = ""
+    for t in targets:
+        x, why = need(d, t)
+        rows += (f"<tr><td><b>{t:.1f}</b></td><td>{f'<b>{x:.2f}</b>등급' if x is not None and not why else E(why)}</td>"
+                 f"<td class='na'>{'' if x is None or why else ('지금보다 어려움' if x < d['recent'] - 0.1 else ('최근 학기만큼' if x <= d['recent'] + 0.1 else '최근 학기보다 여유'))}</td></tr>")
+    return (f"<div class='card goal'><b>목표 내신 계산</b><p class='sub' style='margin:2px 0 8px'>수시에 들어가는 고3 1학기까지 "
+            f"{d['left']}개 학기({E(' · '.join(d['terms']))})가 남았습니다. 남은 학기 학점은 지금까지와 같다고(학기당 {d['per']:.0f}학점) 두었습니다.</p>"
+            f"<label for='gr'>남은 학기 평균을 이만큼 받으면: <b id='gv'>{d['recent']:.1f}</b>등급</label>"
+            f"<input id='gr' type='range' min='1' max='5' step='0.1' value='{d['recent']:.1f}' data-s='{d['sum']:.4f}' data-w='{d['w']:g}' data-l='{left:.4f}'>"
+            f"<div>전체 평균 <span class='now' id='go'>{(d['sum'] + round(d['recent'], 1) * left) / (d['w'] + left):.2f}</span>등급 "
+            f"<span class='sub'>(지금 {d['now']:.2f} · 최근 학기처럼 받으면 {keep:.2f} · 모두 1등급이면 {best:.2f})</span></div>"
+            + (f"<div style='overflow-x:auto'><table><tr><th>목표 전체 평균</th><th>남은 학기에 필요한 평균</th><th>견주면</th></tr>{rows}</table></div>" if rows else "")
+            + "<script>(function(){const r=document.getElementById('gr');r.addEventListener('input',()=>{const d=r.dataset,v=+r.value;"
+              "document.getElementById('gv').textContent=v.toFixed(1);"
+              "document.getElementById('go').textContent=((+d.s+v*+d.l)/(+d.w+ +d.l)).toFixed(2);});})();</script></div>")
+
+
+# ---------- 대학 비교표 ----------
+
+def _dots(hist):
+    return "<span class='dots'>" + "".join(
+        f"<i class='{'ok' if h['ok'] else ('un' if h['ok'] is None else '')}' title='{E(h['label'])} · {E(h['how'])}'>{'✓' if h['ok'] else ('?' if h['ok'] is None else '✕')}</i>" for h in hist) + "</span>"
+
+
+def univ_rows(a, kyo=None, pnu_res=None, al=None) -> list[dict]:
+    """대학마다 한 줄: 이 학생이 가장 잘 맞춘 최저, 교과 점수, 비슷한 내신 선배."""
+    import admissions
+    out = []
+    for u in admissions.UNIVS:
+        gs = [g for g in a["groups"] if g["r"]["univ"] == u and g["r"]["track"] != "논술"]
+        lines = [(g, ln) for g in gs for ln in g["lines"] if ln["rule"] is not None]
+        free = [g for g in gs if any(ln["rule"] is None for ln in g["lines"])]
+        withh = [x for x in lines if x[1]["n"]]
+        d = {"univ": u, "free": len(free) if lines else 0, "hist": [], "track": "", "text": "", "count": "—", "state": "—"}
+        if withh:
+            g, ln = max(withh, key=lambda x: (x[1]["met"] / x[1]["n"], -(99 if x[1]["short"] is None else x[1]["short"])))
+            last = [h for h in ln["hist"] if h["ok"] is not None][-1]
+            d.update(track=g["r"]["name"], text=ln["text"], hist=ln["hist"], count=f"{ln['met']}/{ln['n']}",
+                     state="맞춤" if last["ok"] else (f"{ln['short']:g}등급 모자람" if ln["short"] else "못 맞춤"))
+        elif lines:
+            d.update(track=lines[0][0]["r"]["name"], text=lines[0][1]["text"], count="모의 없음")
+        else:
+            d.update(track="최저 없음", text="서류·교과 중심")
+        r = (kyo or {}).get("by", {}).get(u)
+        if u == "부산대" and pnu_res and pnu_res.get("ok") and pnu_res.get("gyogwa"):
+            sc = f"{pnu_res['gyogwa']['score']:.2f} / 80"
+        elif r and r["status"] == "score" and r["score"] is not None:
+            sc = f"{r['score']:.2f} / {r['max']:g}"
+        elif r and r["status"] == "avg":
+            sc = "<span class='na'>점수표 미공개</span>"
+        else:
+            sc = "<span class='na'>—</span>"
+        s = (al or {}).get("by_pane", {}).get(u) or []
+        d.update(score=sc, near_n=sum(x["near_n"] for x in s), near_ok=sum(x["near_ok"] for x in s))
+        out.append(d)
+    return out
+
+
+def univ_table(rows, picks=(), al_total=False, form=None):
+    """대학 탭을 하나씩 누르지 않고 먼저 견준다. 줄을 누르면 그 대학 탭이 열린다. 고른 관심 대학이 맨 위로 온다.
+    form: 관심 대학을 고칠 수 있으면 {tok, uid, memo}."""
+    picks = list(picks)
+    rows = sorted(rows, key=lambda r: r["univ"] not in picks)
+    trs = ""
+    for r in rows:
+        on = r["univ"] in picks
+        box = (f"<td><input form='tgt' type='checkbox' name='univ' value='{E(r['univ'])}' aria-label='{E(r['univ'])} 관심 대학'{' checked' if on else ''}></td>" if form
+               else f"<td>{'★' if on else ''}</td>")
+        sen = f"{r['near_ok']} / {r['near_n']}" if r["near_n"] else "<span class='na'>—</span>"
+        trs += (f"<tr data-go='{E(r['univ'])}'{' class=pick' if on else ''}>{box}<td class='l'><button type='button' class='linkbtn' style='padding:0'><b>{E(r['univ'])}</b></button>"
+                + (f"<br><span class='na' style='font-size:11.5px'>최저 없는 전형 {r['free']}개</span>" if r["free"] else "")
+                + f"</td><td class='l'>{E(r['track'])}<br><span class='na' style='font-size:11.5px'>{E(r['text'])}</span></td>"
+                + (f"<td>{_dots(r['hist'])}<br><span class='na' style='font-size:11.5px'>{E(r['count'])}</span></td>" if r["hist"] else f"<td class='na'>{E(r['count'])}</td>")
+                + f"<td>{E(r['state'])}</td><td>{r['score']}</td>" + (f"<td>{sen}</td>" if al_total else "") + "</tr>")
+    save = ""
+    if form:
+        save = (f"<form method='post' action='/target' id='tgt' style='display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px'>{form['tok']}"
+                f"<label style='flex:1 1 240px;margin:0'>희망 학과·메모<input type='text' name='memo' maxlength='200' value='{E(form['memo'])}' placeholder='예: 간호학과, 부산권 우선'></label>"
+                "<button class='btn' type='submit'>관심 대학 저장</button></form>")
+    elif form is None and picks:
+        save = "<p class='sub' style='margin:6px 0 0'>★ 담임 선생님이 저장한 관심 대학</p>"
+    return ("<div class='card' style='margin-top:12px'><b>대학 한눈에 견주기</b><p class='sub' style='margin:2px 0 8px'>수능 최저는 대학마다 이 학생이 가장 잘 맞춘 "
+            "전형 하나만 보입니다(논술 제외). 동그라미는 최근 모의고사 순서이고 ✓가 맞춘 회차, ?는 성적이 없어 모르는 회차입니다. 교과 점수는 대학마다 만점과 식이 달라 "
+            "<b>대학끼리 견주는 숫자가 아닙니다</b>." + (" 왼쪽 칸에 표시하고 저장하면 관심 대학이 맨 위로 오고 상담 한 장에 나옵니다." if form else "") + "</p>"
+            f"<div style='overflow-x:auto'><table class='ucmp'><tr><th>관심</th><th class='l'>대학</th><th class='l'>가장 잘 맞춘 최저</th><th>최근 모의</th><th>마지막 회차</th><th>교과 점수</th>"
+            + ("<th>비슷한 내신 선배<br>합격 / 지원</th>" if al_total else "") + f"</tr>{trs}</table></div>{save}</div>"
+            "<script>document.querySelectorAll('.ucmp tr[data-go]').forEach(t=>t.addEventListener('click',e=>{if(e.target.matches('input'))return;"
+            "const b=[...document.querySelectorAll('.univbar button')].find(x=>x.dataset.univ===t.dataset.go);"
+            "if(b){b.click();b.closest('.univbar').scrollIntoView({block:'start',behavior:'smooth'});}}));</script>")
+
+
+# ---------- 반 분포 ----------
+
+def class_map(rows):
+    """가로 내신 전체 평균(5등급), 세로 모의 최근 평균(9등급). 둘 다 바깥(오른쪽·위)이 좋은 쪽. 점선은 반 가운데값."""
+    pts = [(r["naesin_all"], r["mock_now"], r["m"]) for r in rows if r.get("naesin_all") is not None and r["mock_now"] is not None]
+    if len(pts) < 5:
+        return ""
+    W, H, L, R, T, B = 720, 400, 40, 16, 26, 40
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    x0, x1 = max(1, min(xs) - .3), min(5, max(xs) + .3)
+    y0, y1 = max(1, min(ys) - .5), min(9, max(ys) + .5)
+    X = lambda v: W - R - (W - L - R) * (v - x0) / (x1 - x0)  # noqa: E731
+    Y = lambda v: T + (H - T - B) * (v - y0) / (y1 - y0)  # noqa: E731
+    mx, my = statistics.median(xs), statistics.median(ys)
+    s = f"<svg class='vz' viewBox='0 0 {W} {H}' role='img' aria-label='반 학생 내신과 모의 분포'>"
+    for v in range(1, 6):
+        if x0 <= v <= x1:
+            s += f"<line x1='{X(v):.1f}' x2='{X(v):.1f}' y1='{T}' y2='{H - B}' stroke='var(--grid)'/><text x='{X(v):.1f}' y='{H - B + 16}' text-anchor='middle'>{v}</text>"
+    for v in range(1, 10):
+        if y0 <= v <= y1:
+            s += f"<line x1='{L}' x2='{W - R}' y1='{Y(v):.1f}' y2='{Y(v):.1f}' stroke='var(--grid)'/><text x='{L - 8}' y='{Y(v) + 4:.1f}' text-anchor='end'>{v}</text>"
+    s += (f"<line x1='{X(mx):.1f}' x2='{X(mx):.1f}' y1='{T}' y2='{H - B}' stroke='var(--rose)' stroke-dasharray='5 4'/>"
+          f"<line x1='{L}' x2='{W - R}' y1='{Y(my):.1f}' y2='{Y(my):.1f}' stroke='var(--navy)' stroke-dasharray='5 4'/>"
+          f"<text x='{L + 6}' y='{T - 10}'>모의가 더 좋은 편</text><text x='{W - R}' y='{T - 10}' text-anchor='end'>둘 다 좋은 편</text>"
+          f"<text x='{L + 6}' y='{H - B - 8}'>둘 다 낮은 편</text><text x='{W - R - 4}' y='{H - B - 8}' text-anchor='end'>내신이 더 좋은 편</text>"
+          f"<text x='{(L + W - R) / 2}' y='{H - 4}' text-anchor='middle'>내신 전체 평균(5등급) · 오른쪽이 좋음</text>")
+    pos = [[X(a), Y(b)] for a, b, _ in pts]
+    for _ in range(60):                 # 겹친 점은 조금씩 밀어 번호가 보이게 한다
+        moved = False
+        for i in range(len(pos)):
+            for j in range(i):
+                dx, dy = pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]
+                d = (dx * dx + dy * dy) ** .5
+                if d < 23:
+                    ux, uy = (dx / d, dy / d) if d > .01 else (1, 0)
+                    k = (23 - d) / 2
+                    pos[i][0] += ux * k; pos[i][1] += uy * k; pos[j][0] -= ux * k; pos[j][1] -= uy * k  # noqa: E702
+                    moved = True
+        if not moved:
+            break
+    for (a, b, m), (x, y) in zip(pts, pos):
+        x, y = max(L + 11, min(W - R - 11, x)), max(T + 11, min(H - B - 11, y))
+        s += (f"<a href='/student?uid={E(m['uid'])}'><circle cx='{x:.1f}' cy='{y:.1f}' r='11' fill='var(--surface)' stroke='var(--navy)' stroke-width='1.6'/>"
+              f"<text class='strong' x='{x:.1f}' y='{y + 4:.1f}' text-anchor='middle' style='font-size:11px'>{m['number']}</text>"
+              f"<title>{m['number']}. {E(m['name'])} · 내신 {a:.2f} · 모의 {b:.1f}</title></a>")
+    skipped = len(rows) - len(pts)
+    return ("<div class='card' style='margin-top:14px'><b style='font-size:17px'>내신과 모의, 어느 쪽이 앞서나</b>"
+            "<p class='sub' style='margin:2px 0 8px'>동그라미 속 숫자는 번호입니다. 점선은 우리 반 가운데값입니다(로즈 내신, 네이비 모의). "
+            "수시·정시 가운데 무엇을 먼저 이야기할지 고를 때 참고하세요. 유불리를 정해 주는 그림은 아닙니다."
+            + (f" 내신이나 모의가 없는 {skipped}명은 빠졌습니다." if skipped else "")
+            + f"</p><div style='overflow-x:auto'><div style='min-width:520px'>{s}</svg></div></div></div>")
+
+
+# ---------- 선배 지원 점 그림 ----------
+
+MIN_DOTS = 5       # 이보다 적으면 점으로 그리지 않는다(누구인지 짐작될 수 있고, 모양으로 읽으면 틀리기 쉽다)
+
+
+def alumni_dots(rows, eq):
+    """rows: [{track, points:[(내신 9등급, '합격'|'불합격')]}]. 전형마다 한 줄. ●합격 ×불합격, 세로선은 이 학생."""
+    rows = [r for r in rows if len(r.get("points") or []) >= MIN_DOTS]
+    if not rows:
+        return ""
+    every = [g for r in rows for g, _ in r["points"]] + ([eq] if eq is not None else [])
+    x0, x1 = max(1, min(every) - .3), min(9, max(every) + .3)
+    W, L, R, T, rh = 720, 130, 14, 30, 44
+    H = T + rh * len(rows) + 22
+    X = lambda g: L + (W - L - R) * (x1 - g) / (x1 - x0)  # noqa: E731
+    s = f"<svg class='vz' viewBox='0 0 {W} {H}' role='img' aria-label='선배 지원 결과 분포'>"
+    for g in range(1, 10):
+        if x0 <= g <= x1:
+            s += (f"<line x1='{X(g):.1f}' x2='{X(g):.1f}' y1='{T}' y2='{H - 20}' stroke='var(--grid)'/>"
+                  f"<text x='{X(g):.1f}' y='{H - 5}' text-anchor='middle'>{g}등급</text>")
+    for i, r in enumerate(rows):
+        y = T + rh * i + rh / 2
+        s += (f"<text class='strong' x='0' y='{y - 1:.0f}'>{E(r['track'])[:12]}</text><text x='0' y='{y + 14:.0f}'>합격 {sum(k == '합격' for _, k in r['points'])} / {len(r['points'])}건</text>"
+              f"<line x1='{L}' x2='{W - R}' y1='{y + rh / 2:.1f}' y2='{y + rh / 2:.1f}' stroke='var(--grid)'/>")
+        for ok in (False, True):
+            for g, k in r["points"]:
+                if (k == "합격") != ok:
+                    continue
+                x, yy = X(g), y + (-9 if ok else 9)      # 합격은 윗줄, 불합격은 아랫줄(색을 못 가려도 읽히게)
+                s += (f"<circle cx='{x:.1f}' cy='{yy:.1f}' r='4.5' fill='var(--navy)' fill-opacity='.7' stroke='var(--surface)'><title>합격 · 내신 {g:.2f}</title></circle>" if ok else
+                      f"<path d='M{x - 3.5:.1f},{yy - 3.5:.1f}l7,7m0,-7l-7,7' stroke='var(--muted)' stroke-width='1.6'><title>불합격 · 내신 {g:.2f}</title></path>")
+    if eq is not None:
+        s += (f"<line x1='{X(eq):.1f}' x2='{X(eq):.1f}' y1='{T - 8}' y2='{H - 20}' stroke='var(--rose)' stroke-width='2.5'/>"
+              f"<text x='{max(L + 60, min(W - 70, X(eq))):.1f}' y='{T - 14}' text-anchor='middle' style='fill:var(--rose);font-weight:700'>이 학생 환산 {eq:.2f}</text>")
+    return ("<div style='overflow-x:auto;margin-top:8px'><div style='min-width:460px'>" + s + "</svg></div></div>"
+            "<p class='sub' style='margin:4px 0 0'>● 합격(윗줄) · × 불합격(아랫줄) · 오른쪽이 좋은 내신. 선배 내신은 9등급, 이 학생은 5등급을 환산한 값이라 오차가 있습니다. "
+            f"학과·연도·최저가 섞여 있어 합격 가능성을 뜻하지 않습니다. 결과가 {MIN_DOTS}건 미만인 전형은 그리지 않습니다.</p>")
+
+
+# ---------- 한 등급 올리면 ----------
+
+def leverage(o):
+    """다음 학기에 그 교과를 한 등급 올리면 전체 평균이 얼마나 움직이나(교과별 학기당 평균 학점)."""
+    d = goal_data(o["table"])
+    if not d or not d["left"]:
+        return ""
+    done = [t for t in o["table"] if t["avg"] is not None]
+    last = done[-1]
+    rs = [(a, c) for a, c in (last.get("area_credits") or {}).items() if c]
+    if not rs:
+        return ""
+    w = d["w"] + d["per"]
+    rs = sorted(((a, c, c / w, last["areas"].get(a)) for a, c in rs), key=lambda r: -r[2])
+    top = max([v for _, _, v, g in rs if not (g and g <= 1)] or [1])
+    rs.sort(key=lambda r: (bool(r[3] and r[3] <= 1), -r[2]))          # 이미 1등급인 교과는 올릴 데가 없으니 맨 아래, 막대 없이
+    bar = lambda v: f"<span style='display:inline-block;height:12px;border-radius:3px;background:var(--rose);width:{70 * v / top:.0f}%;vertical-align:middle'></span> <b>{v:.2f}</b>"  # noqa: E731
+    tr = "".join(f"<tr><td class='l'><b>{E(a)}</b> <span class='na'>{c:g}학점</span></td><td>{f'{g:.1f}' if g else '—'}</td>"
+                 f"<td class='l' style='width:45%'>{'<span class=na>이미 1등급</span>' if g and g <= 1 else bar(v)}</td></tr>" for a, c, v, g in rs)
+    return (f"<div class='card'><b>어느 교과를 올리면 전체가 많이 움직이나</b><p class='sub' style='margin:2px 0 8px'>다음 학기에 그 교과를 모두 한 등급 올렸을 때 "
+            f"전체 평균이 좋아지는 폭입니다. {E(last['label'])}와 학점이 같다고 두었고, 과목 난이도는 넣지 않았습니다.</p>"
+            f"<table class='lev' style='width:100%'><tr><th class='l'>교과</th><th>최근 등급</th><th class='l'>한 등급 올리면</th></tr>{tr}</table></div>")

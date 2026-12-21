@@ -35,11 +35,13 @@ def _num(v):
 def outcome(r: str) -> str:
     """결과 글자 → 합격 · 1차합격 · 불합격 · 기타."""
     r = (r or "").replace(" ", "")
-    if "불합" in r or "탈락" in r:
+    if any(k in r for k in ("불합", "탈락", "미합격")) or r in ("불", "X", "x"):
         return "불합격"
-    if "1차" in r or "1단계" in r:
+    if ("미등록" in r or "등록포기" in r) and "합" not in r:
+        return "기타"             # 합격했는지 적혀 있지 않다
+    if ("1차" in r or "1단계" in r) and not any(k in r for k in ("최종", "최초", "추합", "충원")):
         return "1차합격"
-    if any(k in r for k in ("합격", "추합", "충원", "등록", "최초")):
+    if any(k in r for k in ("합격", "추합", "충원", "등록", "최초")) or r in ("합", "O", "o"):
         return "합격"
     return "기타"
 
@@ -128,8 +130,14 @@ GROUP = {"과기원·POSTECH": re.compile(r"KAIST|카이스트|한국과학기�
          "교대": re.compile(r"교대|교육대|교원대")}
 
 
+# 이름만 같은 다른 캠퍼스는 본교 탭에 넣지 않는다(합격선이 크게 다르다)
+BRANCH = re.compile(r"세종|미래|원주|ERICA|에리카|안산|글로벌|용인|다빈치|안성|천안|와이즈|WISE|경주", re.I)
+
+
 def pane_of(univ: str) -> str | None:
     n = norm_univ(univ)
+    if BRANCH.search(univ or "") and any(n.startswith(k) for k in ("고려", "연세", "한양", "한국외", "중앙")):
+        return None
     for pane, rx in GROUP.items():
         if rx.search(n):
             return pane
@@ -151,7 +159,8 @@ def _summ(rows, eq):
         ok = [r for r in rs if r["outcome"] == "합격"]
         ns = sorted(r["naesin"] for r in ok if r["naesin"] is not None)
         near = [r for r in rs if eq is not None and r["naesin"] is not None and abs(r["naesin"] - eq) <= NEAR]
-        out.append({"track": track, "n": len(rs), "ok": len(ok), "first": sum(r["outcome"] == "1차합격" for r in rs),
+        out.append({"track": track, "n": len(rs), "ok": len(ok), "points": [(r["naesin"], r["outcome"]) for r in rs if r["naesin"] is not None and r["outcome"] in ("합격", "불합격")],
+                    "first": sum(r["outcome"] == "1차합격" for r in rs),
                     "ok_med": round(median(ns), 2) if ns else None, "ok_min": ns[0] if ns else None, "ok_max": ns[-1] if ns else None,
                     "near_n": len(near), "near_ok": sum(r["outcome"] == "합격" for r in near),
                     "years": sorted({r["grad_year"] for r in rs if r["grad_year"]})})

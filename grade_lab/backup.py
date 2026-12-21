@@ -1,6 +1,6 @@
 """성적 자료(school.db) 백업. 인터넷으로 보내지 않는다. AI는 쓰지 않는다.
 
-- 백업 파일: 성적자료\\백업\\school_2026-12-18.db  (하루 한 벌, 최근 30벌만 남긴다)
+- 백업 파일: 성적자료\\백업\\school_2026-12-18.db  (하루 한 벌, 최근 30일치만 남긴다)
 - 성적 상담실을 켤 때와 켜 둔 동안 하루 한 번 저절로 만든다. '11_자료_백업하기.bat'으로 바로 만들 수도 있다.
 - 한 벌 더: 성적자료\\백업_복사할_곳.txt 에 USB나 학교 NAS 폴더 경로를 한 줄 적어 두면,
   그 폴더가 연결되어 있을 때 '성적상담실_백업' 폴더를 만들어 같은 파일을 복사한다. 연결이 안 되어 있으면 건너뛴다.
@@ -31,8 +31,15 @@ def _name(day: str, stamp: str | None = None) -> str:
 
 
 def _prune(folder: Path, keep: int):
-    files = sorted(folder.glob("school_*.db"), key=lambda p: p.name, reverse=True)
-    for old in files[keep:]:
+    """최근 keep일치를 남긴다. 하루에 여러 벌이면 그날의 가장 새 것만 남긴다(오늘 것은 모두 둔다)."""
+    days = {}
+    for p in folder.glob("school_*.db"):
+        days.setdefault(p.name[7:17], []).append(p)
+    order = sorted(days, reverse=True)
+    drop = [p for d in order[keep:] for p in days[d]]
+    for d in order[1:keep]:
+        drop += sorted(days[d], key=lambda p: (p.stat().st_mtime, p.name))[:-1]
+    for old in drop:
         try:
             old.unlink()
         except OSError:
@@ -44,7 +51,12 @@ def extra_target(db: Path) -> Path | None:
     f = Path(db).parent / EXTRA_FILE
     if not f.exists():
         return None
-    for line in f.read_text(encoding="utf-8-sig").splitlines():
+    raw = f.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:          # 메모장의 예전 한글 형식(ANSI)
+        text = raw.decode("cp949", "replace")
+    for line in text.splitlines():
         line = line.strip().strip('"')
         if line and not line.startswith("#"):
             return Path(line)
@@ -120,7 +132,7 @@ def report(rep: dict) -> str:
         out.append(f"백업을 만들었습니다: {rep['made']}")
     elif rep["skipped"]:
         out.append("오늘 백업은 이미 있습니다.")
-    out.append(f"백업 폴더에 {rep['kept']}벌이 있습니다(최근 {KEEP}벌만 남깁니다).")
+    out.append(f"백업 폴더에 {rep['kept']}벌이 있습니다(최근 {KEEP}일치만 남깁니다).")
     if rep["extra"]:
         out.append(f"한 벌 더 복사했습니다: {rep['extra']}")
     if rep["extra_problem"]:

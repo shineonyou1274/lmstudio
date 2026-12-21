@@ -118,7 +118,7 @@ class ReadIlram(unittest.TestCase):
         self.assertEqual(sub["영어Ⅰ"]["total"], Decimal("88"))           # 88.25 → 원점수 88
         self.assertEqual(sub["영어Ⅰ"]["achievement"], "B")
         self.assertEqual(sub["문학"]["rounds"], {2: 95.5})
-        self.assertEqual(sub["물리학"]["takers"], 2)                      # 물리학 수강자: 저장된 학생 중 2명
+        self.assertEqual(sub["물리학"]["takers"], 3)                      # 물리학 수강자: 명부에 없어 보류한 학생도 석차에는 센다
         self.assertTrue(sub["운동과 건강"]["pe_arts"])
         self.assertNotIn("grade", sub["운동과 건강"])                      # 체육·예술은 석차등급 없음
         self.assertEqual(sub["운동과 건강"]["achievement"], "A")          # 91 → 3단계 A

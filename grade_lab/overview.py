@@ -43,10 +43,15 @@ def naesin_table(sems):
             if a and r.get("grade"):
                 by.setdefault(a, []).append((r["grade"], r["credits"] or 0))
         out.append({"label": S["label"], "year": S["year"], "school_grade": S["grade"], "semester": S["semester"],
-                    "has_final": S["has_final"], "avg": S["weighted_grade"],
-                    "areas": {a: _wavg(v) for a, v in by.items()},
+                    "has_final": S["has_final"], "avg": S["weighted_grade"], "scale": S.get("scale", 5),
+                    "areas": {a: _wavg(v) for a, v in by.items()}, "area_credits": {a: sum(c for _, c in v) for a, v in by.items()},
                     "pairs": [(r["grade"], r["credits"] or 0) for r in S["subjects"] if r.get("grade")]})
     return out
+
+
+def scale_of(table) -> int:
+    """9등급제 성적이 하나라도 있으면 9."""
+    return max((t.get("scale", 5) for t in table if t["avg"] is not None), default=5)
 
 
 def naesin_overall(table):
@@ -104,7 +109,7 @@ def grade_position(table):
     avg = naesin_overall(table)
     if avg is None:
         return None
-    top = grade_conv.top_from_avg5(avg)
+    top = (grade_conv.top_from_avg9 if scale_of(table) == 9 else grade_conv.top_from_avg5)(avg)
     return {"rank": None, "n": None, "top": top, "band": band_of(top), "estimated": True, "avg5": avg}
 
 
@@ -143,7 +148,7 @@ def strengths(table, mocks):
         mg = sum(mg) / len(mg) if mg else None
         score = 0
         if ng is not None and n_all is not None:
-            score += (n_all - ng) / 0.5
+            score += (n_all - ng) / (0.9 if scale_of(table) == 9 else 0.5)
         if mg is not None and m_all is not None and a != "한국사":
             score += (m_all - mg) / 1.0
         rows.append({"area": a, "naesin": ng, "mock": mg, "score": score})
@@ -180,7 +185,7 @@ def build(con, uid, exams_=None, cache=None):
     last_mock = next((m for m in reversed(mocks) if m["avg"] is not None), None)
     finals = [t for t in table if t["avg"] is not None]
     return {
-        "table": table, "overall": naesin_overall(table), "by_year": naesin_by_year(table),
+        "table": table, "scale": scale_of(table), "overall": naesin_overall(table), "by_year": naesin_by_year(table),
         "last_sem": finals[-1] if finals else None, "prev_sem": finals[-2] if len(finals) > 1 else None,
         "mocks": mocks, "last_mock": last_mock,
         "first_mock": next((m for m in mocks if m["avg"] is not None), None),

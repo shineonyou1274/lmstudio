@@ -35,7 +35,11 @@ def exam_from_name(name: str) -> dict | None:
     m = re.search(r"(?<!\d)(1[0-2]|0?[1-9])\s*월", name)
     if not (y and m):
         return None
-    return {"year": int(y.group(1)), "month": int(m.group(1))}
+    year, month = int(y.group(1)), int(m.group(1))
+    # '2027학년도 6월 모의평가'는 2026년에 본 시험이다(평가원은 대입 학년도로 이름을 붙인다)
+    if re.search(r"20\d\d\s*학년도", name) and re.search(r"모의평가|모평|수능", name) and month in (6, 9, 11):
+        year -= 1
+    return {"year": year, "month": month}
 
 
 def _num(v):
@@ -110,7 +114,7 @@ def read_sheet(rows: list[list], grade: int) -> dict:
         c, n, nm = _num(cell(key["반"])), _num(cell(key["번호"])), _txt(cell(name_col))
         if c is None or n is None or not nm:
             continue                      # 빈 줄, 맨 아래 평균 줄 등
-        st = {"row": r_no, "class": int(c), "number": int(n), "name": nm, "areas": {}, "problems": []}
+        st = {"row": r_no, "class": int(c), "number": int(n), "name": nm, "areas": {}, "problems": [], "warnings": []}
         for g, f in groups.items():
             a = {k: (_txt(cell(i)) or None) if k == "subject" else _num(cell(i)) for k, i in f.items()}
             if a.get("raw") is None and a.get("grade") is None:
@@ -128,7 +132,7 @@ def read_sheet(rows: list[list], grade: int) -> dict:
                 st["problems"].append(f"{g} 과목명으로 사회·과학을 정하지 못함")
                 continue
             if area in st["areas"]:
-                st["problems"].append(f"탐구 두 과목이 모두 {area} 계열이라 둘째 과목은 넣지 않음")
+                st["warnings"].append(f"탐구 두 과목이 모두 {area} 계열이라 둘째 과목은 넣지 않음")
                 continue
             st["areas"][area] = a
         if st["areas"]:

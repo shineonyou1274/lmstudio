@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 import overview
+import visuals
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 
@@ -63,6 +64,8 @@ def g_cell(g, kind):
     """kind 'n'(내신 5등급, 로즈) / 'm'(모의 9등급, 네이비). g는 소수일 수 있다."""
     if g is None:
         return None
+    if kind == "n9":         # 9등급제 내신: 1~9를 로즈 5칸에 나눠 담는다
+        kind, g = "n", 1 + (g - 1) / 2
     k = max(1, min(5 if kind == "n" else 9, round(g)))
     if kind == "n":
         return f"background:var(--r{k});color:{'var(--gt-dark)' if k <= 2 else 'var(--gt-light)'}"
@@ -111,9 +114,9 @@ def kpis(o, ranks=True):
     cards = []
     n_sems = sum(1 for t in o["table"] if t["avg"] is not None)
     cards.append(("n", "내신 전체 평균", fmt(o["overall"]), "등급",
-                  f"학기말 {n_sems}개 학기 · 학점 반영 · 5등급제" if o["overall"] is not None else "학기말 성적이 아직 없습니다"))
+                  f"학기말 {n_sems}개 학기 · 학점 반영 · {o.get('scale', 5)}등급제" if o["overall"] is not None else "학기말 성적이 아직 없습니다"))
     cards.append(("n", f"최근 학기 내신 · {ls['label']}" if ls else "최근 학기 내신", fmt(ls["avg"]) if ls else "—", "등급",
-                  (_delta(ps["avg"], ls["avg"]) + (f" <span class='c'>{ps['label']} {ps['avg']:.2f}에서</span>" if ps else "")) if ls else ""))
+                  ((_delta(ps["avg"], ls["avg"]) + f" <span class='c'>{ps['label']} {ps['avg']:.2f}에서</span>") if ps else "첫 학기말 성적") if ls else ""))
     cards.append(("m", f"모의 평균 등급 · {lm['label']}" if lm else "모의 평균 등급", f"{lm['avg']:.1f}" if lm else "—", "등급",
                   ("국·수·영·탐구 평균(9등급) · " + (_delta(fm["avg"], lm["avg"], 1) + f" <span class='c'>{fm['label']} {fm['avg']:.1f}에서</span>"
                                                if fm and fm is not lm else "")) if lm else "모의고사 자료가 없습니다"))
@@ -165,8 +168,8 @@ def charts(o):
         groups[k] = (groups.get(k, (i, i))[0], i)
     by_year = " · ".join(f"고{g} 평균 {v:.2f}" for g, v in sorted(o["by_year"].items()) if v is not None)
     return ("<div class='two'>"
-            + line_chart("내신 학기별 평균 등급", f"5등급제 · 학점 반영 · 위쪽이 1등급" + (f" · {by_year}" if by_year else ""),
-                         [x["label"] for x in t], n_vals, 1, 5, "n", missing="학기말 전")
+            + line_chart("내신 학기별 평균 등급", f"{o.get('scale', 5)}등급제 · 학점 반영 · 위쪽이 1등급" + (f" · {by_year}" if by_year else ""),
+                         [x["label"] for x in t], n_vals, 1, o.get("scale", 5), "n", missing="학기말 전")
             + line_chart("모의고사 회차별 평균 등급", "9등급제 · 국·수·영·탐구 평균 · 위쪽이 1등급",
                          [f"{x['month']}월" for x in m], [x["avg"] for x in m], 1, 9, "m", groups, missing="결시")
             + "</div>")
@@ -180,6 +183,7 @@ def matrix(o):
     for x in t:
         if x["school_grade"] not in years:
             years.append(x["school_grade"])
+    kn = 'n9' if o.get('scale') == 9 else 'n'
     good = {r["area"] for r in o["good"]}
     weak = {r["area"] for r in o["weak"]}
     recent = [m for m in o["mocks"] if m["avg"] is not None][-4:]
@@ -203,9 +207,9 @@ def matrix(o):
                 if g is None:
                     tr += "<td class='na'>—</td>"
                 else:
-                    tr += f"<td style='{g_cell(g, 'n')}' title='{E(x['label'])} {a} {g:.2f}등급'>{g:.1f}</td>"
+                    tr += f"<td style='{g_cell(g, kn)}' title='{E(x['label'])} {a} {g:.2f}등급'>{g:.1f}</td>"
             yv = overview._wavg([(x["areas"][a], 1) for x in cols if x["areas"].get(a) is not None])
-            tr += f"<td style='{g_cell(yv, 'n')}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
+            tr += f"<td style='{g_cell(yv, kn)}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
         tr += "<td class='gap'></td>"
         s = lm["areas"].get(a) if lm else None
         if s and s.get("grade"):
@@ -223,15 +227,15 @@ def matrix(o):
     for y in years:
         cols = [x for x in t if x["school_grade"] == y]
         for x in cols:
-            tr += f"<td style='{g_cell(x['avg'], 'n')}'>{x['avg']:.2f}</td>" if x["avg"] is not None else "<td class='na'>—</td>"
+            tr += f"<td style='{g_cell(x['avg'], kn)}'>{x['avg']:.2f}</td>" if x["avg"] is not None else "<td class='na'>—</td>"
         yv = overview._wavg([p for x in cols for p in x["pairs"]])
-        tr += f"<td style='{g_cell(yv, 'n')}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
+        tr += f"<td style='{g_cell(yv, kn)}'>{yv:.2f}</td>" if yv is not None else "<td class='na'>—</td>"
     tr += "<td class='gap'></td>"
     tr += (f"<td style='{g_cell(lm['avg'], 'm')}'>{lm['avg']:.1f}</td>" if lm else "<td class='na'>—</td>")
     ra = [m["avg"] for m in recent]
     tr += (f"<td style='{g_cell(sum(ra) / len(ra), 'm')}'>{sum(ra) / len(ra):.1f}</td>" if ra else "<td class='na'>—</td>") + "</tr>"
     ramp = ("<div class='ramp'>내신 1" + "".join(f"<span style='background:var(--r{k})'></span>" for k in range(1, 6))
-            + "5등급 &nbsp;·&nbsp; 모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
+            + f"{o.get('scale', 5)}등급 &nbsp;·&nbsp; 모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 &nbsp;·&nbsp; 색이 진할수록 좋은 등급</div>")
     return (f"<div class='card' style='overflow-x:auto'><table class='mx'>{head1}{head2}{body}{tr}</table>{ramp}"
             + (f"<p class='sub' style='margin:6px 0 0'>{E('·'.join(pending))}은 학기말 성적이 나오면 표시됩니다.</p>" if pending else "")
@@ -260,12 +264,26 @@ def strengths_html(o):
             f"<p class='sub' style='margin:6px 0 0'>이 학생 자신의 평균({' · '.join(base)})과 견주어 정했습니다. 다른 학생과의 비교가 아닙니다.</p>")
 
 
+def top3(fs):
+    """맨 위에서 바로 볼 것 셋: 살펴볼 것 둘과 잘한 점 하나(없으면 있는 것으로 채운다)."""
+    down, up = [f for f in fs if f["tone"] == "down"], [f for f in fs if f["tone"] == "up"]
+    pick = down[:2] + up[:1]
+    pick += [f for f in down[2:] + up[1:] if len(pick) < 3][:3 - len(pick)]
+    name = {"down": "살펴볼 것", "up": "잘한 점"}
+    return "<ul class='top3'>" + "".join(f"<li class='{f['tone']}'><b>{name[f['tone']]}</b>{E(f['text'])}</li>" for f in pick) + "</ul>" if pick else ""
+
+
 def render(o):
-    return (verdict(o) + kpis(o) + charts(o)
+    """머리(한 줄 요약·핵심 숫자) + 성적 한눈에."""
+    return verdict(o) + kpis(o) + body(o)
+
+
+def body(o):
+    return (visuals.position(o) + charts(o)
             + "<h2 style='margin-top:28px'>교과별 · 학기별 성적표</h2>"
               "<p class='sub'>한 줄이 한 교과입니다. 학년별로 묶고 학년 평균을 붙였습니다. 오른쪽은 모의고사입니다.</p>"
             + matrix(o)
-            + "<h2 style='margin-top:28px'>강점과 보완점</h2>" + strengths_html(o))
+            + "<h2 style='margin-top:28px'>강점과 보완점</h2>" + strengths_html(o) + visuals.balance(o))
 
 
 # ---------- 진학 참고 ----------
@@ -336,6 +354,8 @@ def kyogwa_html(r):
         big = (f"<div style='display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px'>"
                f"<b style='font-family:\"Noto Serif KR\",serif;font-size:30px'>{r['score']}</b>"
                f"<span class='sub'>/ {r['max']}점</span></div>")
+    elif r["status"] == "part":
+        big = "<div class='notice' style='margin:6px 0'>반영하는 과목이 아직 다 나오지 않아 합계 점수는 내지 않았습니다</div>"
     elif r["status"] == "avg":
         big = "<div class='notice' style='margin:6px 0'>점수표 미공개 · 반영 과목 평균 등급만 보여 줍니다</div>"
     else:
@@ -366,7 +386,7 @@ def alumni_card(rows, eq):
     return (f"<div class='card adm' style='border-top:4px solid var(--navy)'><h4>우리 학교 선배 기록 (수시)</h4>"
             f"<div class='sub' style='margin:2px 0 6px'>{yrs[0] if yrs else ''}{'~' + str(yrs[-1]) if len(yrs) > 1 else ''} 졸업생 · 내신은 9등급"
             + (f" · '비슷한 내신' = 이 학생 9등급 환산 {eq:.2f} ±0.3" if eq is not None else "") + "</div>"
-            f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs}</table></div>"
+            f"{visuals.alumni_dots(rows, eq)}<div style='overflow-x:auto;margin-top:8px'><table class='ulist'>{th}{trs}</table></div>"
             "<div class='src' style='margin-top:6px'>학교 대입 기록 시트(이름 없이 저장) · 종합전형은 서류가 중심이라 내신만으로 정해지지 않습니다</div></div>")
 
 
@@ -389,14 +409,15 @@ def alumni_near_html(al):
             "같은 학교 선배 사례라 참고가 되지만 해마다 경쟁이 달라 합격을 보장하지 않습니다.</p></div>")
 
 
-def admissions_html(a, pnu_res=None, kyo=None, al=None):
+def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
+    """table: 대학 비교표(visuals.univ_table). first: 처음에 열어 둘 대학(관심 대학이 있으면 그 첫째)."""
     if a["eq"] is None:
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
         import admissions as _ad0
         head = (f"<div class='verdict' style='background:var(--sunk);font-size:15px'>내신 학년 위치{'(추정)' if a.get('estimated') else ''} <b style='font-size:18px'>상위 {'약 ' if a.get('estimated') else ''}{a['top']:.0f}%</b> "
                 f"· 지난 합격선(9등급 시절)에 견주면 <b style='font-size:18px'>{_ad0.plain_9(a['eq'])}</b>쯤입니다"
-                "<br><span class='sub'>" + ("학년 학생 성적이 아직 다 들어오지 않아, 내신 평균(5등급)을 부산 지역 고2 15,978명의 누적 분포에 대어 위치를 추정했습니다. "
+                "<br><span class='sub'>" + ("이 학생은 9등급제라 환산하지 않고 내신 평균을 그대로 썼습니다. " if a.get("nine") else "") + ("학년 학생 성적이 아직 다 들어오지 않아, 내신 평균(5등급)을 부산 지역 고2 15,978명의 누적 분포에 대어 위치를 추정했습니다. "
                 if a.get("estimated") else "") + "9등급 환산은 같은 위치(상위 %)의 9등급 평균입니다(부산교육청 실측 대응표, 2026-09, 고2 1학기까지 누적). "
                 "공식 환산식이 아니며 대학의 실제 환산 방식과 다릅니다. 종합전형은 서류(학생부) 평가가 중심이어서 "
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
@@ -407,7 +428,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None):
         if line["rule"] is None:
             return ""
         return ("<div class='mins'>" + "".join(
-            f"<span class='{'ok' if h['ok'] else ''}' title='{E(h['how'])}'>{E(h['label'])} {'✓' if h['ok'] else '✕'}</span>"
+            f"<span class='{'ok' if h['ok'] else ''}' title='{E(h['how'])}'>{E(h['label'])} {'✓' if h['ok'] else ('?' if h['ok'] is None else '✕')}</span>"
             for h in line["hist"]) + (f"<b style='font-size:12px;align-self:center;margin-left:4px'>{line['met']}/{line['n']}</b>" if line["n"] else "")
                 + "</div>")
 
@@ -455,16 +476,18 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None):
         bits = []
         for g in gs:
             rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
-            m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else "수능 최저 없음"
+            m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else (
+                "수능 최저 있음 · 모의고사 자료 없음" if any(ln["rule"] is not None for ln in g["lines"]) else "수능 최저 없음")
             good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정"))
             bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
 
-    out = head + alumni_near_html(al) + "<div class='univbar' role='tablist' aria-label='대학'>"
+    out = head + table + alumni_near_html(al) + "<div class='univbar' role='tablist' aria-label='대학'>"
+    first = first if first in _ad.UNIVS else _ad.UNIVS[0]
     by = {u: [g for g in a["groups"] if g["r"]["univ"] == u] for u in _ad.UNIVS}
-    out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
-    for i, (u, gs) in enumerate(by.items()):
-        out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
+    out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(u == first).lower()}'>{u}</button>" for u in by) + "</div>"
+    for u, gs in by.items():
+        out += (f"<section class='univpane' data-univ='{u}'{'' if u == first else ' hidden'}>"
                 + (pnu_html(pnu_res) if u == "부산대" and pnu_res else "")
                 + (kyogwa_html(kyo["by"][u]) if kyo and u in kyo.get("by", {}) else "")
                 + (alumni_card(al["by_pane"][u], al.get("eq")) if al and u in al.get("by_pane", {}) else "") +

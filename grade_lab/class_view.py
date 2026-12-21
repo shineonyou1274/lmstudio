@@ -12,6 +12,7 @@ import insights
 import naesin_view
 import overview
 import records
+import visuals
 from overview_html import g_cell
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
@@ -67,7 +68,8 @@ def collect(con, y, g, c, can_counsel):
     due = {d["uid"]: d for d in records.due_followups(con, [m["uid"] for m in members if m["uid"] in can_counsel], within_days=3)}
     out = []
     for m in members:
-        all_ex = insights.student_exams(con, m["uid"])
+        # 지난 학년도 반을 열면 그해까지의 자료만 쓴다(나중 성적이 섞이지 않게)
+        all_ex = [e for e in insights.student_exams(con, m["uid"]) if e["year"] <= y]
         ex = [e for e in all_ex if e["year"] == y and e["grade"] == g]
         if not ex:      # 새 학년 첫 시험 전: 작년(한 학년 아래) 시험으로 보여 준다
             ex = [e for e in all_ex if e["year"] == y - 1 and e["grade"] == g - 1]
@@ -84,6 +86,7 @@ def collect(con, y, g, c, can_counsel):
         slips = [s["area"] for s in dg["subjects"] if s["profile"].get("pattern") == "easy_loss"]
         deeps = [s["area"] for s in dg["subjects"] if s["profile"].get("pattern") == "hard_block"]
         table = overview.naesin_table(naesin_view.student_naesin(con, m["uid"], ncache))
+        table = [t for t in table if t["year"] <= y]
         finals = [t for t in table if t["avg"] is not None]
         near = None
         if last and (last["areas"].get("영어") or {}).get("grade"):
@@ -98,6 +101,7 @@ def collect(con, y, g, c, can_counsel):
         mavg = [overview.mock_row(e)["avg"] for e in all_ex]
         out.append({"m": m, "last": last, "grades": grades, "delta": delta, "slips": slips, "deeps": deeps,
                     "naesin": finals[-1]["avg"] if finals else None, "naesin_label": finals[-1]["label"] if finals else None,
+                    "naesin_all": overview.naesin_overall(finals), "scale": max((t["scale"] for t in finals), default=5),
                     "mavg": mavg, "mock_now": mavg[-1] if mavg else None, "drops": drops, "followup": fu, "near": near,
                     "n_down": sum(1 for f in fs if f["tone"] == "down"), "prio": prio,
                     "up": sum(d for d in delta.values() if d) > 0})
@@ -144,7 +148,7 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
             tip = f"{a} {gv}등급" + (f" (지난 시험 {gv + d}등급)" if d is not None else "")
             cells += f"<div class='cl' style='{g_cell(gv, 'm')}' title='{E(tip)}'>{gv}{mark}</div>"
         nv = r["naesin"]
-        ncell = (f"<div class='cl' style='{g_cell(nv, 'n')}' title='{E(r['naesin_label'])} 내신 평균 {nv:.2f}'>{nv:.1f}</div>"
+        ncell = (f"<div class='cl' style='{g_cell(nv, 'n9' if r['scale'] == 9 else 'n')}' title='{E(r['naesin_label'])} 내신 평균 {nv:.2f}'>{nv:.1f}</div>"
                  if nv is not None else "<div class='cl na'>—</div>")
         chip = (f"<span class='chip slip' title='쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목: {E('·'.join(r['slips']))}'>실수 {len(r['slips'])}과목</span>" if r["slips"] else
                 f"<span class='chip deep' title='어려운 문제에서 점수가 비슷한 학생들보다 막히는 과목: {E('·'.join(r['deeps']))}'>심화 {len(r['deeps'])}과목</span>" if r["deeps"]
@@ -188,4 +192,4 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
               "<p class='sub' style='margin:2px 0 10px'>상담 확인일, 큰 하락, 반복되는 문항 경향을 함께 보고 정했습니다.</p>"
               f"<ol class='prio'>{pr or '<li class=sub>지금 특별히 먼저 볼 학생이 없습니다.</li>'}</ol>"
               + (f"<p class='sub' style='margin:14px 0 4px'><b>영어 다음 등급까지 4점 이내</b> (남은 점수)</p><p style='font-size:13px;line-height:1.8;margin:0'>{near}</p>" if near else "")
-            + "</aside></div>")
+            + "</aside></div>" + visuals.class_map(rows))
