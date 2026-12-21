@@ -349,7 +349,47 @@ def kyogwa_html(r):
             f"<div class='src' style='margin-top:8px'>출처: {E(r['src'])} (원문 확인) · 합격 판단은 하지 않습니다(5등급제 합격선 없음)</div></div>")
 
 
-def admissions_html(a, pnu_res=None, kyo=None):
+def _rng(t):
+    return "" if t["ok_min"] is None else f"{t['ok_min']:g}~{t['ok_max']:g}"
+
+
+def alumni_card(rows, eq):
+    """한 대학 탭의 '우리 학교 선배 기록'(수시)."""
+    trs = "".join(
+        f"<tr><td class='l'>{E(t['track'])}</td><td>{t['n']}</td><td>{t['ok']}" + (f" <span class='na'>(1차 {t['first']})</span>" if t["first"] else "")
+        + f"</td><td>{t['ok_med'] if t['ok_med'] is not None else '—'}</td>"
+        f"<td class='na'>{_rng(t)}</td>"
+        + (f"<td>{t['near_ok']}/{t['near_n']}</td>" if eq is not None else "") + "</tr>" for t in rows)
+    th = ("<tr><th class='l'>전형</th><th>지원</th><th>합격</th><th>합격자 내신 중앙</th><th>범위</th>"
+          + ("<th>비슷한 내신 합격/지원</th>" if eq is not None else "") + "</tr>")
+    yrs = sorted({y for t in rows for y in t["years"]})
+    return (f"<div class='card adm' style='border-top:4px solid var(--navy)'><h4>우리 학교 선배 기록 (수시)</h4>"
+            f"<div class='sub' style='margin:2px 0 6px'>{yrs[0] if yrs else ''}{'~' + str(yrs[-1]) if len(yrs) > 1 else ''} 졸업생 · 내신은 9등급"
+            + (f" · '비슷한 내신' = 이 학생 9등급 환산 {eq:.2f} ±0.3" if eq is not None else "") + "</div>"
+            f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs}</table></div>"
+            "<div class='src' style='margin-top:6px'>학교 대입 기록 시트(이름 없이 저장) · 종합전형은 서류가 중심이라 내신만으로 정해지지 않습니다</div></div>")
+
+
+def alumni_near_html(al):
+    """진학 참고 맨 위: 이 학생과 내신이 비슷한 선배들의 합격 사례(모든 대학)."""
+    if not al or not al.get("total"):
+        return ""
+    if al.get("eq") is None or not al["near_ok"]:
+        return ("<div class='card' style='margin-top:12px'><b>비슷한 내신 선배 합격 사례</b>"
+                "<p class='sub' style='margin:4px 0 0'>" + ("이 학생의 9등급 환산 위치가 아직 없어 견줄 수 없습니다."
+                if al.get("eq") is None else "이 학생과 내신이 비슷한(±0.3) 선배의 합격 기록이 없습니다.") + "</p></div>")
+    items = "".join(
+        f"<li><b>{E(x['univ'])}</b> {E(x['track'])} · {x['n']}명"
+        + (f" <span class='na'>({E(', '.join(x['majors']))})</span>" if x["majors"] else "") + "</li>" for x in al["near_ok"][:15])
+    more = f"<p class='sub' style='margin:4px 0 0'>그 밖에 {len(al['near_ok']) - 15}곳</p>" if len(al["near_ok"]) > 15 else ""
+    return (f"<div class='card' style='margin-top:12px'><b>비슷한 내신 선배 합격 사례</b> "
+            f"<span class='sub'>9등급 환산 {al['eq']:.2f} ±0.3 · 수시 · 졸업생 {al['people']}명 기록</span>"
+            f"<ul style='margin:6px 0 0;padding-left:18px;columns:2 260px;font-size:13.5px'>{items}</ul>{more}"
+            "<p class='sub' style='margin:6px 0 0'>선배 내신은 9등급이고, 이 학생 위치는 부산교육청 대응표로 9등급 환산한 참고값입니다. "
+            "같은 학교 선배 사례라 참고가 되지만 해마다 경쟁이 달라 합격을 보장하지 않습니다.</p></div>")
+
+
+def admissions_html(a, pnu_res=None, kyo=None, al=None):
     if a["eq"] is None:
         head = "<div class='notice'>내신 학기말 성적이 아직 없어 합격선과 견줄 수 없습니다. 수능 최저는 모의고사로 계산합니다.</div>"
     else:
@@ -420,13 +460,14 @@ def admissions_html(a, pnu_res=None, kyo=None):
             bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
 
-    out = head + "<div class='univbar' role='tablist' aria-label='대학'>"
+    out = head + alumni_near_html(al) + "<div class='univbar' role='tablist' aria-label='대학'>"
     by = {u: [g for g in a["groups"] if g["r"]["univ"] == u] for u in _ad.UNIVS}
     out += "".join(f"<button type='button' data-univ='{u}' aria-selected='{str(i == 0).lower()}'>{u}</button>" for i, u in enumerate(by)) + "</div>"
     for i, (u, gs) in enumerate(by.items()):
         out += (f"<section class='univpane' data-univ='{u}'{'' if i == 0 else ' hidden'}>"
                 + (pnu_html(pnu_res) if u == "부산대" and pnu_res else "")
-                + (kyogwa_html(kyo["by"][u]) if kyo and u in kyo.get("by", {}) else "") +
+                + (kyogwa_html(kyo["by"][u]) if kyo and u in kyo.get("by", {}) else "")
+                + (alumni_card(al["by_pane"][u], al.get("eq")) if al and u in al.get("by_pane", {}) else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
                 "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
                 f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")

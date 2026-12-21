@@ -38,6 +38,7 @@ import naesin_view  # noqa: E402
 import overview  # noqa: E402
 import pnu  # noqa: E402
 import univ2028  # noqa: E402
+import alumni  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
@@ -607,7 +608,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='card'><ul class='facts'>{flist}</ul></div>"
                  "<h3 style='margin-top:20px'>상담 때 확인할 것</h3><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
                  f"<div class='card'><ul class='facts'>{qlist}</ul></div>"),
-                ("adm", "진학 참고", overview_html.admissions_html(admissions.build(ov), pnu.build(_ns := naesin_view.student_naesin(con, uid)), univ2028.build(_ns))),
+                ("adm", "진학 참고", overview_html.admissions_html(_adm := admissions.build(ov), pnu.build(_ns := naesin_view.student_naesin(con, uid)), univ2028.build(_ns), alumni.build(con, _adm["eq"]))),
                 ("diag", "과목별 진단",
                  "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
@@ -944,7 +945,9 @@ def view_upload(user, results=None):
             "<li class='info'><b>내신</b> 나이스 <b>전과목 성적 일람표 엑셀</b>(지필 회차별 또는 학기말). 석차등급을 학년 수강자 안에서 계산하므로 <b>학년 전체</b> 파일을 올려 주세요.</li>"
             "<li class='info'><b>모의고사 성적 시트</b> OMR로 만든 학교 성적 시트(시트 이름 '1학년 data'·'2학년 data'·'3학년_data'). 학년 시트마다 따로 저장합니다. 원점수·표준점수·백분위·등급만 있고 문항 정오는 없습니다.</li>"
             "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
-            + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>" if user["is_admin"] else "")
+            + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>"
+               "<li class='info'><b>선배 대입 기록</b> 학교 '대입 univ_master' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
+               "'통합_master' 탭을 읽고 이름·반·번호는 저장하지 않습니다. 올릴 때마다 통째로 바뀝니다.</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"
             "<script>(function(){const f=document.getElementById('files'),d=document.getElementById('drop'),p=document.getElementById('picked');"
             "const show=()=>{p.style.color='';d.style.borderColor='';p.textContent=f.files.length?'고른 파일: '+[...f.files].map(x=>x.name).join(', '):'아직 고른 파일이 없습니다';};f.addEventListener('change',show);"

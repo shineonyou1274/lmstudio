@@ -12,6 +12,7 @@ import secrets
 from pathlib import Path
 
 import accounts
+import alumni
 import store
 
 MAX_BYTES = 40 * 1024 * 1024       # 한 번에 올리는 크기(통지표 PDF 여러 반)
@@ -144,6 +145,24 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                                 + (f" · 확인 필요 {len(rep['pending'])}명은 '관리자 → 명부 확인'에서 이어 주세요" if rep["pending"] else ""))
                 r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
+                continue
+            if ext in (".xlsx", ".xlsm") and alumni.is_alumni_workbook(tmp):
+                # 선배 대입 기록(이름·반·번호는 읽지 않음). 통째로 바뀌므로 관리자만
+                r["title"] = "선배 대입 기록"
+                if not user["is_admin"]:
+                    r["problems"].append("선배 대입 기록은 관리자만 넣을 수 있습니다.")
+                    continue
+                res = alumni.read_xlsx(tmp)
+                if not res["rows"]:
+                    r["problems"] += res["problems"] or ["읽은 줄이 없습니다."]
+                    continue
+                rep = alumni.save(con, res)
+                r["ok"] = True
+                yrs = f"{rep['years'][0]}~{rep['years'][-1]} 졸업" if rep["years"] else "졸업연도 없음"
+                r["summary"] = (f"'{res['sheet']}' 탭 · 지원 {rep['rows']}건 · 학생 {rep['people']}명 · {yrs} · "
+                                "이름·반·번호는 저장하지 않았습니다 · 예전 선배 기록은 이 파일로 바꿨습니다")
+                r["held"] = res["problems"][:30] + ([f"… 그 밖에 {len(res['problems']) - 30}줄"] if len(res["problems"]) > 30 else [])
+                accounts.log(con, user["id"], "upload", detail=f"선배 대입 기록: {fname} · {r['summary']}")
                 continue
             rep = store.import_file(con, tmp, replace, file_name=fname, exam=hint, make_roster=make_roster)
             if "parts" in rep:          # 학교 모의고사 성적 시트: 학년 시트마다 결과 하나
