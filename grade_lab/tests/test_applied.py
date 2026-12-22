@@ -52,6 +52,40 @@ class Store(unittest.TestCase):
         applied.remove(self.con, "u1", k, restore=True)
         self.assertEqual(len(applied.load(self.con, "u1")), 1)
 
+    def test_excel_round_trip(self):
+        import io
+        import openpyxl
+        ms = [{"uid": "u1", "name": "가상1", "number": 1, "hakbun": "3101"}, {"uid": "u2", "name": "가상2", "number": 2, "hakbun": "3102"}]
+        k = applied.add(self.con, "u1", A, 2028, 2.1, 5, 3.0)
+        wb = openpyxl.load_workbook(io.BytesIO(applied.to_xlsx(ms, applied.of_uids(self.con, ["u1", "u2"]))))
+        ws = wb["지원"]
+        self.assertEqual([c.value for c in ws[1]], list(applied.HEADS))
+        self.assertEqual(ws.max_row, 1 + 6 + 6)                              # 학생마다 여섯 줄
+        self.assertEqual([c.value for c in ws[2]][:8], ["3101", "가상1", "수시", "부산대", "간호학과", "학생부교과", "교과우수", "결과 전"])
+        ws.cell(2, 8, "최종 합격")
+        ws.cell(2, 9, "O")
+        for i, v in enumerate(["수시", "경북대", "컴퓨터학부", "학생부종합", "", "불합격", "", "O"], 3):
+            ws.cell(8, i, v)                                                 # 가상2의 첫 줄
+        for i, v in enumerate(["3102", "남의이름", "수시", "전남대", "경영학부", "학생부교과"], 1):
+            ws.cell(9, i, v)
+        ws.append(["9999", "없는학생", "수시", "부산대", "", "학생부교과"])
+        ws.append(["3102", "가상2", "수시", "부산대", "", "모르는전형"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        snap = lambda uid: (2028, 2.5, 5, 3.5)  # noqa: E731
+        res = applied.from_xlsx(self.con, ms, buf.getvalue(), snap, 7)
+        self.assertIn("새 지원 1건을 더하고 1건의 결과를 고쳤습니다", res["title"])
+        self.assertEqual(res["uids"], ["u1", "u2"])
+        self.assertEqual(len(res["problems"]), 3, res["problems"])
+        a = applied.load(self.con, "u1")[0]
+        self.assertEqual((a["id"], a["result"], a["registered"]), (k, "최종 합격", 1))
+        b = {x["univ"]: x for x in applied.load(self.con, "u2")}
+        self.assertEqual((b["경북대"]["result"], b["경북대"]["min_fail"], b["경북대"]["naesin"]), ("불합격", 1, 2.5))
+        again = applied.from_xlsx(self.con, ms, buf.getvalue(), snap, 7)     # 같은 파일을 또 올려도 늘지 않는다
+        self.assertIn("새 지원 0건", again["title"])
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM applications").fetchone()[0], 2)
+        self.assertIn("찾지 못했습니다", applied.from_xlsx(self.con, ms, b"not excel", snap)["title"] + "찾지 못했습니다")
+
     def test_summary_hides_small_groups(self):
         for i, (n, res) in enumerate([(1.8, "최종 합격"), (2.0, "추가 합격"), (2.4, "최종 합격"), (3.1, "불합격"), (3.3, "불합격")], start=1):
             applied.add(self.con, f"u{i}", dict(A, result=res), 2028, n, 5)
@@ -100,6 +134,15 @@ class Web(unittest.TestCase):
         a = self.get(self.hr, "/applied")
         self.assertEqual(a[0], 200)
         self.assertIn("수시 · 학생부교과", a[1])
+        self.assertIn("/applied/upload", c[1])
+        self.assertNotIn("/applied/upload", self.get(self.boss, "/applied?y=2026&g=2&c=1")[1])     # 관리자는 올리지 못한다
+        import http.client
+        h = http.client.HTTPConnection("127.0.0.1", self.port)
+        h.request("GET", "/applied/xlsx?y=2026&g=2&c=1", headers={"Cookie": self.hr["Cookie"]})
+        r = h.getresponse()
+        self.assertEqual((r.status, r.read()[:2]), (200, b"PK"))
+        h.close()
+        self.assertEqual(self.raw("GET", "/applied/xlsx?y=2026&g=2&c=1", headers={"Cookie": self.math["Cookie"]})[0], 403)
         self.assertEqual(self.post(self.hr, "/applied/remove", {"uid": self.uid, "id": k})[0], 303)
         self.assertIn("지운 지원 1건", self.get(self.hr, f"/student?uid={self.uid}")[1])
 

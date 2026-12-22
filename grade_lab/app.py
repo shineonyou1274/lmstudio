@@ -641,7 +641,7 @@ def view_stats(con, y, g, c, user):
                 crumb=f"<a href='/'>반 고르기</a> › <a href='/class?{base}'>{y}학년도 {g}학년 {c}반</a> › 통계", user=user)
 
 
-def view_applied(con, user, y=None, g=None, c=None, year=None):
+def view_applied(con, user, y=None, g=None, c=None, year=None, result=None):
     """반을 주면 그 반 학생의 지원 현황(이름 있음), 아니면 학교 전체 모아 보기(이름 없음)."""
     if y is None:
         if not (user["is_admin"] or any(a["kind"] in ("담임", "학년") for a in user["assignments"])):
@@ -653,7 +653,8 @@ def view_applied(con, user, y=None, g=None, c=None, year=None):
         return None
     base = f"y={y}&g={g}&c={c}"
     return page(f"{g}학년 {c}반 지원 · 결과", f"<div class='pn' style='float:right'><a class='btn' href='/applied'>학교 전체 모아 보기</a></div><h1>{g}학년 {c}반 지원 · 결과</h1>"
-                + applied.class_html(ms, applied.of_uids(con, [m["uid"] for m in ms]), y, g, c),
+                + applied.class_html(ms, applied.of_uids(con, [m["uid"] for m in ms]), y, g, c,
+                                     user["csrf"] if any(accounts.can_write_counsels(con, user, m["uid"]) for m in ms) else None, result),
                 crumb=f"<a href='/'>반 고르기</a> › <a href='/class?{base}'>{y}학년도 {g}학년 {c}반</a> › 지원 · 결과", user=user)
 
 
@@ -1494,6 +1495,15 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user, q.get("sort"))
                     accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반")
+                elif u.path == "/applied/xlsx":
+                    y, g, c = int(q["y"]), int(q["g"]), int(q["c"])
+                    ms = survey_members(con, user, y, g, c)
+                    if ms:
+                        accounts.log(con, user["id"], "applied_file", detail=f"{y}학년도 {g}학년 {c}반")
+                        self._file(applied.to_xlsx(ms, applied.of_uids(con, [m["uid"] for m in ms])), f"{g}학년{c}반_지원결과_{y}.xlsx")
+                        return
+                    out = None
+                    accounts.log(con, user["id"], "class_denied", detail=f"{y}학년도 {g}학년 {c}반 지원·결과 엑셀")
                 elif u.path == "/applied":
                     if "y" in q:
                         out = view_applied(con, user, int(q["y"]), int(q["g"]), int(q["c"]))
@@ -1567,7 +1577,7 @@ def make_handler(db_path, sessions=None, demo=False):
             if length < 0:
                 self.send_error(400, "Bad Request", "요청이 잘못되었습니다.")
                 return
-            limit = uploads.MAX_BYTES if u.path == "/upload" else survey.MAX_FILE if u.path == "/survey/upload" else 200_000
+            limit = uploads.MAX_BYTES if u.path == "/upload" else survey.MAX_FILE if u.path in ("/survey/upload", "/applied/upload") else 200_000
             if length > limit:
                 self._drain(length)
                 self.send_error(413, "Too Large", "파일이 너무 큽니다. 몇 개씩 나눠 올려 주세요.")
@@ -1575,14 +1585,14 @@ def make_handler(db_path, sessions=None, demo=False):
             if not self._same_origin():
                 self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
                 return
-            if u.path in ("/upload", "/survey/upload") and not sessions.get(self._sid()):
+            if u.path in ("/upload", "/survey/upload", "/applied/upload") and not sessions.get(self._sid()):
                 self._drain(length)
                 # 큰 파일은 로그인한 사람에게서만 받는다(읽기 전에 확인)
                 self.send_error(403, "Forbidden", "로그인이 끝났습니다. 다시 로그인한 뒤 올려 주세요.")
                 return
             raw = self.rfile.read(length)
             files = []
-            if u.path in ("/upload", "/survey/upload"):
+            if u.path in ("/upload", "/survey/upload", "/applied/upload"):
                 try:
                     form, files = uploads.parse_multipart(self.headers.get("Content-Type", ""), raw)
                 except ValueError:
@@ -1654,6 +1664,26 @@ def make_handler(db_path, sessions=None, demo=False):
                             "'파일 고르기'로 다시 골라 올려 주세요. 결과 화면이 나온 뒤에는 파일을 다시 골라야 합니다."]}]))
                         return
                     self._send(view_upload(user, uploads.handle(con, db_path, user, form, files), con))
+                    return
+                if u.path == "/applied/upload":
+                    try:
+                        y, g, c = (int(form.get(k) or "") for k in "ygc")
+                    except ValueError:
+                        self.send_error(400, "Bad Request", "반이 잘못되었습니다.")
+                        return
+                    ms = survey_members(con, user, y, g, c)
+                    mine = [m for m in ms if accounts.can_write_counsels(con, user, m["uid"])]
+                    if not mine:
+                        self._refuse(con, user, u.path, None)
+                        return
+
+                    def snap(uid):
+                        ov = overview.build(con, uid)
+                        return applied.entry_year(y, g), ov["overall"], ov["scale"], (ov["last_mock"] or {}).get("avg")
+                    res = (applied.from_xlsx(con, mine, files[0][1], snap, user["id"]) if files else {"title": "파일을 고르지 않았거나 비어 있습니다.", "problems": [], "uids": []})
+                    for x in res["uids"]:
+                        accounts.log(con, user["id"], "applied", uid=x, detail="엑셀")
+                    self._send(view_applied(con, user, y, g, c, result=res))
                     return
                 if u.path == "/survey/upload":
                     try:

@@ -8,10 +8,13 @@
 from __future__ import annotations
 
 import html
+import io
+import re
 from statistics import median
 from urllib.parse import quote
 
 import records
+import store
 
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 
@@ -198,14 +201,25 @@ def tab_html(con, uid, year, csrf=None, saved=None, univs=()) -> str:
 
 # ---------- 반 화면 ----------
 
-def class_html(members, apps, y, g, c) -> str:
-    """members: [{uid, name, number}] 볼 수 있는 학생만. apps: of_uids 결과."""
+def class_html(members, apps, y, g, c, csrf=None, result=None) -> str:
+    """members: [{uid, name, number}] 볼 수 있는 학생만. apps: of_uids 결과. csrf가 있으면 엑셀로 넣을 수 있다(담임)."""
     alls = [a for m in members for a in apps.get(m["uid"], []) if a["result"] != "지원 안 함"]
     who = sum(1 for m in members if any(a["result"] != "지원 안 함" for a in apps.get(m["uid"], [])))
     passed = {m["uid"] for m in members if any(a["result"] in PASS for a in apps.get(m["uid"], []))}
     out = (f"<div class='apk'><div><b>{who}</b><span>{len(members)}명 가운데 지원을 적은 학생</span></div><div><b>{len(alls)}</b><span>지원 건수</span></div>"
            f"<div><b>{len(passed)}</b><span>한 곳 이상 합격한 학생</span></div>"
            f"<div><b>{sum(1 for a in alls if a['result'] in ('결과 전', '1단계 합격'))}</b><span>결과를 기다리는 지원</span></div></div>")
+    if result:
+        out = (f"<div class='notice'><b>{E(result['title'])}</b>" + "".join(f"<br>· {E(p)}" for p in result["problems"][:40])
+               + (f"<br>… 그 밖에 {len(result['problems']) - 40}줄" if len(result["problems"]) > 40 else "") + "</div>") + out
+    q = f"y={y}&g={g}&c={c}"
+    out += (f"<div class='card' style='margin-bottom:12px'><b>엑셀로 한꺼번에</b><p class='sub' style='margin:2px 0 8px'>엑셀을 받아 학생마다 지원한 곳을 적고 다시 올립니다. "
+            "이미 적은 지원은 결과만 고치고, 새 줄은 더합니다. 엑셀에서 줄을 지워도 저장된 지원은 지워지지 않습니다.</p>"
+            f"<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center'><a class='btn' href='/applied/xlsx?{q}'>엑셀 받기</a>"
+            + (f"<form method='post' action='/applied/upload' enctype='multipart/form-data' style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0'>"
+               f"<input type='hidden' name='token' value='{E(csrf)}'><input type='hidden' name='y' value='{y}'><input type='hidden' name='g' value='{g}'><input type='hidden' name='c' value='{c}'>"
+               "<input type='file' name='files' accept='.xlsx' required aria-label='채운 엑셀'><button class='btn pri'>올리기</button></form>" if csrf
+               else "<span class='na'>올리는 것은 담임만 할 수 있습니다.</span>") + "</div></div>")
     trs = ""
     for m in members:
         xs = apps.get(m["uid"], [])
@@ -288,3 +302,123 @@ def summary_html(s, all_years) -> str:
     out += (f"<h2>대학별</h2><div class='tablewrap'><table><tr><th class='l'>대학</th>{head}</tr>" + _rows(s["by_univ"], lambda k: k) + "</table></div>"
             "<p class='sub'>이름은 보이지 않습니다. 우리 학교 학생이 적은 지원만 모은 것이라 건수가 적으면 우연이 큽니다. 합격 가능성을 말해 주는 숫자가 아닙니다.</p>")
     return f"<div class='ap'>{out}</div>"
+
+
+# ---------- 엑셀로 한꺼번에 ----------
+
+HEADS = ("학번", "이름", "시기", "대학", "학과", "전형 유형", "전형 이름", "결과", "등록", "최저 못 맞춤")
+MAX_FILE = 5 * 1024 * 1024
+YES = ("O", "o", "○", "0", "Y", "y", "예", "1", "등록", "V", "v", "✓")
+
+
+def to_xlsx(members, apps) -> bytes:
+    """학생마다 지금 적힌 지원과 빈 줄(모두 여섯 줄 이상). 시기·전형 유형·결과는 고르는 칸."""
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter as L
+    from openpyxl.worksheet.datavalidation import DataValidation
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "지원"
+    ws.append(list(HEADS))
+    for cell in ws[1]:
+        cell.font, cell.fill = Font(bold=True), PatternFill("solid", fgColor="E8EEFA")
+
+    def put(r, i, v):
+        if v not in (None, ""):
+            cell = ws.cell(r, i)
+            cell.value = v
+            if isinstance(v, str):
+                cell.data_type = "s"          # '='로 시작하는 글이 계산식이 되지 않게
+    r = 2
+    for m in members:
+        xs = apps.get(m["uid"], [])
+        for k in range(max(MAX_SUSI, len(xs) + 1)):
+            a = xs[k] if k < len(xs) else None
+            put(r, 1, str(m["hakbun"]))
+            put(r, 2, m["name"])
+            if a:
+                for i, v in enumerate((a["period"], a["univ"], a["dept"], a["track"], a["name"], a["result"],
+                                       "O" if a["registered"] else "", "O" if a["min_fail"] else ""), 3):
+                    put(r, i, v)
+            r += 1
+    last = max(r, 3)
+    for col, opts in ((3, PERIODS), (6, TRACKS), (8, RESULTS), (9, ("O",)), (10, ("O",))):
+        dv = DataValidation(type="list", formula1='"' + ",".join(opts) + '"', allow_blank=True)
+        dv.error, dv.errorTitle, dv.showErrorMessage = "보기에서 골라 주세요.", "지원 · 결과", True
+        ws.add_data_validation(dv)
+        dv.add(f"{L(col)}2:{L(col)}{last + 200}")
+    for i, w in enumerate((10, 12, 16, 18, 20, 14, 18, 12, 8, 14), 1):
+        ws.column_dimensions[L(i)].width = w
+    ws.freeze_panes = "C2"
+    how = wb.create_sheet("적는 법")
+    for line in ("한 줄에 지원 하나를 적습니다. 대학이 빈 줄은 읽지 않습니다.",
+                 "학번과 이름은 고치지 마세요. 줄이 모자라면 그 학생의 줄을 복사해 아래에 붙이면 됩니다.",
+                 "시기·전형 유형·결과는 칸을 눌러 고릅니다. 결과를 비우면 '결과 전'으로 넣습니다.",
+                 "등록, 최저 못 맞춤은 해당하면 O를 적습니다.",
+                 "이미 저장된 지원(시기·대학·학과·전형 유형·전형 이름이 같은 줄)은 결과만 고칩니다.",
+                 "엑셀에서 줄을 지워도 저장된 지원은 지워지지 않습니다. 지우려면 학생 카드에서 지웁니다.",
+                 "수시는 6회까지입니다. 과기원·사관학교처럼 횟수에 들지 않는 곳은 시기를 '그 밖(횟수 제한 없음)'으로 고릅니다."):
+        how.append([line])
+    how.column_dimensions["A"].width = 100
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _h(s):
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", str(s or ""))
+
+
+def from_xlsx(con, members, data, snap, author_id=None) -> dict:
+    """{title, problems, uids}. snap(uid) → (입학 학년도, 내신, 등급제, 모의). 학번으로 학생을 찾고 이름이 다르면 넣지 않는다."""
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        sheets = [[list(r) for r in ws.iter_rows(values_only=True, max_row=3000, max_col=30)] for ws in wb.worksheets]
+    except Exception:
+        return {"title": "엑셀을 읽지 못했습니다. .xlsx 파일인지, 비밀번호가 걸려 있지 않은지 확인해 주세요.", "problems": [], "uids": []}
+    rows = next((rs for rs in sheets if rs and {"학번", "대학", "시기"} <= {_h(x) for x in rs[0]}), None)
+    if rows is None:
+        return {"title": "첫 줄에 '학번', '시기', '대학'이 있는 시트를 찾지 못했습니다. 이 화면에서 받은 엑셀을 써 주세요.", "problems": [], "uids": []}
+    head = {_h(x): i for i, x in enumerate(rows[0]) if x is not None}
+    by = {str(m["hakbun"]): m for m in members}
+    problems, touched, added, fixed, same, snaps = [], set(), 0, 0, 0, {}
+    for n, r in enumerate(rows[1:], start=2):
+        cell = lambda k: "" if head.get(k) is None or head[k] >= len(r) or r[head[k]] is None else str(r[head[k]]).strip()  # noqa: E731, B023
+        univ = cell("대학")
+        if not univ:
+            continue
+        num = cell("학번").removesuffix(".0")
+        m = by.get(num)
+        if not m:
+            problems.append(f"{n}줄 학번 {num or '(빈칸)'}: 이 반에서 찾지 못해 넣지 않았습니다.")
+            continue
+        if cell("이름") and store.norm_name(cell("이름")) != store.norm_name(m["name"]):
+            problems.append(f"{n}줄 학번 {num}: 이름이 명부와 달라 넣지 않았습니다.")
+            continue
+        form = {"period": cell("시기") or "수시", "univ": univ, "dept": cell("학과"), "track": cell("전형유형"), "name": cell("전형이름"),
+                "result": cell("결과") or RESULTS[0], "registered": "1" if cell("등록") in YES else "", "min_fail": "1" if cell("최저못맞춤") in YES else ""}
+        who = f"{n}줄 {m['number']}번 {m['name']} {univ}"
+        try:
+            key = (m["uid"], form["period"], records._clean(univ, 40), records._clean(form["dept"], 40), form["track"], records._clean(form["name"], 40))
+            old = con.execute("SELECT id FROM applications WHERE uid=? AND period=? AND univ=? AND dept=? AND track=? AND name=? AND deleted=0", key).fetchone()
+            if old:
+                if update(con, m["uid"], old[0], form):
+                    fixed += 1
+                    touched.add(m["uid"])
+                else:
+                    same += 1
+                continue
+            if m["uid"] not in snaps:
+                snaps[m["uid"]] = snap(m["uid"])
+            year, naesin, scale, mock = snaps[m["uid"]]
+            k = add(con, m["uid"], form, year, naesin, scale, mock, author_id)
+            if form["registered"] or form["min_fail"]:
+                update(con, m["uid"], k, form)
+            added += 1
+            touched.add(m["uid"])
+        except ValueError as e:
+            problems.append(f"{who}: {e}")
+    title = f"새 지원 {added}건을 더하고 {fixed}건의 결과를 고쳤습니다." + (f" {same}건은 바뀐 것이 없습니다." if same else "")
+    return {"title": title, "problems": problems, "uids": sorted(touched)}
