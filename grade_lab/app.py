@@ -45,6 +45,7 @@ import univ2028  # noqa: E402
 import alumni  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
+import stats  # noqa: E402
 import store  # noqa: E402
 import survey  # noqa: E402
 import updater  # noqa: E402
@@ -56,7 +57,13 @@ E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 SHARED = False   # --share로 켰는지(머리말 안내에만 쓴다)
 CLOUD = False    # --cloud: 인터넷(클라우드)에 https 문지기(Caddy) 뒤에서 돈다 → 쿠키 Secure·HSTS·접속 주소는 문지기가 알려 준 것
 
+FONT_DIR = Path(__file__).parent / "fonts"
+FONTS = {"Pretendard-Regular.subset.woff2", "Pretendard-SemiBold.subset.woff2", "Pretendard-Bold.subset.woff2", "NotoSerifKR-Bold.subset.woff2"}
 CSS = """
+@font-face{font-family:"Pretendard";font-weight:400;font-display:swap;src:local("Pretendard Regular"),url(/fonts/Pretendard-Regular.subset.woff2) format("woff2")}
+@font-face{font-family:"Pretendard";font-weight:600;font-display:swap;src:local("Pretendard SemiBold"),url(/fonts/Pretendard-SemiBold.subset.woff2) format("woff2")}
+@font-face{font-family:"Pretendard";font-weight:700;font-display:swap;src:local("Pretendard Bold"),url(/fonts/Pretendard-Bold.subset.woff2) format("woff2")}
+@font-face{font-family:"Noto Serif KR";font-weight:700;font-display:swap;src:local("Noto Serif KR Bold"),url(/fonts/NotoSerifKR-Bold.subset.woff2) format("woff2")}
 :root{--bg:#fbf8f6;--surface:#fff;--ink:#18233a;--ink-2:#4a5468;--muted:#7a8293;--line:#e6e0dc;--grid:#efeae6;
   --accent:#c94f7c;--s1:#2f5bb0;--s2:#c94f7c;--tag:#f7e6ec;--tag-ink:#8a2f52;--warn-bg:#fff4e0;--warn-ink:#7a4a00;--up-bg:#e8eefa}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1420;--surface:#141a26;--ink:#eef1f7;--ink-2:#b8c0d0;
@@ -64,8 +71,10 @@ CSS = """
   --warn-bg:#3a2d10;--warn-ink:#f3d79a;--up-bg:#1b2740}}
 :root[data-theme="dark"]{--bg:#0f1420;--surface:#141a26;--ink:#eef1f7;--ink-2:#b8c0d0;--muted:#8a93a6;--line:#2a3245;--grid:#222a3a;
   --accent:#e0608f;--s1:#5d8ae0;--s2:#e0608f;--tag:#3a1f2c;--tag-ink:#f2b3c9;--warn-bg:#3a2d10;--warn-ink:#f3d79a;--up-bg:#1b2740}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.6}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,.top .brand,.kpi .v{font-weight:700}
 a{color:var(--s1)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
 .top b{font-family:"Noto Serif KR","Batang",serif;font-size:18px}.top .k{color:var(--accent);font-size:12px;letter-spacing:.15em;font-weight:700;margin-right:8px}
@@ -134,6 +143,18 @@ PHONE_CSS = """
 .btn.danger,.linkbtn.danger{background:transparent;color:#b42318;border:1px solid #e9a8a1;border-radius:8px;padding:3px 9px;text-decoration:none;font-size:12.5px}
 .btn.soft{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .scrollhint{position:relative}
+#mini{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--navy-soft);font-size:14.5px}
+#mini b{font-variant-numeric:tabular-nums}#mini .linkbtn{margin-left:auto;color:var(--ink-2)}
+.my{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.my .card{padding:18px 20px}.my h3{font-family:"Noto Serif KR","Batang",serif;font-size:22px;margin:0}.my h3 small{font-family:"Pretendard",sans-serif;font-size:13px;color:var(--muted);font-weight:400;margin-left:8px}
+.my dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 14px;font-size:14px}.my dt{color:var(--muted)}.my dd{margin:0;font-weight:600}
+.my dd.warn{color:var(--warn)}.my .go{display:flex;gap:6px;flex-wrap:wrap}
+a.btn.pri{background:var(--ink);color:var(--bg)}
+.btn,.classlist a,.tabbar button,.hm .nm{transition:background .12s,box-shadow .12s,border-color .12s}
+.classlist a:hover,.my .card:hover{border-color:var(--ink-2);box-shadow:0 2px 10px rgba(20,25,50,.07)}
+a.btn:hover{border-color:var(--ink-2)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.login{max-width:420px;margin:6vh auto 0}.login h1{font-size:34px}.login .card{padding:22px}
 @media (max-width:640px){
   .top{gap:8px;padding:8px 14px}.me span{display:none}.nav a{padding:5px 7px;font-size:13px}
   .wrap{padding-top:14px}
@@ -145,6 +166,8 @@ PHONE_CSS = """
     background:linear-gradient(to left,rgba(0,0,0,.06),transparent 18px) right/18px 100% no-repeat,var(--surface)}
   .hm .nm{position:sticky;left:0;background:var(--surface);z-index:1}
   .tabbar button,.univbar button{padding:7px 10px;font-size:13.5px}
+  .tabbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:24px}.tabbar::-webkit-scrollbar{display:none}.tabbar button{white-space:nowrap;flex:none}
+  .classlist a{min-width:0;flex:1 1 130px}
   h1{font-size:28px}
 }
 """
@@ -166,7 +189,7 @@ def page(title, body, crumb="", user=None):
               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
               "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{PHONE_CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
@@ -200,13 +223,17 @@ def grade_chart(title, labels, groups, values, medians, sub=""):
             pen = True
         dash_attr = 'stroke-dasharray="4 4"' if dash else ""
         return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2" {dash_attr}/>' if d else ""
-    s.append(path(medians, "var(--s2)", True))
+    s.append(path(medians, "var(--muted)", True))
     s.append(path(values, "var(--s1)", False))
     for i, v in enumerate(values):
         if v is None:
             s.append(f'<text x="{X(i)}" y="{T - 8}" text-anchor="middle" style="fill:var(--accent);font-weight:700">결시</text>')
             continue
-        s.append(f'<circle cx="{X(i)}" cy="{Y(v)}" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>{E(labels[i])}: {v}등급</title></circle>')
+        med = medians[i] if i < len(medians) else None
+        up = Y(v) - 9 if med is None or v <= med or Y(v) + 16 > H - B else Y(v) + 16      # 가운데값 줄과 겹치지 않는 쪽에 적는다
+        s.append(f'<circle cx="{X(i)}" cy="{Y(v)}" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>{E(labels[i])}: {v}등급'
+                 + (f' · 학년 가운데 {med:g}등급' if med is not None else '') + '</title></circle>'
+                 f'<text x="{X(i)}" y="{up:.1f}" text-anchor="middle" style="fill:var(--ink);font-weight:700;font-size:10.5px">{v:g}</text>')
     s.append("</svg>")
     return f'<div class="card"><b>{E(title)}</b><div class="sub" style="margin:0">{E(sub)}</div>{"".join(s)}</div>'
 
@@ -363,7 +390,8 @@ def naesin_html(con, uid, mock_exams):
             "나이스 값과 다를 수 있습니다. 그 학기의 학생부를 올리면 학생부 값으로 바뀝니다. "
             "'리로스쿨 예상등급'은 리로스쿨 자료에 적힌 등급입니다. "
             "지필 점수 밑의 등급·석차와 Z점수((점수 − 과목평균) ÷ 표준편차)는 저장된 수강자 점수로 이 프로그램이 계산합니다. 수행평가를 뺀 위치라 학기말 등급과 다를 수 있습니다.</p>")
-    return note + f"<div class='grid'>{cards}{side}</div>"
+    sparks = visuals.naesin_sparks(overview.naesin_table(sems))
+    return (sparks + "<h3>학기별 성적표</h3>" + note + f"<div class='grid'>{cards}{side}</div>")
 
 
 def followups_html(con, members):
@@ -540,13 +568,33 @@ def view_home(con, user):
         who = "모든 선생님이 전교생을 볼 수 있습니다"
     else:
         who = "선생님이 맡은 학년의 학생을 볼 수 있습니다(지난해 맡았던 학년의 학생 포함)"
-    body = (f"<h1>반 고르기</h1><p class='sub'>{who}. 누가 어느 학생을 열었는지는 기록됩니다. "
-            "반을 누르면 그 반 학생들의 최근 모의고사 등급과 눈에 띄는 점이 나옵니다.</p>")
-    my_tiles = [tile(*r) for r in rows if is_mine(r[0], r[1], r[2])]
-    if my_tiles:
-        body += f"<h2>내가 맡은 반</h2><div class='classlist'>{''.join(my_tiles)}</div>"
-    for y, links in by_year.items():
-        body += f"<h2>{y}학년도</h2><div class='classlist'>{''.join(links)}</div>"
+    body = (f"<h1>성적 상담실</h1><p class='sub'>{who}. 누가 어느 학생을 열었는지는 기록됩니다.</p>")
+    this_year = max(r[0] for r in rows)
+    mine_rows = [r for r in rows if is_mine(r[0], r[1], r[2]) and r[0] == this_year]
+    if mine_rows:
+        cards = ""
+        for y, g, c, n in mine_rows[:8]:
+            members = insights.class_members(con, y, g, c)
+            exs = [e for e in insights.exams(con) if e["year"] == y and e["grade"] == g]
+            seen = [m["uid"] for m in members if accounts.can_see_counsels(con, user, m["uid"])]
+            rows_ = [("최근 모의고사", exs[-1]["label"] if exs else "아직 없음", "")]
+            if seen:
+                due = records.due_followups(con, seen, within_days=3)
+                marks = ",".join("?" * len(seen))
+                done = con.execute(f"SELECT COUNT(*) FROM surveys WHERE school_year=? AND uid IN ({marks})", (y, *seen)).fetchone()[0]
+                rows_.append(("상담 확인일", f"{len(due)}명이 3일 안이거나 지남" if due else "다가온 것 없음", "warn" if due else ""))
+                rows_.append(("학생 조사", f"{done}명 저장 · {len(seen) - done}명 남음" if done < len(seen) else f"{done}명 모두 저장", ""))
+            q = f"y={y}&g={g}&c={c}"
+            cards += (f"<div class='card'><h3>{g}학년 {c}반<small>{n}명</small></h3><dl>"
+                      + "".join(f"<dt>{E(k)}</dt><dd class='{cl}'>{E(v)}</dd>" for k, v, cl in rows_)
+                      + f"</dl><div class='go'><a class='btn pri' href='/class?{q}'>반 성적 지도</a><a class='btn' href='/stats?{q}'>반 통계</a>"
+                      + (f"<a class='btn' href='/survey?{q}'>학생 조사</a>" if seen else "") + "</div></div>")
+        body += f"<h2>내가 맡은 반</h2><div class='my'>{cards}</div>"
+    shown = {(r[0], r[1], r[2]) for r in mine_rows}
+    for y in by_year:
+        links = [tile(*r) for r in rows if r[0] == y and (r[0], r[1], r[2]) not in shown]
+        if links:
+            body += f"<h2>{y}학년도{' · 다른 반' if shown and y == this_year else ''}</h2><div class='classlist'>{''.join(links)}</div>"
     return page("성적 상담실", body, user=user)
 
 
@@ -564,11 +612,22 @@ def view_class(con, y, g, c, user, sort=None):
         prev = [e for e in insights.exams(con) if e["year"] == y - 1 and e["grade"] == g - 1]
         if prev:
             last_label = f"{prev[-1]['label']} (작년 {g - 1}학년 · 올해 첫 시험 전)"
-    body = class_view.render(y, g, c, rows, sort, bool(can_counsel), last_label)
+    body = (f"<div class='pn' style='float:right'><a class='btn pri' href='/stats?y={y}&g={g}&c={c}'>반 통계</a>"
+            + (f"<a class='btn' href='/survey?y={y}&g={g}&c={c}'>학생 조사</a>" if can_counsel else "") + "</div>"
+            + class_view.render(y, g, c, rows, sort, bool(can_counsel), last_label))
     if can_counsel:
-        body = f"<div class='pn' style='float:right'><a class='btn' href='/survey?y={y}&g={g}&c={c}'>학생 조사</a></div>" + body
         body += followups_html(con, [r["m"] for r in rows if r["m"]["uid"] in can_counsel])
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
+
+
+@one_at_a_time
+def view_stats(con, y, g, c, user):
+    if not accounts.can_view_class(user, y, g, c):
+        return None
+    base = f"y={y}&g={g}&c={c}"
+    d = stats.build(con, y, g, c, survey_members(con, user, y, g, c))
+    return page(f"{g}학년 {c}반 통계", stats.render(d, base),
+                crumb=f"<a href='/'>반 고르기</a> › <a href='/class?{base}'>{y}학년도 {g}학년 {c}반</a> › 통계", user=user)
 
 
 def survey_members(con, user, y, g, c):
@@ -594,9 +653,15 @@ def tabs_html(tabs, open_="prep"):
                     for k, _, body in tabs)
     script = """<script>(function(){const bs=[...document.querySelectorAll('.tabbar button')];
 function go(k,scroll){if(!document.getElementById(k))return;bs.forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===k));
-document.querySelectorAll('.tabpane').forEach(p=>p.hidden=p.id!==k);if(scroll)document.querySelector('.tabbar').scrollIntoView({block:'start'});}
+document.querySelectorAll('.tabpane').forEach(p=>p.hidden=p.id!==k);hero(k);
+const on=bs.find(b=>b.dataset.tab===k);if(on&&on.scrollIntoView&&on.parentNode.scrollWidth>on.parentNode.clientWidth)on.parentNode.scrollLeft=on.offsetLeft-40;
+if(scroll)document.querySelector('.tabbar').scrollIntoView({block:'start'});}
+const H=document.getElementById('hero'),M=document.getElementById('mini');let keep=false;
+function hero(k){if(!H||!M)return;const small=k!=='sum'&&!keep;H.hidden=small;M.hidden=!small;}
+if(M)M.querySelector('button').addEventListener('click',()=>{keep=true;H.hidden=false;M.hidden=true;});
+window.addEventListener('hashchange',()=>go(location.hash.slice(1),false));
 bs.forEach(b=>b.addEventListener('click',()=>{go(b.dataset.tab,false);history.replaceState(null,'','#'+b.dataset.tab);}));
-if(location.hash)go(location.hash.slice(1),true);})();</script>"""
+if(location.hash)go(location.hash.slice(1),true);else{const o=bs.find(b=>b.getAttribute('aria-selected')==='true');if(o)hero(o.dataset.tab);}})();</script>"""
     return (f"<div class='tabbar' role='tablist' aria-label='자세한 자료'>{bar}</div>{panes}{script}")
 
 
@@ -723,7 +788,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     body = (f"<div style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><h1>{E(pf['name'])}</h1>"
             f"<div class='pn'>{pn}<a class='btn' href='/brief?uid={quote(uid)}'>상담 한 장</a><a class='btn' href='/letter?uid={quote(uid)}'>가정 통신문</a></div></div><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
             f"고유번호 {E(pf['uid'])} · 학번 이력 {E(hist)}</p>"
-            f"{overview_html.verdict(ov)}{overview_html.kpis(ov)}{overview_html.top3(fs)}"
+            f"<div id='hero'>{overview_html.verdict(ov)}{overview_html.kpis(ov)}{overview_html.top3(fs)}</div>{overview_html.mini(ov)}"
             + tabs_html([
                 ("sum", "성적 한눈에", overview_html.body(ov)),
                 ("prep", "상담 준비",
@@ -740,7 +805,8 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  "<b>세부영역</b>: 최근 3회 전국 평균과 비교(주황 = 배점의 15% 이상 낮음, 초록 = 15% 이상 높음).</p>"
                  f"<div class='grid'>{diag_html or '<div class=placeholder>문항 자료 없음</div>'}</div>"),
                 ("mock", "모의고사",
-                 "<p class='sub'>위쪽이 1등급입니다. 실선 = 이 학생, 점선 = 같은 학년 중앙값. 영어·한국사는 절대평가, 나머지는 상대평가입니다.</p>"
+                 "<p class='sub'>위쪽이 1등급입니다. 점 위의 숫자가 이 학생의 등급입니다. 영어·한국사는 절대평가, 나머지는 상대평가입니다.</p>"
+                 "<div class='legend' style='margin-bottom:10px'><span><i style='color:var(--s1)'></i>이 학생</span><span><i style='color:var(--muted);border-top-style:dashed'></i>같은 학년 가운데 학생</span></div>"
                  f"<div class='grid'>{charts}</div>"
                  f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
                 ("naesin", "내신 상세", naesin_html(con, uid, ex)),
@@ -1142,14 +1208,15 @@ def view_login(msg="", demo=False, next_="", carry=None):
         hint += ("<div class='notice'><b>연습용 계정</b> (비밀번호는 모두 <code>" + DEMO_PW + "</code>)<br>"
                 + "<br>".join(f"<code>{lg}</code> {E(nm)}" for lg, nm, _, _ in DEMO_USERS)
                 + "<br>선생님은 맡은 학년의 학생만 보고(관리자는 전교생), 상담 기록과 의견 쓰기는 맡은 일에 따라 다릅니다.</div>")
-    body = (f"<h1>로그인</h1><p class='sub'>선생님 계정으로 들어갑니다. 누가 어느 학생 카드를 열었는지 기록됩니다.</p>"
+    body = (f"<div class='login'><p class='sub' style='letter-spacing:.14em;font-weight:700;color:var(--accent);margin:0'>성적 분석 · 상담</p>"
+            f"<h1>성적 상담실</h1><p class='sub'>선생님 계정으로 들어갑니다. 누가 어느 학생 카드를 열었는지 기록됩니다.</p>"
             + (f"<div class='notice'>{E(msg)}</div>" if msg else "") + hint
             + f"<div class='card' style='max-width:420px'><form method='post' action='/login' id='login'>"
             f"<input type='hidden' name='next' value='{E(next_)}'>"
             "<label>아이디<input type='text' name='login' autocomplete='username' required autofocus></label>"
             "<label>비밀번호<input type='password' name='password' autocomplete='current-password' required></label>"
             "<div style='margin-top:10px'><button class='btn' type='submit'>들어가기</button></div></form>"
-            "<p class='sub' style='margin-top:10px'>비밀번호를 잊었으면 관리자(정보부장)에게 임시 비밀번호를 받으세요.</p></div>")
+            "<p class='sub' style='margin-top:10px'>비밀번호를 잊었으면 관리자(정보부장)에게 임시 비밀번호를 받으세요.</p></div></div>")
     return page("로그인", body)
 
 
@@ -1206,7 +1273,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     # no-referrer로 두면 크롬이 저장 요청에 Origin: null을 붙여 같은 화면에서 보낸 요청인지 확인할 수 없다
     "Referrer-Policy": "same-origin",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; "
                                "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 }
 
@@ -1314,6 +1381,20 @@ def make_handler(db_path, sessions=None, demo=False):
                 if u.path == "/ping":            # 글을 쓰는 동안 로그인이 끝나지 않게 화면이 가끔 부른다
                     self._send("ok" if sessions.get(self._sid()) else "no")
                     return
+                if u.path.startswith("/fonts/"):  # 글꼴은 학생 정보가 아니라서 로그인 없이, 브라우저에 오래 둔다
+                    name = u.path[7:]
+                    if name not in FONTS or not (FONT_DIR / name).exists():
+                        self.send_error(404)
+                        return
+                    data = (FONT_DIR / name).read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "font/woff2")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 if u.path == "/login":
                     self._send(view_login(demo=demo, next_=q.get("next", "")))
                     return
@@ -1357,6 +1438,9 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user, q.get("sort"))
                     accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반")
+                elif u.path == "/stats":
+                    out = view_stats(con, int(q["y"]), int(q["g"]), int(q["c"]), user)
+                    accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반 통계")
                 elif u.path in ("/survey", "/survey/print", "/survey/xlsx"):
                     y, g, c = int(q["y"]), int(q["g"]), int(q["c"])
                     ms = survey_members(con, user, y, g, c)

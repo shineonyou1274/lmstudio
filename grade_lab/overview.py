@@ -170,6 +170,17 @@ def trend_words(vals, lower_is_better=True, step=0.3):
     return "꾸준함"
 
 
+def naesin_words(vals, step=0.3):
+    """내신 흐름. 지난 학기와 견준 변화가 크면 그것을 먼저 말한다(전체로는 비슷해도 지난 학기에 내려갔으면 '꾸준함'이 아니다)."""
+    v = [x for x in vals if x is not None]
+    if len(v) < 2:
+        return None
+    d = v[-2] - v[-1]
+    if len(v) > 2 and abs(d) >= step:
+        return "지난 학기보다 오름" if d > 0 else "지난 학기보다 내려감"
+    return trend_words(v, step=step)
+
+
 def _pos(con, uid, table, cache):
     p = position(con, uid, cache)
     if p and p["n"] >= MIN_COHORT:
@@ -192,7 +203,9 @@ def build(con, uid, exams_=None, cache=None):
         "first_mock": next((m for m in mocks if m["avg"] is not None), None),
         "pos": _pos(con, uid, table, cache), "mock_pos": mock_position(con, uid, last_mock["exam_id"]) if last_mock else None,
         "rows": rows, "good": good, "weak": weak,
-        "naesin_trend": trend_words([t["avg"] for t in finals]),
+        "naesin_trend": naesin_words([t["avg"] for t in finals]),
         # 모의는 회차마다 흔들림이 커서 0.5등급 넘게 움직여야 '오르는 중/내려가는 중'으로 본다
         "mock_trend": trend_words([m["avg"] for m in mocks][-4:], step=0.5) if len(mocks) >= 2 else None,
+        # 흐름을 말할 때 견주는 회차(최근 4회의 첫 회차). 맨 위 숫자의 ▲▼도 같은 회차와 견주어 말과 숫자가 어긋나지 않게 한다
+        "ref_mock": next((m for m in mocks[-4:] if m["avg"] is not None), None),
     }

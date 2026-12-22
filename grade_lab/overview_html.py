@@ -79,13 +79,15 @@ def fmt(g, d=2):
     return f"{g:.0f}" if abs(g - round(g)) < 1e-9 else f"{g:.{d}f}"
 
 
-def _delta(prev, cur, d=2):
+def _delta(prev, cur, d=2, label="", big=0.3):
+    """지난 값과 견준 변화. big보다 작은 변화는 회색으로 적는다(위쪽 한 줄 평의 '꾸준함'과 같은 잣대)."""
     if prev is None or cur is None:
         return ""
     x = prev - cur
     if abs(x) < 0.1:          # 0.1등급보다 작은 차이는 변화로 보지 않는다
-        return "<span class='c'>비슷함</span>"
-    return f"<span class='{'up' if x > 0 else 'down'}'>{'▲' if x > 0 else '▼'} {abs(x):.{d}f}</span>"
+        return f"<span class='c'>{E(label)} {prev:.{d}f}과 비슷</span>" if label else "<span class='c'>비슷함</span>"
+    cls = ("up" if x > 0 else "down") if abs(x) >= big - 1e-9 else "c"
+    return f"<span class='{cls}'>{'▲' if x > 0 else '▼'} {abs(x):.{d}f}</span>" + (f" <span class='c'>{E(label)} {prev:.{d}f}에서</span>" if label else "")
 
 
 def verdict(o):
@@ -109,34 +111,61 @@ def verdict(o):
     return "<div class='verdict'>" + " · ".join(parts) + "</div>"
 
 
-def kpis(o, ranks=True):
-    ls, ps, lm, fm = o["last_sem"], o["prev_sem"], o["last_mock"], o["first_mock"]
+def kpis(o, ranks=True, parent=False):
+    ls, ps, lm, fm = o["last_sem"], o["prev_sem"], o["last_mock"], o.get("ref_mock") or o["first_mock"]
     cards = []
     n_sems = sum(1 for t in o["table"] if t["avg"] is not None)
     cards.append(("n", "내신 전체 평균", fmt(o["overall"]), "등급",
                   f"학기말 {n_sems}개 학기 · 학점 반영 · {o.get('scale', 5)}등급제" if o["overall"] is not None else "학기말 성적이 아직 없습니다"))
     cards.append(("n", f"최근 학기 내신 · {ls['label']}" if ls else "최근 학기 내신", fmt(ls["avg"]) if ls else "—", "등급",
-                  ((_delta(ps["avg"], ls["avg"]) + f" <span class='c'>{ps['label']} {ps['avg']:.2f}에서</span>") if ps else "첫 학기말 성적") if ls else ""))
+                  (_delta(ps["avg"], ls["avg"], 2, ps["label"]) if ps else "첫 학기말 성적") if ls else ""))
     cards.append(("m", f"모의 평균 등급 · {lm['label']}" if lm else "모의 평균 등급", f"{lm['avg']:.1f}" if lm else "—", "등급",
-                  ("국·수·영·탐구 평균(9등급) · " + (_delta(fm["avg"], lm["avg"], 1) + f" <span class='c'>{fm['label']} {fm['avg']:.1f}에서</span>"
-                                               if fm and fm is not lm else "")) if lm else "모의고사 자료가 없습니다"))
+                  ("국·수·영·탐구 평균(9등급)" + (" · " + _delta(fm["avg"], lm["avg"], 1, fm["label"], 0.5)
+                                         if fm and fm is not lm else "")) if lm else "모의고사 자료가 없습니다"))
     mp = o["mock_pos"]
     cards.append(("m", "모의 백분위 · 국·수·탐 평균", f"{lm['pct']:.0f}" if lm and lm["pct"] is not None else "—", "",
                   f"전국 상위 {100 - lm['pct']:.0f}% 정도" + (f" · 같은 회차 저장된 {mp['n']}명 중 {mp['rank']}번째" if mp and ranks else "")
                   if lm and lm["pct"] is not None else ""))
     return "<div class='kpis'>" + "".join(
         f"<div class='kpi {k}'><div class='t'>{E(t)}</div><div class='v'>{v}<small>{u}</small></div><div class='c'>{c}</div></div>"
-        for k, t, v, u, c in cards) + "</div>" + source_line(o)
+        for k, t, v, u, c in cards) + "</div>" + (parent_source(o) if parent else source_line(o))
+
+
+def mini(o):
+    """다른 탭을 볼 때 위쪽 요약을 대신하는 한 줄(요약이 화면 절반을 차지하지 않게)."""
+    parts = []
+    if o["pos"]:
+        parts.append(f"학년 <b>{o['pos']['band']}</b>")
+    if o["overall"] is not None:
+        parts.append(f"내신 전체 <b>{fmt(o['overall'])}</b>")
+    if o["last_mock"]:
+        parts.append(f"모의 {E(o['last_mock']['label'])} <b>{o['last_mock']['avg']:.1f}</b>")
+        if o["last_mock"]["pct"] is not None:
+            parts.append(f"백분위 <b>{o['last_mock']['pct']:.0f}</b>")
+    if not parts:
+        return "<div id='mini' hidden><button type='button' hidden></button></div>"
+    return ("<div id='mini' hidden>" + "".join(f"<span>{x}</span>" for x in parts)
+            + "<button type='button' class='linkbtn'>요약 펴기</button></div>")
+
+
+def parent_source(o):
+    """가정 통신문용: 선생님끼리 쓰는 말(일람표 계산 등) 대신 달라질 수 있다는 것만 알린다."""
+    if all(x.get("source") in ("확정(학생부)", "아직 없음", None) for x in o["table"]):
+        return ""
+    return "<p class='sub src' style='margin:8px 0 0'>학교생활기록부가 확정되기 전의 학기 성적이 들어 있어, 확정되면 조금 달라질 수 있습니다.</p>"
 
 
 def source_line(o):
     """내신 평균이 무엇으로 계산한 값인지. 예상등급이 섞이면 화면과 인쇄물 모두에서 바로 보이게 한다."""
-    t = [x for x in o["table"] if x.get("source")]
+    t = [x for x in o["table"] if x.get("source") and x["source"] != "아직 없음"]
     if not t:
         return ""
-    by = " · ".join(f"{x['label']} {x['source']}" for x in t)
-    warn = "<b>예상등급이 들어 있어 학생부가 확정되면 달라질 수 있습니다.</b> " if any(x["source"] == "예상" for x in t) else ""
-    return f"<p class='sub' style='margin:8px 0 0'>{warn}내신 자료: {E(by)}</p>"
+    by = {}
+    for x in t:
+        by.setdefault(x["source"], []).append(x["label"])
+    text = " · ".join(f"{k}({', '.join(v)})" for k, v in by.items())
+    warn = "<b>예상등급이 들어 있어 학생부가 확정되면 달라질 수 있습니다.</b> " if "예상" in by else ""
+    return f"<p class='sub src' style='margin:8px 0 0'>{warn}내신 자료: {E(text)}</p>"
 
 
 def line_chart(title, sub, labels, vals, lo, hi, kind, groups=None, missing="없음", W=420, H=210):

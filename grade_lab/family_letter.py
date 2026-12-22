@@ -113,7 +113,8 @@ def render(con, pf, o, fs, dg, user):
     deeps = [s["area"] for s in dg["subjects"] if s["profile"].get("pattern") == "hard_block"]
     # 한 줄 요약(학부모용): 순위 낱말 없이 흐름과 강점 중심
     def trend(t):
-        return {"오르는 중": "오르는 중입니다", "내려가는 중": "조금 내려가는 중입니다", "꾸준함": "꾸준합니다"}.get(t, "")
+        return {"오르는 중": "오르는 중입니다", "내려가는 중": "조금 내려가는 중입니다", "꾸준함": "꾸준합니다",
+                "지난 학기보다 오름": "지난 학기보다 올랐습니다", "지난 학기보다 내려감": "지난 학기보다 조금 내려갔습니다"}.get(t, "")
 
     lead = []
     if o["overall"] is not None:
@@ -163,7 +164,7 @@ def render(con, pf, o, fs, dg, user):
         f"<div class='who'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번<br>{date.today():%Y년 %m월 %d일}"
         + (f"<br>담임 {E(teacher)}" if teacher else "") + "</div></div>"
         f"<p class='lead'>{E(lead_txt)}</p>"
-        + f"<div class='psec' data-opt='kpi'>{overview_html.kpis(o, ranks=False)}</div>"
+        + f"<div class='psec' data-opt='kpi'>{overview_html.kpis(o, ranks=False, parent=True)}</div>"
         + pos
         + "<div class='two'>"
         + f"<div class='psec' data-opt='nchart'>{n_chart}</div><div class='psec' data-opt='mchart'>{m_chart}</div></div>"

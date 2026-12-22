@@ -12,10 +12,24 @@ from __future__ import annotations
 import html
 import statistics
 
+AREAS = ("국어", "수학", "영어", "한국사", "사회", "과학")
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 
 CSS = """
 .vz text{font-size:12px}
+.pos{margin-top:2px}.posr{display:grid;grid-template-columns:86px minmax(0,1fr) 82px;column-gap:14px;align-items:center;padding:7px 0}
+.posr>b{font-size:14px}.posr .v{text-align:right;font-variant-numeric:tabular-nums}.posr small{grid-column:2/-1;color:var(--muted);font-size:12.5px;margin-top:3px}
+.posr .trk{height:10px;border-radius:5px;background:var(--sunk);position:relative}
+.posr .trk i{position:absolute;inset:0 auto 0 0;border-radius:5px;opacity:.35}
+.posr .trk u{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid var(--surface);box-sizing:border-box}
+.posr.ax{padding:0 0 2px}.posr .ticks{position:relative;height:16px;font-size:11.5px;color:var(--muted)}
+.posr .ticks i{position:absolute;font-style:normal;transform:translateX(-50%);white-space:nowrap}
+.posr .ticks i:first-child{transform:none}.posr .ticks i:last-child{transform:translateX(-100%)}
+@media (max-width:640px){.posr{grid-template-columns:74px minmax(0,1fr) 70px;column-gap:8px}.posr>b{font-size:13px}}
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px;margin:0 0 14px}
+.sp .card{padding:12px 14px}.sp .hd{display:flex;justify-content:space-between;align-items:baseline}.sp .hd b{font-size:14px}
+.sp .hd span{font-family:"Noto Serif KR","Batang",serif;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sp svg text{font-size:10.5px}.sp .cap{font-size:11.5px;color:var(--muted);margin-top:2px}
 .vz .strong{fill:var(--ink);font-weight:700}
 .vz a:hover circle,.vz a:focus circle{stroke:var(--ink);stroke-width:2.5}
 .goal input[type=range]{width:100%;accent-color:var(--rose)}
@@ -45,35 +59,24 @@ CSS = """
 # ---------- 학년 안 위치 ----------
 
 def position(o, min_n=30):
-    """상위 몇 %인지. 왼쪽이 하위, 오른쪽이 상위. 기준 집단을 줄마다 밝힌다."""
+    """상위 몇 %인지. 왼쪽이 하위, 오른쪽이 상위. 기준 집단을 줄마다 밝힌다. 글자 크기가 화면 너비와 함께 줄지 않도록 그림(svg)이 아니라 글과 막대로 만든다."""
     rows = []
     p, mp, lm = o["pos"], o["mock_pos"], o["last_mock"]
     if p:
         rows.append(("내신", "var(--rose)", p["top"], "부산 고2 분포로 추정" if p.get("estimated") else f"우리 학교 {p['n']}명 안에서"))
     if mp and mp["n"] >= min_n:
-        rows.append(("모의", "var(--navy)", mp["top"], f"{lm['label']} 저장된 {mp['n']}명 안에서"))
+        rows.append(("모의 · 교내", "var(--navy)", mp["top"], f"{lm['label']} 저장된 {mp['n']}명 안에서"))
     if lm and lm["pct"] is not None:
-        rows.append(("모의(전국)", "var(--navy)", 100 - lm["pct"], f"{lm['label']} 국·수·탐 백분위 평균"))
+        rows.append(("모의 · 전국", "var(--navy)", 100 - lm["pct"], f"{lm['label']} 국·수·탐 백분위 평균"))
     if not rows:
         return ""
-    W, L, R, rh, T = 720, 84, 66, 46, 22
-    X = lambda top: L + (W - L - R) * (100 - top) / 100  # noqa: E731
-    H = T + rh * len(rows) + 4
-    s = f"<svg class='vz' viewBox='0 0 {W} {H}' role='img' aria-label='학년 안 위치'>"
-    ends = {100: '맨 아래', 50: '가운데', 0: '맨 위'}
-    for t in (100, 75, 50, 25, 0):
-        s += (f"<line x1='{X(t):.0f}' x2='{X(t):.0f}' y1='{T - 4}' y2='{H - 4}' stroke='var(--grid)'/>"
-              f"<text x='{X(t):.0f}' y='12' text-anchor='middle'>{ends.get(t) or f'상위 {t}%'}</text>")
-    for i, (name, color, top, note) in enumerate(rows):
-        y = T + rh * i + 12
-        s += (f"<text class='strong' x='0' y='{y + 4}'>{E(name)}</text>"
-              f"<rect x='{X(100):.1f}' y='{y - 4}' width='{X(0) - X(100):.1f}' height='8' rx='4' fill='var(--sunk)'/>"
-              f"<rect x='{X(100):.1f}' y='{y - 4}' width='{max(0, X(top) - X(100)):.1f}' height='8' rx='4' fill='{color}' opacity='.35'/>"
-              f"<circle cx='{X(top):.1f}' cy='{y}' r='7' fill='{color}' stroke='var(--surface)' stroke-width='2'><title>{E(name)} 상위 {top:.0f}%</title></circle>"
-              f"<text class='strong' x='{W}' y='{y + 4}' text-anchor='end'>상위 {top:.0f}%</text>"
-              f"<text x='{L}' y='{y + 20}'>상위 {top:.0f}% · {E(note)}</text>")
-    return (f"<div class='card'><b>지금 위치</b><p class='sub' style='margin:2px 0 8px'>오른쪽으로 갈수록 앞선 위치입니다. "
-            f"줄마다 비교한 집단이 다릅니다.</p><div style='overflow-x:auto'><div style='min-width:430px'>{s}</svg></div></div></div>")
+    h = ("<div class='posr ax'><span></span><div class='ticks'><i style='left:0'>맨 아래</i><i style='left:50%'>가운데</i><i style='left:100%'>맨 위</i></div><span></span></div>")
+    for name, color, top, note in rows:
+        x = max(0, min(100, 100 - top))
+        h += (f"<div class='posr'><b>{E(name)}</b><div class='trk' title='{E(name)} 상위 {top:.0f}%'><i style='width:{x:.1f}%;background:{color}'></i>"
+              f"<u style='left:{x:.1f}%;background:{color}'></u></div><b class='v'>상위 {top:.0f}%</b><small>{E(note)}</small></div>")
+    return (f"<div class='card'><b>지금 위치</b><p class='sub' style='margin:2px 0 4px'>오른쪽으로 갈수록 앞선 위치입니다. "
+            f"줄마다 견준 집단이 다릅니다.</p><div class='pos'>{h}</div></div>")
 
 
 # ---------- 교과 균형 ----------
@@ -286,7 +289,7 @@ def class_map(rows):
     pts = [(r["naesin_all"], r["mock_now"], r["m"]) for r in rows if r.get("naesin_all") is not None and r["mock_now"] is not None]
     if len(pts) < 5:
         return ""
-    W, H, L, R, T, B = 720, 400, 40, 16, 26, 40
+    W, H, L, R, T, B = 560, 400, 34, 14, 26, 40
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     x0, x1 = max(1, min(xs) - .3), min(5, max(xs) + .3)
     y0, y1 = max(1, min(ys) - .5), min(9, max(ys) + .5)
@@ -300,8 +303,8 @@ def class_map(rows):
     for v in range(1, 10):
         if y0 <= v <= y1:
             s += f"<line x1='{L}' x2='{W - R}' y1='{Y(v):.1f}' y2='{Y(v):.1f}' stroke='var(--grid)'/><text x='{L - 8}' y='{Y(v) + 4:.1f}' text-anchor='end'>{v}</text>"
-    s += (f"<line x1='{X(mx):.1f}' x2='{X(mx):.1f}' y1='{T}' y2='{H - B}' stroke='var(--rose)' stroke-dasharray='5 4'/>"
-          f"<line x1='{L}' x2='{W - R}' y1='{Y(my):.1f}' y2='{Y(my):.1f}' stroke='var(--navy)' stroke-dasharray='5 4'/>"
+    s += (f"<line x1='{X(mx):.1f}' x2='{X(mx):.1f}' y1='{T}' y2='{H - B}' stroke='var(--muted)' stroke-dasharray='5 4'/>"
+          f"<line x1='{L}' x2='{W - R}' y1='{Y(my):.1f}' y2='{Y(my):.1f}' stroke='var(--muted)' stroke-dasharray='5 4'/>"
           f"<text x='{L + 6}' y='{T - 10}'>모의가 더 좋은 편</text><text x='{W - R}' y='{T - 10}' text-anchor='end'>둘 다 좋은 편</text>"
           f"<text x='{L + 6}' y='{H - B - 8}'>둘 다 낮은 편</text><text x='{W - R - 4}' y='{H - B - 8}' text-anchor='end'>내신이 더 좋은 편</text>"
           f"<text x='{(L + W - R) / 2}' y='{H - 4}' text-anchor='middle'>내신 전체 평균(5등급) · 오른쪽이 좋음</text>")
@@ -326,10 +329,46 @@ def class_map(rows):
               f"<title>{m['number']}. {E(m['name'])} · 내신 {a:.2f} · 모의 {b:.1f}</title></a>")
     skipped = len(rows) - len(pts)
     return ("<div class='card' style='margin-top:14px'><b style='font-size:17px'>내신과 모의, 어느 쪽이 앞서나</b>"
-            "<p class='sub' style='margin:2px 0 8px'>동그라미 속 숫자는 번호입니다. 점선은 우리 반 가운데값입니다(로즈 내신, 네이비 모의). "
-            "휴대전화에서는 옆으로 밀어 보세요. 수시·정시 가운데 무엇을 먼저 이야기할지 고를 때 참고하세요. 유불리를 정해 주는 그림은 아닙니다."
+            "<p class='sub' style='margin:2px 0 8px'>동그라미 속 숫자는 번호입니다. 점선은 우리 반 가운데값입니다. "
+            "수시·정시 가운데 무엇을 먼저 이야기할지 고를 때 참고하세요. 유불리를 정해 주는 그림은 아닙니다."
             + (f" 내신이나 모의가 없는 {skipped}명은 빠졌습니다." if skipped else "")
-            + f"</p><div style='overflow-x:auto'><div style='min-width:520px'>{s}</svg></div></div></div>")
+            + f"</p><div style='max-width:680px;margin:0 auto'>{s}</svg></div></div>")
+
+
+# ---------- 내신 교과별 흐름(작은 그림 여러 개) ----------
+
+def naesin_sparks(table):
+    """교과마다 학기별 석차등급의 흐름. 표를 읽기 전에 어느 교과가 움직였는지 먼저 보이게 한다."""
+    T = [t for t in table if t["avg"] is not None]
+    if not T:
+        return ""
+    scale = max(t["scale"] for t in T)
+    W, H, L, R, Tp, B = 150, 62, 6, 6, 8, 14
+    cards = ""
+    for a in ("전체",) + tuple(AREAS):
+        vals = [(t["avg"] if a == "전체" else t["areas"].get(a)) for t in T]
+        have = [(i, v) for i, v in enumerate(vals) if v is not None]
+        if not have:
+            continue
+        X = lambda i: L + (W - L - R) * (i + 0.5) / len(T)  # noqa: E731
+        Y = lambda v: Tp + (H - Tp - B) * (v - 1) / (scale - 1)  # noqa: E731
+        g = f"<svg viewBox='0 0 {W} {H}' role='img' aria-label='{E(a)} 내신 등급 흐름'>"
+        g += f"<line x1='{L}' x2='{W - R}' y1='{Y(1):.1f}' y2='{Y(1):.1f}' stroke='var(--grid)'/><line x1='{L}' x2='{W - R}' y1='{Y(scale):.1f}' y2='{Y(scale):.1f}' stroke='var(--grid)'/>"
+        if len(have) > 1:
+            g += "<path d='" + "".join(("L" if k else "M") + f"{X(i):.1f},{Y(v):.1f}" for k, (i, v) in enumerate(have)) + "' fill='none' stroke='var(--rose)' stroke-width='2' stroke-linejoin='round'/>"
+        for i, v in have:
+            last = i == have[-1][0]
+            g += (f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='{4.5 if last else 3.2}' fill='var(--rose)' stroke='var(--surface)' stroke-width='1.6'>"
+                  f"<title>{E(T[i]['label'])} {v:.2f}등급</title></circle>")
+        for i, t in enumerate(T):
+            g += f"<text x='{X(i):.1f}' y='{H - 2}' text-anchor='middle'>{t['school_grade']}-{t['semester']}</text>"
+        now, was = have[-1][1], have[-2][1] if len(have) > 1 else None
+        d = (was - now) if was is not None else 0
+        cap = ("첫 학기" if was is None else "지난 학기와 같음" if abs(d) < 0.05 else
+               f"<span class='{'up' if d > 0 else 'down'}'>{'▲' if d > 0 else '▼'} {abs(d):.2f}</span> 지난 학기보다")
+        cards += (f"<div class='card'><div class='hd'><b>{E(a)}</b><span>{now:.2f}</span></div>{g}</svg><div class='cap'>{cap}</div></div>")
+    return ("<h3>교과별 흐름</h3><p class='sub'>학기말 석차등급(" + str(scale) + "등급제, 학점 반영)입니다. 위쪽이 1등급이고, 큰 숫자는 가장 최근 학기입니다. 가로축은 학년-학기입니다.</p>"
+            f"<div class='sp'>{cards}</div>")
 
 
 # ---------- 선배 지원 점 그림 ----------

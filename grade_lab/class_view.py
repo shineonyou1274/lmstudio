@@ -32,8 +32,9 @@ CSS = """
 .hm a.row:hover .nm{background:var(--sunk)}
 .hm .cl{height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;position:relative;
   font-variant-numeric:tabular-nums}
-.hm .cl i{position:absolute;right:3px;top:1px;font-style:normal;font-size:9px;font-weight:700}
+.hm .cl i{position:absolute;right:3px;top:0;font-style:normal;font-size:10.5px;font-weight:700;line-height:1.2}
 .hm .cl.na{background:var(--sunk);color:var(--muted);font-weight:400}
+.hm .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-left:6px;vertical-align:1px}
 .chip{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
 .chip.slip{background:var(--warn-soft);color:var(--warn-ink)} .chip.deep{background:var(--sunk);color:var(--ink-2);border:1px solid var(--line)}
 .chip.calm{color:var(--muted)}
@@ -97,7 +98,7 @@ def collect(con, y, g, c, can_counsel):
                     near = need
         drops = [a for a, d in delta.items() if d is not None and d <= -2]
         fu = due.get(m["uid"])
-        prio = len(drops) * 3 + len(slips) + len(deeps) + (4 if fu else 0) + sum(1 for f in fs if f["tone"] == "down") * 0.3
+        prio = len(drops) * 3 + min(2, len(slips) + len(deeps)) + (4 if fu else 0) + sum(1 for f in fs if f["tone"] == "down") * 0.3
         mavg = [overview.mock_row(e)["avg"] for e in all_ex]
         out.append({"m": m, "last": last, "grades": grades, "delta": delta, "slips": slips, "deeps": deeps,
                     "naesin": finals[-1]["avg"] if finals else None, "naesin_label": finals[-1]["label"] if finals else None,
@@ -153,12 +154,13 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
         chip = (f"<span class='chip slip' title='쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목: {E('·'.join(r['slips']))}'>실수 {len(r['slips'])}과목</span>" if r["slips"] else
                 f"<span class='chip deep' title='어려운 문제에서 점수가 비슷한 학생들보다 막히는 과목: {E('·'.join(r['deeps']))}'>심화 {len(r['deeps'])}과목</span>" if r["deeps"]
                 else "<span class='chip calm'>—</span>")
-        flag = "<span class='chip slip' style='padding:1px 6px;margin-right:4px'>확인일</span>" if r["followup"] else ""
-        h += (f"<a class='row' href='/student?uid={E(m['uid'])}'><div class='nm'>{flag}{m['number']}. {E(m['name'])}</div>{cells}<div></div>"
+        flag = "<span class='dot' title='상담 확인일이 3일 안이거나 지났습니다'></span>" if r["followup"] else ""
+        h += (f"<a class='row' href='/student?uid={E(m['uid'])}'><div class='nm'>{m['number']}. {E(m['name'])}{flag}</div>{cells}<div></div>"
               f"{ncell}<div>{flow(r['mavg'])}</div><div>{chip}</div></a>")
     ramp = ("<div class='ramp'>모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 · 내신 1" + "".join(f"<span style='background:var(--r{k})'></span>" for k in range(1, 6))
-            + "5등급 · 색이 진할수록 좋은 등급 · ▲ 지난 시험보다 오름 · ▼ 2등급 이상 내림<br>"
+            + "5등급 · 색이 진할수록 좋은 등급 · ▲ 지난 시험보다 오름 · ▼ 2등급 이상 내림"
+            + (" · <span style='white-space:nowrap'><span class='dot' style='display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:4px'></span>상담 확인일</span>" if counsel_ok else "") + "<br>"
             "실수 n과목 = 쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목 수 · 심화 n과목 = 어려운 문제에서 막히는 과목 수</div>")
     top = [r for r in sorted(rows, key=lambda r: -r["prio"]) if r["prio"] > 0][:6]
     pr = ""
