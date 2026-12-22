@@ -126,7 +126,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(send(self.math), 403)
         self.assertEqual(send(self.hr), 303)
         _, html_, _ = self.get(self.hr, f"/student?uid={self.uid}")
-        self.assertEqual(len(re.findall(r"name='univ' value='[^']+' aria-label='[^']+' checked", html_)), 2)
+        self.assertEqual(len(set(re.findall(r"name='univ' value='[^']+' aria-label='[^']+' checked", html_))), 2)
         _, html_, _ = self.get(self.math, f"/student?uid={self.uid}")        # 교과 선생님은 보기만
         self.assertNotIn("name='univ'", html_)
         self.assertIn("★", html_)

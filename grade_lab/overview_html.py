@@ -126,7 +126,17 @@ def kpis(o, ranks=True):
                   if lm and lm["pct"] is not None else ""))
     return "<div class='kpis'>" + "".join(
         f"<div class='kpi {k}'><div class='t'>{E(t)}</div><div class='v'>{v}<small>{u}</small></div><div class='c'>{c}</div></div>"
-        for k, t, v, u, c in cards) + "</div>"
+        for k, t, v, u, c in cards) + "</div>" + source_line(o)
+
+
+def source_line(o):
+    """내신 평균이 무엇으로 계산한 값인지. 예상등급이 섞이면 화면과 인쇄물 모두에서 바로 보이게 한다."""
+    t = [x for x in o["table"] if x.get("source")]
+    if not t:
+        return ""
+    by = " · ".join(f"{x['label']} {x['source']}" for x in t)
+    warn = "<b>예상등급이 들어 있어 학생부가 확정되면 달라질 수 있습니다.</b> " if any(x["source"] == "예상" for x in t) else ""
+    return f"<p class='sub' style='margin:8px 0 0'>{warn}내신 자료: {E(by)}</p>"
 
 
 def line_chart(title, sub, labels, vals, lo, hi, kind, groups=None, missing="없음", W=420, H=210):
@@ -291,6 +301,7 @@ def body(o):
 
 VCOLOR = {"안정": "background:var(--g2);color:var(--gt-dark)", "적정": "background:var(--g4);color:var(--gt-dark)",
           "소신": "background:var(--g7);color:var(--gt-light)", "도전": "background:var(--sunk);color:var(--muted)",
+          "범위 안": "background:var(--g4);color:var(--gt-dark)", "범위 근처": "background:var(--g7);color:var(--gt-light)", "범위 밖": "background:var(--sunk);color:var(--muted)",
           "실기": "background:transparent;color:var(--muted);border:1px dashed var(--line)"}
 CSS += """
 .adm-u{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:10px}
@@ -424,6 +435,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
                 "내신만으로 합격이 정해지지 않습니다. 참고 범위로만 보세요.</span></div>")
     from collections import Counter
     import admissions as _ad
+    import rural
 
     def mins_html(line):
         if line["rule"] is None:
@@ -442,7 +454,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
         rule_lines = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
         if g["units"]:
             cnt = Counter(u["v"] for u in g["units"])
-            chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전", "실기") if cnt[v])
+            chips = "".join(f"<span class='vchip' style='{VCOLOR[v]}'>{v} {cnt[v]}</span>" for v in ("안정", "적정", "소신", "도전", "범위 안", "범위 근처", "범위 밖", "실기") if cnt[v])
 
             def trs(us):
                 return "".join(
@@ -452,10 +464,10 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
             k1 = g["units"][0]["k1"] or "기준1"
             k2 = g["units"][0]["k2"] or "—"
             th = f"<tr><th class='l'>모집단위</th><th>{E(k1)}</th><th>{E(k2)}</th><th>연도</th><th>참고</th></tr>"
-            # 기본으로는 이 학생과 가까운 모집단위만: 안정·적정·소신 전부 + 도전 중 합격선이 가장 가까운 5개
+            # 기본으로는 이 학생과 가까운 모집단위만: 도전·범위 밖은 합격선이 가장 가까운 5개
             key = lambda u: (u["c2"] if u["c2"] is not None else u["c1"])  # noqa: E731
-            near = [u for u in g["units"] if u["v"] not in ("도전", "실기")]
-            far = sorted((u for u in g["units"] if u["v"] == "도전"), key=lambda u: -key(u))
+            near = [u for u in g["units"] if u["v"] not in ("도전", "범위 밖", "실기")]
+            far = sorted((u for u in g["units"] if u["v"] in ("도전", "범위 밖")), key=lambda u: -key(u))
             near = sorted(near + far[:5], key=key, reverse=True)
             warn = ""
             if rule_lines and all(ln["met"] == 0 for ln in rule_lines):
@@ -479,8 +491,8 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
             rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
             m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else (
                 "수능 최저 있음 · 모의고사 자료 없음" if any(ln["rule"] is not None for ln in g["lines"]) else "수능 최저 없음")
-            good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정"))
-            bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 적정 이상 {good}개 학과" if g["units"] else "") + "</li>")
+            good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정", "범위 안"))
+            bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 지난 등록자 내신 범위 안 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"
 
     out = head + table + alumni_near_html(al) + "<div class='univbar' role='tablist' aria-label='대학'>"
@@ -494,15 +506,16 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
                 + (alumni_card(al["by_pane"][u], al.get("eq")) if al and u in al.get("by_pane", {}) else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
                 "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
-                f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div></section>")
+                f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div>{rural.pane_html(u)}</section>")
     out += ("<script>(function(){const bs=[...document.querySelectorAll('.univbar button')];"
             "bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-selected',x===b));"
             "document.querySelectorAll('.univpane').forEach(p=>p.hidden=p.dataset.univ!==b.dataset.univ);}));})();</script>")
-    legend = ("<p class='sub' style='margin-top:14px'><b>참고 범위 뜻</b> · 9등급 환산값이 "
-              f"<span class='vchip' style='{VCOLOR['안정']}'>안정</span> 50%컷보다 0.2 이상 좋음 · "
-              f"<span class='vchip' style='{VCOLOR['적정']}'>적정</span> 70%컷 안 · "
-              f"<span class='vchip' style='{VCOLOR['소신']}'>소신</span> 70%컷보다 0.5등급 이내로 낮음 · "
-              f"<span class='vchip' style='{VCOLOR['도전']}'>도전</span> 그보다 낮음 · "
+    legend = ("<p class='sub' style='margin-top:14px'><b>참고 범위 뜻</b> · 이 학생의 9등급 환산값을 "
+              "지난 등록자 내신의 70%컷에 대어 봅니다. "
+              f"<span class='vchip' style='{VCOLOR['범위 안']}'>범위 안</span> 70%컷 안 · "
+              f"<span class='vchip' style='{VCOLOR['범위 근처']}'>범위 근처</span> 70%컷보다 0.5등급 이내로 낮음 · "
+              f"<span class='vchip' style='{VCOLOR['범위 밖']}'>범위 밖</span> 그보다 낮음 · "
               f"<span class='vchip' style='{VCOLOR['실기']}'>실기</span> 실기·실적이 들어가 내신만으로 견줄 수 없음. "
+              "모두 종합전형이라 서류가 중심이고, 지난 등록자에는 특목고·자사고 학생도 있어 <b>합격 가능성으로 읽으면 안 됩니다</b>. "
               "합격선 출처: 학생부 분석기 지식베이스(2027 수시 학과 자료 정리, 등록자 기준). 학교 안 참고용입니다.</p>")
     return out + legend

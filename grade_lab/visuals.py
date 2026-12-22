@@ -22,9 +22,12 @@ CSS = """
 .goal .now{font-family:"Noto Serif KR","Batang",serif;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
 .goal,.goal+.card,.two>.card{min-width:0}.goal table{margin-top:10px;width:100%}.goal td,.goal th{white-space:normal}.lev td,.lev th{white-space:normal}
 .ucmp td,.ucmp th{padding:7px 8px}
-.ucmp td{white-space:normal}.ucmp td:nth-child(3){min-width:200px}.ucmp td:nth-child(4),.ucmp td:nth-child(5),.ucmp td:nth-child(6){white-space:nowrap}
+.ucmp td{white-space:normal;vertical-align:middle}.ucmp .dots{white-space:nowrap}.ucmp td.l{min-width:92px}.ucmp td[class='l']:not([rowspan]){min-width:170px}
+.ubar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ubar button{font:inherit;font-size:13.5px;font-weight:600;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.ubar button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .ucmp tr.pick td{background:var(--rose-soft)}.ucmp input{accent-color:var(--rose);width:17px;height:17px}
-.ucmp tr[data-go]{cursor:pointer}.ucmp tr[data-go]:hover td{background:var(--sunk)}
+.ucmp tr[data-go]{cursor:pointer}.ucmp .nw{white-space:nowrap}.rfilter select,.rfilter input{width:auto;margin:0}.ucmp .ph{display:none}
+@media (max-width:640px){.ucmp .np{display:none}.ucmp .ph{display:block;font-size:12.5px}.ucmp td,.ucmp th{padding:6px 5px}.ucmp td.l{min-width:62px}.ucmp td[class='l']:not([rowspan]){min-width:128px}}
 .dots{display:inline-flex;gap:4px;vertical-align:middle}
 .dots i{width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;
   border:1.5px solid var(--line);color:var(--muted)}
@@ -172,70 +175,108 @@ def _dots(hist):
 
 
 def univ_rows(a, kyo=None, pnu_res=None, al=None) -> list[dict]:
-    """대학마다 한 줄: 이 학생이 가장 잘 맞춘 최저, 교과 점수, 비슷한 내신 선배."""
+    """전형마다 한 줄. 최저·교과 점수·선배 기록은 그 전형의 것만 넣는다(다른 전형 값을 한 줄에 섞으면 잘못 읽는다).
+    [{univ, type:'교과'|'종합', name, lines:[{label, text, hist, count, state}], score(교과만), near_n, near_ok, first}]
+    선배 기록은 전형유형까지만 알 수 있어, 같은 대학·같은 유형의 첫 줄(first)에만 넣는다."""
     import admissions
-    out = []
+    out, seen = [], set()
     for u in admissions.UNIVS:
-        gs = [g for g in a["groups"] if g["r"]["univ"] == u and g["r"]["track"] != "논술"]
-        lines = [(g, ln) for g in gs for ln in g["lines"] if ln["rule"] is not None]
-        free = [g for g in gs if any(ln["rule"] is None for ln in g["lines"])]
-        withh = [x for x in lines if x[1]["n"]]
-        d = {"univ": u, "free": len(free) if lines else 0, "hist": [], "track": "", "text": "", "count": "—", "state": "—"}
-        if withh:
-            g, ln = max(withh, key=lambda x: (x[1]["met"] / x[1]["n"], -(99 if x[1]["short"] is None else x[1]["short"])))
-            last = [h for h in ln["hist"] if h["ok"] is not None][-1]
-            d.update(track=g["r"]["name"], text=ln["text"], hist=ln["hist"], count=f"{ln['met']}/{ln['n']}",
-                     state="맞춤" if last["ok"] else (f"{ln['short']:g}등급 모자람" if ln["short"] else "못 맞춤"))
-        elif lines:
-            d.update(track=lines[0][0]["r"]["name"], text=lines[0][1]["text"], count="모의 없음")
-        else:
-            d.update(track="최저 없음", text="서류·교과 중심")
-        r = (kyo or {}).get("by", {}).get(u)
-        if u == "부산대" and pnu_res and pnu_res.get("ok") and pnu_res.get("gyogwa"):
-            sc = f"{pnu_res['gyogwa']['score']:.2f} / 80"
-        elif r and r["status"] == "score" and r["score"] is not None:
-            sc = f"{r['score']:.2f} / {r['max']:g}"
-        elif r and r["status"] == "avg":
-            sc = "<span class='na'>점수표 미공개</span>"
-        else:
-            sc = "<span class='na'>—</span>"
-        s = (al or {}).get("by_pane", {}).get(u) or []
-        d.update(score=sc, near_n=sum(x["near_n"] for x in s), near_ok=sum(x["near_ok"] for x in s))
-        out.append(d)
+        for g in a["groups"]:
+            r = g["r"]
+            kind = {"학생부교과": "교과", "학생부종합": "종합"}.get(r["track"])
+            if r["univ"] != u or not kind:
+                continue
+            first = (u, kind) not in seen
+            seen.add((u, kind))
+            lines = []
+            for ln in g["lines"]:
+                if ln["rule"] is None:
+                    lines.append({"label": ln["label"], "text": "최저 없음", "hist": [], "count": "", "state": "최저 없음"})
+                    continue
+                last = next((h for h in reversed(ln["hist"]) if h["ok"] is not None), None)
+                state = "—" if not last else "맞춤" if last["ok"] else (f"{ln['short']:g}등급 모자람" if ln["short"] else "못 맞춤")
+                lines.append({"label": ln["label"], "text": ln["text"], "hist": ln["hist"], "count": f"{ln['met']}/{ln['n']}" if ln["n"] else "모의 없음", "state": state})
+            d = {"univ": u, "type": kind, "name": r["name"], "lines": lines, "first": first, "score": "<span class='na'>—</span>"}
+            k = (kyo or {}).get("by", {}).get(u)
+            if kind == "교과" and first:         # 교과 점수는 그 대학의 대표 교과전형 식으로 계산한 값이다
+                if u == "부산대" and pnu_res and pnu_res.get("ok") and pnu_res.get("gyogwa"):
+                    d["score"] = f"{pnu_res['gyogwa']['score']:.2f} / 80"
+                elif k and k["status"] == "score" and k["score"] is not None:
+                    d["score"] = f"{k['score']:.2f} / {k['max']:g}"
+                elif k and k["status"] == "avg":
+                    d["score"] = "<span class='na'>점수표 미공개</span>"
+            s = [x for x in (al or {}).get("by_pane", {}).get(u) or [] if kind in x["track"]] if first else []
+            d.update(near_n=sum(x["near_n"] for x in s), near_ok=sum(x["near_ok"] for x in s))
+            out.append(d)
     return out
 
 
-def univ_table(rows, picks=(), al_total=False, form=None):
-    """대학 탭을 하나씩 누르지 않고 먼저 견준다. 줄을 누르면 그 대학 탭이 열린다. 고른 관심 대학이 맨 위로 온다.
-    form: 관심 대학을 고칠 수 있으면 {tok, uid, memo}."""
-    picks = list(picks)
-    rows = sorted(rows, key=lambda r: r["univ"] not in picks)
-    trs = ""
+FEW = 5            # 선배 사례가 이보다 적으면 비율로 읽히지 않게 건수로 적는다
+
+
+def _near(r):
+    if not r["near_n"]:
+        return "<span class='na'>—</span>"
+    return f"{r['near_ok']} / {r['near_n']}" if r["near_n"] >= FEW else f"사례 {r['near_n']}건<br><span class='na' style='font-size:11.5px'>합격 {r['near_ok']}</span>"
+
+
+def _track_table(rows, kind, picks, al_total, form):
+    trs, by = "", {}
     for r in rows:
-        on = r["univ"] in picks
-        box = (f"<td><input form='tgt' type='checkbox' name='univ' value='{E(r['univ'])}' aria-label='{E(r['univ'])} 관심 대학'{' checked' if on else ''}></td>" if form
-               else f"<td>{'★' if on else ''}</td>")
-        sen = f"{r['near_ok']} / {r['near_n']}" if r["near_n"] else "<span class='na'>—</span>"
-        trs += (f"<tr data-go='{E(r['univ'])}'{' class=pick' if on else ''}>{box}<td class='l'><button type='button' class='linkbtn' style='padding:0'><b>{E(r['univ'])}</b></button>"
-                + (f"<br><span class='na' style='font-size:11.5px'>최저 없는 전형 {r['free']}개</span>" if r["free"] else "")
-                + f"</td><td class='l'>{E(r['track'])}<br><span class='na' style='font-size:11.5px'>{E(r['text'])}</span></td>"
-                + (f"<td>{_dots(r['hist'])}<br><span class='na' style='font-size:11.5px'>{E(r['count'])}</span></td>" if r["hist"] else f"<td class='na'>{E(r['count'])}</td>")
-                + f"<td>{E(r['state'])}</td><td>{r['score']}</td>" + (f"<td>{sen}</td>" if al_total else "") + "</tr>")
+        if r["type"] == kind:
+            by.setdefault(r["univ"], []).append(r)
+    for u in sorted(by, key=lambda x: x not in picks):
+        on, total = u in picks, sum(len(r["lines"]) for r in by[u])
+        cls = f" data-go='{E(u)}'" + (" class=pick" if on else "")
+        box = (f"<input form='tgt' type='checkbox' name='univ' value='{E(u)}' aria-label='{E(u)} 관심 대학'{' checked' if on else ''}>" if form else ('★' if on else ''))
+        lead = (f"<td rowspan='{total}'>{box}</td><td class='l' rowspan='{total}'><button type='button' class='linkbtn' style='padding:0'><b>{E(u)}</b></button></td>")
+        for r in by[u]:
+            n = len(r["lines"])
+            for i, ln in enumerate(r["lines"]):
+                one = lambda c: f"<td class='nw' rowspan='{n}'>{c}</td>" if i == 0 else ""  # noqa: E731, B023
+                trs += (f"<tr{cls}>{lead}" + (f"<td class='l' rowspan='{n}'>{E(r['name'])}</td>" if i == 0 else "")
+                        + (f"<td class='l na' colspan='3'>최저 없음 · {E(ln['label'])}</td>" if not ln["count"] else
+                           f"<td class='l'>{E(ln['label'])}<br><span class='na' style='font-size:11.5px'>{E(ln['text'])}</span><span class='ph'><b>{E(ln['count'])}</b> · {E(ln['state'])}</span></td>"
+                           f"<td class='np'>{_dots(ln['hist'])}<br><span class='na' style='font-size:11.5px'>{E(ln['count'])}</span></td><td class='nw np'>{E(ln['state'])}</td>")
+                        + (one(r["score"]) if kind == "교과" else "") + "</tr>")
+                if lead and al_total:      # 선배 기록은 그 대학의 같은 유형 전체에 하나
+                    trs = trs[:-5] + f"<td rowspan='{total}'>{_near(by[u][0])}</td></tr>"
+                lead = ""
+    return (f"<div style='overflow-x:auto'><table class='ucmp'><tr><th>관심</th><th class='l'>대학</th><th class='l'>전형</th><th class='l'>모집단위와 수능 최저</th><th class='np'>최근 모의</th><th class='np'>마지막 회차</th>"
+            + ("<th>교과 점수</th>" if kind == "교과" else "")
+            + (f"<th>비슷한 내신 선배<br>{kind} 합격 / 지원</th>" if al_total else "") + f"</tr>{trs}</table></div>")
+
+
+def univ_table(rows, picks=(), al_total=False, form=None):
+    """대학 탭을 하나씩 누르지 않고 먼저 견준다. 교과·종합·농어촌을 나누어 보고, 줄을 누르면 그 대학 탭이 열린다.
+    form: 관심 대학을 고칠 수 있으면 {tok, uid, memo}."""
+    import rural
+    picks = list(picks)
     save = ""
     if form:
         save = (f"<form method='post' action='/target' id='tgt' style='display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px'>{form['tok']}"
                 f"<label style='flex:1 1 240px;margin:0'>희망 학과·메모<input type='text' name='memo' maxlength='200' value='{E(form['memo'])}' placeholder='예: 간호학과, 부산권 우선'></label>"
                 "<button class='btn' type='submit'>관심 대학 저장</button></form>")
-    elif form is None and picks:
+    elif picks:
         save = "<p class='sub' style='margin:6px 0 0'>★ 담임 선생님이 저장한 관심 대학</p>"
-    return ("<div class='card' style='margin-top:12px'><b>대학 한눈에 견주기</b><p class='sub' style='margin:2px 0 8px'>수능 최저는 대학마다 이 학생이 가장 잘 맞춘 "
-            "전형 하나만 보입니다(논술 제외). 동그라미는 최근 모의고사 순서이고 ✓가 맞춘 회차, ?는 성적이 없어 모르는 회차입니다. 교과 점수는 대학마다 만점과 식이 달라 "
-            "<b>대학끼리 견주는 숫자가 아닙니다</b>." + (" 왼쪽 칸에 표시하고 저장하면 관심 대학이 맨 위로 오고 상담 한 장에 나옵니다." if form else "") + "</p>"
-            f"<div style='overflow-x:auto'><table class='ucmp'><tr><th>관심</th><th class='l'>대학</th><th class='l'>가장 잘 맞춘 최저</th><th>최근 모의</th><th>마지막 회차</th><th>교과 점수</th>"
-            + ("<th>비슷한 내신 선배<br>합격 / 지원</th>" if al_total else "") + f"</tr>{trs}</table></div>{save}</div>"
-            "<script>document.querySelectorAll('.ucmp tr[data-go]').forEach(t=>t.addEventListener('click',e=>{if(e.target.matches('input'))return;"
+    dots = "동그라미는 최근 모의고사 순서이고 ✓가 맞춘 회차, ?는 성적이 없어 모르는 회차입니다. 고1·2 학력평가에는 졸업생이 없어 수능에서는 더 어려울 수 있습니다. "
+    pick = "왼쪽 칸에 표시하고 저장하면 관심 대학이 맨 위로 오고 상담 한 장에 나옵니다." if form else ""
+    views = (("교과", "학생부교과", f"<p class='sub' style='margin:2px 0 8px'>{dots}교과 점수는 대학마다 만점과 식이 달라 <b>대학끼리 견주는 숫자가 아닙니다</b>. {pick}</p>"
+              + _track_table(rows, "교과", picks, al_total, form)),
+             ("종합", "학생부종합", f"<p class='sub' style='margin:2px 0 8px'>종합전형은 서류를 함께 보므로 <b>내신만으로 정해지지 않습니다</b>. {dots}{pick}</p>"
+              + _track_table(rows, "종합", picks, al_total, form)),
+             ("농어촌", "농어촌", rural.table_html(picks)))
+    bar = "".join(f"<button type='button' data-v='{k}' aria-pressed='{str(k == '교과').lower()}'>{t}</button>" for k, t, _ in views)
+    panes = "".join(f"<div class='uview' data-v='{k}'{'' if k == '교과' else ' hidden'}>{b}</div>" for k, _, b in views)
+    return (f"<div class='card' style='margin-top:12px'><b>대학 한눈에 견주기</b><div class='ubar' role='group' aria-label='전형 종류'>{bar}</div>{panes}{save}</div>"
+            "<script>(function(){const bs=[...document.querySelectorAll('.ubar button')];bs.forEach(b=>b.addEventListener('click',()=>{"
+            "bs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.uview').forEach(v=>v.hidden=v.dataset.v!==b.dataset.v);}));"
+            # 같은 대학 칸이 교과·종합 두 표에 있으니 함께 켜고 끈다
+            "document.querySelectorAll('.ucmp input[name=univ]').forEach(c=>c.addEventListener('change',()=>document.querySelectorAll('.ucmp input[name=univ]')"
+            ".forEach(o=>{if(o.value===c.value)o.checked=c.checked;})));"
+            "document.querySelectorAll('.ucmp tr[data-go]').forEach(t=>t.addEventListener('click',e=>{if(e.target.matches('input'))return;"
             "const b=[...document.querySelectorAll('.univbar button')].find(x=>x.dataset.univ===t.dataset.go);"
-            "if(b){b.click();b.closest('.univbar').scrollIntoView({block:'start',behavior:'smooth'});}}));</script>")
+            "if(b){b.click();b.closest('.univbar').scrollIntoView({block:'start',behavior:'smooth'});}}));})();</script>")
 
 
 # ---------- 반 분포 ----------

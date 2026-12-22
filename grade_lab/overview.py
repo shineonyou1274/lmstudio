@@ -44,6 +44,7 @@ def naesin_table(sems):
                 by.setdefault(a, []).append((r["grade"], r["credits"] or 0))
         out.append({"label": S["label"], "year": S["year"], "school_grade": S["grade"], "semester": S["semester"],
                     "has_final": S["has_final"], "avg": S["weighted_grade"], "scale": S.get("scale", 5),
+                    "source": ("확정(학생부)" if S.get("official") else "예상" if S.get("expected") else "일람표 계산" if S["has_final"] else "아직 없음"),
                     "areas": {a: _wavg(v) for a, v in by.items()}, "area_credits": {a: sum(c for _, c in v) for a, v in by.items()},
                     "pairs": [(r["grade"], r["credits"] or 0) for r in S["subjects"] if r.get("grade")]})
     return out

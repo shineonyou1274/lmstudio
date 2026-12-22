@@ -95,6 +95,39 @@ class Convert(unittest.TestCase):
         self.assertEqual(ad.verdict(3.0, 2.0, 2.3), "도전")
         self.assertIsNone(ad.verdict(2.0, None, None))
 
+    def test_document_screening_is_not_called_safe(self):
+        """종합전형에는 안정·적정을 붙이지 않는다."""
+        self.assertEqual([ad.overlap(x, 2.0, 2.3) for x in (1.5, 2.7, 3.0)], ["범위 안", "범위 근처", "범위 밖"])
+        o = {"pos": {"top": 5}, "scale": 5, "overall": 1.4, "mocks": []}
+        got = {u["v"] for g in ad.build(o)["groups"] if g["r"]["track"] == "학생부종합" for u in g["units"]}
+        self.assertTrue(got and got <= {"범위 안", "범위 근처", "범위 밖", "실기"}, got)
+
+    def test_table_never_mixes_tracks(self):
+        """한 줄에 다른 전형의 최저·교과 점수·선배 기록을 섞지 않는다."""
+        import visuals
+        g = {"국어": 3, "수학": 3, "영어": 3, "사회": 3, "과학": 3, "한국사": 3}
+        o = {"pos": None, "scale": 5, "overall": None, "mocks": [{"label": "3월", "areas": {k: {"grade": v} for k, v in g.items()}}]}
+        al = {"by_pane": {"부산대": [{"track": "학생부교과", "near_n": 7, "near_ok": 2}, {"track": "학생부종합", "near_n": 3, "near_ok": 3}]}}
+        rows = visuals.univ_rows(ad.build(o), None, {"ok": True, "gyogwa": {"score": 78.95}}, al)
+        pnu = {r["name"]: r for r in rows if r["univ"] == "부산대"}
+        a, b = pnu["교과우수전형"], pnu["서류전형(신설)"]
+        self.assertEqual((a["near_ok"], a["near_n"], a["lines"][1]["count"], a["lines"][1]["state"]), (2, 7, "0/1", "1등급 모자람"))
+        self.assertIn("78.95", a["score"])
+        self.assertEqual((b["near_ok"], b["near_n"], b["lines"][0]["count"]), (3, 3, "1/1"))
+        self.assertNotIn("78.95", b["score"])
+        h = visuals.univ_table(rows, ["부산대"], True)
+        self.assertIn("사례 3건", h)                           # 적은 사례는 비율로 적지 않는다
+        self.assertEqual(h.count("<tr"), h.count("</tr>"))
+
+    def test_rural(self):
+        import rural
+        d = rural.load()
+        self.assertEqual((d["year"], len(d["rows"])), (2027, 138))
+        self.assertIn("학생부80+서류20", rural.pane_html("부산대"))
+        self.assertIn("진주교육대학교", rural.pane_html("교대"))
+        self.assertNotIn("ERICA", rural.pane_html("한양대"))        # 다른 캠퍼스는 본교 탭에 넣지 않는다
+        self.assertEqual(rural.table_html(["전남대"]).count("data-kind="), 138)
+
     def test_cut_data_loaded(self):
         rows = ad.load_cuts()
         self.assertEqual({r["대학"] for r in rows}, {"서울대", "연세대", "고려대", "성균관대", "한양대", "부산대", "경북대"})

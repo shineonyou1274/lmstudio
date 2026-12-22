@@ -265,6 +265,14 @@ def verdict(eq, c1, c2):
     return "도전"
 
 
+def overlap(eq, c1, c2):
+    """종합전형: 서류가 중심이라 안정·적정으로 나누지 않고, 지난 등록자 내신(70%컷)과 겹치는지만 본다."""
+    if c1 is None and c2 is None:
+        return None
+    c = c2 if c2 is not None else c1
+    return "범위 안" if eq <= c else "범위 근처" if eq <= c + 0.5 else "범위 밖"
+
+
 import re as _re
 # 실기·실적이 들어가는 모집단위: 내신만으로 견줄 수 없어 참고 범위를 매기지 않는다
 PRACTICAL = _re.compile(r"음악|피아노|관현악|성악|작곡|국악|기악|미술|조소|회화|공예|디자인|체육|스포츠|무용|연극|영화|연기|실기")
@@ -312,7 +320,7 @@ def build(o):
                     c = latest_cut(row)
                     if not c:
                         continue
-                    v = "실기" if PRACTICAL.search(row["모집단위"]) else verdict(eq, c["c1"], c["c2"])
+                    v = "실기" if PRACTICAL.search(row["모집단위"]) else (overlap if r["track"] == "학생부종합" else verdict)(eq, c["c1"], c["c2"])
                     g["units"].append({"name": row["모집단위"], "계열": row["계열"], "year": c["year"], "c1": c["c1"], "c2": c["c2"],
                                        "rate": c["rate"], "v": v, "k1": row["기준1"], "k2": row["기준2"]})
             g["units"].sort(key=lambda u: (u["c2"] if u["c2"] is not None else u["c1"]))

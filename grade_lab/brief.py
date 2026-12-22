@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import html
+import re
 from datetime import date
 
 import overview_html
@@ -42,9 +43,12 @@ def render(pf, ov, fs, dg, counsels, uni, targets):
     li = lambda xs, no: "<ul>" + ("".join(f"<li>{E(x)}</li>" for x in xs) or f"<li>{no}</li>") + "</ul>"  # noqa: E731
     qs = [q["text"] + (" " + " / ".join(q["lines"][:2]) if q.get("lines") else "") for q in dg["questions"]][:3]
     pick = (targets or {}).get("univs") or []
-    rows = "".join(f"<tr><td class='l'><b>{E(r['univ'])}</b></td><td class='l'>{E(r['track'])} · {E(r['text'])}</td><td>{E(r['count'])}</td>"
-                   f"<td>{E(r['state'])}</td><td>{r['score']}</td></tr>" for r in uni if r["univ"] in pick)
-    uni_t = (f"<table><tr><th class='l'>대학</th><th class='l'>가장 잘 맞춘 최저</th><th>맞춘 회차</th><th>마지막 모의</th><th>교과 점수</th></tr>{rows}</table>" if rows else
+    # 전형마다 한 줄. 의예·치의예처럼 따로 정한 기준은 종이가 넘치지 않게 뺀다(학생 카드에는 모두 있다)
+    show = lambda r: [ln for ln in r["lines"] if "제외" in ln["label"] or not re.match("의예|치의예|약학부", ln["label"])]  # noqa: E731
+    rows = "".join(f"<tr><td class='l'><b>{E(r['univ'])}</b> {r['type']}</td><td class='l'>{E(r['name'])}</td><td class='l'>"
+                   + "<br>".join(f"{E(ln['label'])}: " + (f"{E(ln['count'])} · {E(ln['state'])}" if ln["count"] else "최저 없음") for ln in show(r))
+                   + f"</td><td>{r['score']}</td></tr>" for r in sorted(uni, key=lambda r: pick.index(r["univ"]) if r["univ"] in pick else 99) if r["univ"] in pick)
+    uni_t = (f"<table><tr><th class='l'>대학</th><th class='l'>전형</th><th class='l'>최저 맞춘 회차 · 마지막 모의</th><th>교과 점수</th></tr>{rows}</table>" if rows else
              "<p style='margin:0'>아직 고른 관심 대학이 없습니다. 학생 카드 '진학 참고'에서 고르면 여기 나옵니다.</p>")
     if targets and targets.get("memo"):
         uni_t += f"<p style='margin:4px 0 0'>희망 학과·메모: {E(targets['memo'])}</p>"
