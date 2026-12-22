@@ -13,6 +13,7 @@ from pathlib import Path
 
 import accounts
 import alumni
+import courses
 import hakjeok
 import store
 
@@ -196,6 +197,22 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                               + [f"{hb} {nm}: 새 명부에 없어 올해 반에서 뺌(지난 성적은 남아 있음)" for hb, nm in rep["left"]]
                               + rep.get("notes", []))
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
+                continue
+            if ext in (".xlsx", ".xlsm") and courses.is_course_workbook(tmp):
+                # 학과별 권장과목(학생 자료 없음). 통째로 바뀌므로 관리자만
+                r["title"] = "학과별 권장과목"
+                if not user["is_admin"]:
+                    r["problems"].append("학과별 권장과목은 관리자만 넣을 수 있습니다.")
+                    continue
+                res = courses.read_xlsx(tmp)
+                if not res["rows"]:
+                    r["problems"] += res["problems"] or ["읽은 줄이 없습니다."]
+                    continue
+                rep = courses.save(con, res)
+                r["ok"] = True
+                r["summary"] = (f"'{res['sheet']}' 탭 · 대학 {rep['univs']}곳 · 모집단위 {rep['rows']}줄 · "
+                                "학생 카드의 '교과 이수' 탭에서 보입니다 · 예전 권장과목 자료는 이 파일로 바꿨습니다")
+                accounts.log(con, user["id"], "upload", detail=f"학과별 권장과목: {fname} · {r['summary']}")
                 continue
             if ext in (".xlsx", ".xlsm") and alumni.is_alumni_workbook(tmp):
                 # 선배 대입 기록(이름·반·번호는 읽지 않음). 통째로 바뀌므로 관리자만

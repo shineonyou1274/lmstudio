@@ -43,6 +43,7 @@ import overview  # noqa: E402
 import pnu  # noqa: E402
 import univ2028  # noqa: E402
 import alumni  # noqa: E402
+import courses  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import stats  # noqa: E402
@@ -191,7 +192,7 @@ def page(title, body, crumb="", user=None):
               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
               "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{PHONE_CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
@@ -721,7 +722,7 @@ def view_brief(con, uid, user):
 
 
 @one_at_a_time
-def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None, saved=None):
+def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None, saved=None, rq=None):
     pf = insights.profile(con, uid)
     if not pf or not accounts.can_view_student(con, user, uid):
         return None
@@ -785,10 +786,12 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     utable = visuals.univ_table(urows, tg["univs"], bool(al.get("total")), form)
     can_write = accounts.can_write_counsels(con, user, uid)
     gcards = goals.html_(goals.build(goals.load(con, uid), adm, urows, ov["mocks"]), uid, user["csrf"] if can_write else None, saved)
-    surv = []
+    surv, sv_ans = [], None
     if accounts.can_see_counsels(con, user, uid):
+        sv_ans = next((v["a"] for v in survey.load(con, uid).values()), None)
         surv = [("survey", "학생 조사", survey.tab_html(survey.load(con, uid), uid, cur, ov["mocks"], user["csrf"] if can_write else None,
                                                     {"s1": "학생 조사를 저장했습니다.", "s0": "바뀐 내용이 없어 저장하지 않았습니다."}.get(saved)))]
+    course = courses.html_(courses.build(con, naesin_view.student_naesin(con, uid), cur["grade"], goals.load(con, uid), sv_ans, rq), uid, uploads.can_upload(user))
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
     body = (f"<div style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><h1>{E(pf['name'])}</h1>"
             f"<div class='pn'>{pn}<a class='btn' href='/brief?uid={quote(uid)}'>상담 한 장</a><a class='btn' href='/letter?uid={quote(uid)}'>가정 통신문</a></div></div><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
@@ -804,6 +807,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  + (f"<h3 style='margin-top:20px'>목표 잡기</h3><div class='two'>{visuals.goal(ov)}{visuals.leverage(ov)}</div>" if visuals.goal(ov) else "")),
                 ("adm", "진학 참고", {"1": "<div class='notice'>관심 대학을 저장했습니다.</div>", "0": "<div class='notice'>바뀐 내용이 없어 저장하지 않았습니다.</div>"}.get(saved, "")
                  + gcards + overview_html.admissions_html(adm, pr, kyo, al, utable, (tg["univs"] or [None])[0])),
+                ("course", "교과 이수", course),
                 ("diag", "과목별 진단",
                  "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
@@ -1468,7 +1472,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     if q.get("as"):
                         k, _, sj = q["as"].partition(":")
                         as_role = (k, sj or None)
-                    out = view_student(con, q["uid"], user, msg=q.get("msg"), term=term, edit_id=q.get("edit"), as_role=as_role, saved=q.get("saved"))
+                    out = view_student(con, q["uid"], user, msg=q.get("msg"), term=term, edit_id=q.get("edit"), as_role=as_role, saved=q.get("saved"), rq=q.get("rq"))
                     accounts.log(con, user["id"], "view" if out else "denied", uid=q["uid"])
                 else:
                     self.send_error(404)
