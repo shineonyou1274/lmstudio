@@ -26,6 +26,31 @@ MONTHS = [3, 6, 9, 10]
 SUBJ = ["국어", "수학", "영어", "한국사", "사회탐구", "과학탐구"]
 
 
+def add_surveys(con):
+    """연습용 학생 조사와 관심 전형(2-1반 몇 명). 성적을 만드는 난수 순서는 건드리지 않는다."""
+    import goals
+    import survey
+    rng = random.Random(SEED + 1)
+    wish = [("간호", "간호학과", "부산대"), ("컴퓨터", "컴퓨터공학과", "경북대"), ("초등 교육", "초등교육과", "진주교대"), ("", "", "")]
+    rows = con.execute("SELECT uid FROM enrollments WHERE school_year=2026 AND grade=2 AND class=1 ORDER BY number").fetchall()
+    for i, (uid,) in enumerate(rows):
+        if i % 5 == 4:
+            continue                                  # 아직 안 낸 학생
+        a = {k: rng.choice(o) if kind == "one" else rng.sample(o, 1 if k == "track" else 2)
+             for k, _, kind, o in survey.ITEMS if o and k != "help"}
+        a["meet"] = "빨리 하고 싶음" if i % 9 == 0 else "차례대로 해도 됨"
+        a["career"], a["dept"], a["univ"] = wish[i % 4]
+        if i % 4 != 3:
+            a["decided"] = "정했음"
+        if i % 9 == 0:
+            a["worry"] = "공부한 만큼 성적이 오르지 않아 걱정입니다."
+        a["good"] = [s for s in a["good"] if s not in a["hard"]]
+        survey.save(con, uid, 2026, survey.clean(a))
+        if i % 4 == 0:
+            goals.add(con, uid, "부산대|교과우수전형|자연과학·공과·간호 등", "간호학과")
+            goals.add(con, uid, "부산대|서류전형(신설)|자연(약학부 제외)", "간호학과")
+
+
 def build(db_path=DEMO_DB) -> Path:
     db_path = Path(db_path)
     for p in (db_path, Path(str(db_path) + "-wal"), Path(str(db_path) + "-shm")):
@@ -84,6 +109,7 @@ def build(db_path=DEMO_DB) -> Path:
             assert not rep["held"], rep["held"]
             t += 1
     add_naesin(con, people, seats, rng)
+    add_surveys(con)
     con.close()
     return db_path
 

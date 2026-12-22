@@ -354,7 +354,8 @@ ACTION_NAME = {"view": "학생 카드 열람", "denied": "열람 거절", "login
                "password": "비밀번호 바꿈", "opinion": "의견 저장", "counsel": "상담 기록 저장", "counsel_delete": "상담 기록 지움",
                "counsel_restore": "상담 기록 되살림", "admin": "계정 관리", "upload": "자료 올리기", "letter": "가정 통신문",
                "class": "반 화면 열람", "class_denied": "반 화면 거절", "save_denied": "저장 거절", "upload_fail": "올리기 실패",
-               "brief": "상담 한 장", "target": "관심 대학 저장"}
+               "brief": "상담 한 장", "target": "관심 대학 저장", "goal": "관심 전형 고침",
+               "survey": "학생 조사 저장", "survey_view": "반 학생 조사 봄", "survey_file": "반 학생 조사 엑셀 받음"}
 
 
 def audit_rows(con, limit=200, uid=None, user_id=None, action=None):

@@ -34,6 +34,7 @@ import admissions  # noqa: E402
 import class_view  # noqa: E402
 import diagnosis  # noqa: E402
 import family_letter  # noqa: E402
+import goals  # noqa: E402
 import insights  # noqa: E402
 import brief  # noqa: E402
 import visuals  # noqa: E402
@@ -45,6 +46,7 @@ import alumni  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
 import store  # noqa: E402
+import survey  # noqa: E402
 import updater  # noqa: E402
 import uploads  # noqa: E402
 
@@ -164,7 +166,7 @@ def page(title, body, crumb="", user=None):
               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
               "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{PHONE_CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
@@ -564,8 +566,24 @@ def view_class(con, y, g, c, user, sort=None):
             last_label = f"{prev[-1]['label']} (작년 {g - 1}학년 · 올해 첫 시험 전)"
     body = class_view.render(y, g, c, rows, sort, bool(can_counsel), last_label)
     if can_counsel:
+        body = f"<div class='pn' style='float:right'><a class='btn' href='/survey?y={y}&g={g}&c={c}'>학생 조사</a></div>" + body
         body += followups_html(con, [r["m"] for r in rows if r["m"]["uid"] in can_counsel])
     return page(f"{g}학년 {c}반", body, crumb=f"<a href='/'>반 고르기</a> › {y}학년도 {g}학년 {c}반", user=user)
+
+
+def survey_members(con, user, y, g, c):
+    """학생 조사를 볼 수 있는 이 반 학생. 상담 기록과 같은 기준(지금 담임·학년부장·관리자)."""
+    if not accounts.can_view_class(user, y, g, c):
+        return []
+    return [m for m in insights.class_members(con, y, g, c) if accounts.can_see_counsels(con, user, m["uid"])]
+
+
+def view_survey(con, y, g, c, user, members, result=None, form_only=None):
+    crumb = f"<a href='/'>반 고르기</a> › <a href='/class?y={y}&g={g}&c={c}'>{g}학년 {c}반</a> › "
+    if form_only is not None:
+        return page("학생 조사 양식", survey.print_html(y, g, c, members, form_only), crumb + f"<a href='/survey?y={y}&g={g}&c={c}'>학생 조사</a> › 양식", user=user)
+    can = any(accounts.can_write_counsels(con, user, m["uid"]) for m in members)
+    return page(f"{g}학년 {c}반 학생 조사", survey.class_html(con, y, g, c, members, user["csrf"] if can else None, result), crumb + "학생 조사", user=user)
 
 
 def tabs_html(tabs, open_="prep"):
@@ -622,9 +640,13 @@ def view_brief(con, uid, user):
     dg = diagnosis.diagnose(con, uid, ex)
     fs = insights.facts(ex, dg["facts"], dg["easy_loss_areas"])
     ov = overview.build(con, uid, ex)
-    rows = adm_parts(con, uid, ov)[-1]
-    cs = records.counsels(con, uid) if accounts.can_see_counsels(con, user, uid) else None
-    return page(f"상담 한 장 · {pf['name']}", brief.render(pf, ov, fs, dg, cs, rows, records.targets(con, uid)),
+    parts = adm_parts(con, uid, ov)
+    rows, cards = parts[-1], goals.build(goals.load(con, uid), parts[0], parts[-1], ov["mocks"])
+    see = accounts.can_see_counsels(con, user, uid)
+    cs = records.counsels(con, uid) if see else None
+    sv = survey.load(con, uid).get(pf["enrollments"][-1]["year"]) if see else None
+    return page(f"상담 한 장 · {pf['name']}", brief.render(pf, ov, fs, dg, cs, rows, records.targets(con, uid), cards,
+                                                          survey.hints(sv["a"], ov["mocks"]) if sv else ()),
                 crumb=f"<a href='/'>반 고르기</a> › <a href='/student?uid={quote(uid)}'>{E(pf['name'])}</a> › 상담 한 장", user=user)
 
 
@@ -691,6 +713,12 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     form = ({"tok": f"<input type='hidden' name='token' value='{E(user['csrf'])}'><input type='hidden' name='uid' value='{E(uid)}'>", "memo": tg["memo"]}
             if accounts.can_write_counsels(con, user, uid) else None)
     utable = visuals.univ_table(urows, tg["univs"], bool(al.get("total")), form)
+    can_write = accounts.can_write_counsels(con, user, uid)
+    gcards = goals.html_(goals.build(goals.load(con, uid), adm, urows, ov["mocks"]), uid, user["csrf"] if can_write else None, saved)
+    surv = []
+    if accounts.can_see_counsels(con, user, uid):
+        surv = [("survey", "학생 조사", survey.tab_html(survey.load(con, uid), uid, cur, ov["mocks"], user["csrf"] if can_write else None,
+                                                    {"s1": "학생 조사를 저장했습니다.", "s0": "바뀐 내용이 없어 저장하지 않았습니다."}.get(saved)))]
     hist = " → ".join(f"{e['year']} {e['hakbun']}" for e in pf["enrollments"])
     body = (f"<div style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><h1>{E(pf['name'])}</h1>"
             f"<div class='pn'>{pn}<a class='btn' href='/brief?uid={quote(uid)}'>상담 한 장</a><a class='btn' href='/letter?uid={quote(uid)}'>가정 통신문</a></div></div><p class='sub'>{cur['year']}학년도 {cur['grade']}학년 {cur['class']}반 {cur['number']}번 · "
@@ -705,7 +733,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='card'><ul class='facts'>{qlist}</ul></div>"
                  + (f"<h3 style='margin-top:20px'>목표 잡기</h3><div class='two'>{visuals.goal(ov)}{visuals.leverage(ov)}</div>" if visuals.goal(ov) else "")),
                 ("adm", "진학 참고", {"1": "<div class='notice'>관심 대학을 저장했습니다.</div>", "0": "<div class='notice'>바뀐 내용이 없어 저장하지 않았습니다.</div>"}.get(saved, "")
-                 + overview_html.admissions_html(adm, pr, kyo, al, utable, (tg["univs"] or [None])[0])),
+                 + gcards + overview_html.admissions_html(adm, pr, kyo, al, utable, (tg["univs"] or [None])[0])),
                 ("diag", "과목별 진단",
                  "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
@@ -716,6 +744,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='grid'>{charts}</div>"
                  f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
                 ("naesin", "내신 상세", naesin_html(con, uid, ex)),
+            ] + surv + [
                 ("records", "의견 · 상담", records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)),
             ], open_="records" if (msg or edit_id or draft or term or as_role) else "sum"))
     if user["is_admin"]:
@@ -1222,6 +1251,16 @@ def make_handler(db_path, sessions=None, demo=False):
             self.end_headers()
             self.wfile.write(data)
 
+        def _file(self, data, name):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            self.send_header("Content-Disposition", f"attachment; filename=\"survey.xlsx\"; filename*=UTF-8''{quote(name)}")
+            self.send_header("Content-Length", str(len(data)))
+            for k, v in {**SECURITY_HEADERS, **cloud_headers()}.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
         def send_error(self, code, message=None, explain=None):
             """영어 오류 화면 대신 돌아갈 길이 있는 한국어 화면."""
             text = explain or {404: "주소가 바뀌었거나 없는 화면입니다."}.get(code, "주소나 요청이 잘못되었습니다.")
@@ -1318,6 +1357,22 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user, q.get("sort"))
                     accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반")
+                elif u.path in ("/survey", "/survey/print", "/survey/xlsx"):
+                    y, g, c = int(q["y"]), int(q["g"]), int(q["c"])
+                    ms = survey_members(con, user, y, g, c)
+                    where = f"{y}학년도 {g}학년 {c}반"
+                    if not ms:
+                        out = None
+                        accounts.log(con, user["id"], "class_denied", detail=where + " 학생 조사")
+                    elif u.path == "/survey/xlsx":
+                        accounts.log(con, user["id"], "survey_file", detail=where)
+                        self._file(survey.to_xlsx(con, y, ms), f"{g}학년{c}반_학생조사_{y}.xlsx")
+                        return
+                    elif u.path == "/survey":
+                        out = view_survey(con, y, g, c, user, ms)
+                        accounts.log(con, user["id"], "survey_view", detail=where)
+                    else:
+                        out = view_survey(con, y, g, c, user, ms, form_only=q.get("each") == "1")
                 elif u.path == "/student":
                     term = tuple(int(x) for x in q["term"].split("-")) if q.get("term") else None
                     as_role = None
@@ -1365,7 +1420,7 @@ def make_handler(db_path, sessions=None, demo=False):
             if length < 0:
                 self.send_error(400, "Bad Request", "요청이 잘못되었습니다.")
                 return
-            limit = uploads.MAX_BYTES if u.path == "/upload" else 200_000
+            limit = uploads.MAX_BYTES if u.path == "/upload" else survey.MAX_FILE if u.path == "/survey/upload" else 200_000
             if length > limit:
                 self._drain(length)
                 self.send_error(413, "Too Large", "파일이 너무 큽니다. 몇 개씩 나눠 올려 주세요.")
@@ -1373,14 +1428,14 @@ def make_handler(db_path, sessions=None, demo=False):
             if not self._same_origin():
                 self.send_error(403, "Forbidden", "다른 곳에서 보낸 요청이라 거절했습니다.")
                 return
-            if u.path == "/upload" and not sessions.get(self._sid()):
+            if u.path in ("/upload", "/survey/upload") and not sessions.get(self._sid()):
                 self._drain(length)
                 # 큰 파일은 로그인한 사람에게서만 받는다(읽기 전에 확인)
                 self.send_error(403, "Forbidden", "로그인이 끝났습니다. 다시 로그인한 뒤 올려 주세요.")
                 return
             raw = self.rfile.read(length)
             files = []
-            if u.path == "/upload":
+            if u.path in ("/upload", "/survey/upload"):
                 try:
                     form, files = uploads.parse_multipart(self.headers.get("Content-Type", ""), raw)
                 except ValueError:
@@ -1389,6 +1444,7 @@ def make_handler(db_path, sessions=None, demo=False):
             else:
                 multi = parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True)
                 form = {k: v[0] for k, v in multi.items()}
+                form["lists"] = multi                         # 학생 조사는 여러 개 고르는 칸이 많다
                 form["univ_all"] = multi.get("univ", [])      # 관심 대학은 여러 칸을 함께 보낸다
             con = store.connect(db_path)
             try:
@@ -1451,6 +1507,22 @@ def make_handler(db_path, sessions=None, demo=False):
                             "'파일 고르기'로 다시 골라 올려 주세요. 결과 화면이 나온 뒤에는 파일을 다시 골라야 합니다."]}]))
                         return
                     self._send(view_upload(user, uploads.handle(con, db_path, user, form, files)))
+                    return
+                if u.path == "/survey/upload":
+                    try:
+                        y, g, c = (int(form.get(k) or "") for k in "ygc")
+                    except ValueError:
+                        self.send_error(400, "Bad Request", "반이 잘못되었습니다.")
+                        return
+                    ms = survey_members(con, user, y, g, c)
+                    mine = [m for m in ms if accounts.can_write_counsels(con, user, m["uid"])]
+                    if not mine:
+                        self._refuse(con, user, u.path, None)
+                        return
+                    res = (survey.from_xlsx(con, y, mine, files[0][1], user["id"]) if files else {"title": "파일을 고르지 않았거나 비어 있습니다.", "problems": [], "uids": []})
+                    for x in res["uids"]:
+                        accounts.log(con, user["id"], "survey", uid=x)
+                    self._send(view_survey(con, y, g, c, user, ms, res))
                     return
                 if u.path.startswith("/admin/"):
                     if not user["is_admin"]:
@@ -1532,6 +1604,23 @@ def make_handler(db_path, sessions=None, demo=False):
                     if saved:
                         accounts.log(con, user["id"], "target", uid=uid)
                     self._redirect(f"/student?uid={quote(uid)}&saved={'1' if saved else '0'}#adm")
+                    return
+                elif path in ("/goal/add", "/goal/remove", "/survey"):
+                    if not accounts.can_write_counsels(con, user, uid):
+                        self._refuse(con, user, path, uid)
+                        return
+                    if path == "/survey":
+                        year = insights.profile(con, uid)["enrollments"][-1]["year"]
+                        if form.get("year") != str(year):       # 학년이 바뀐 뒤 옛 화면에서 저장하면 다른 해에 섞인다
+                            raise ValueError("학년도가 바뀌었습니다. 학생 카드를 새로 열어 주세요.")
+                        ok = survey.save(con, uid, year, survey.clean({k: form["lists"].get(k) for k in survey.BY}), user["id"])
+                        back = "&saved=" + ("s1" if ok else "s0") + "#survey"
+                    else:
+                        (goals.add if path == "/goal/add" else goals.remove)(con, uid, form.get("key", ""), form.get("dept", ""), user["id"])
+                        ok, back = True, "&saved=" + ("g1" if path == "/goal/add" else "g2") + "#adm"
+                    if ok:
+                        accounts.log(con, user["id"], "survey" if path == "/survey" else "goal", uid=uid)
+                    self._redirect(f"/student?uid={quote(uid)}{back}")
                     return
                 elif path in ("/counsel", "/counsel/delete", "/counsel/restore"):
                     if not accounts.can_write_counsels(con, user, uid):

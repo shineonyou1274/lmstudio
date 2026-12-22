@@ -9,6 +9,7 @@ import html
 import re
 from datetime import date
 
+import goals
 import overview_html
 import visuals
 
@@ -24,8 +25,9 @@ CSS = """
 """
 
 
-def render(pf, ov, fs, dg, counsels, uni, targets):
-    """counsels: 볼 수 없으면 None. uni: visuals.univ_rows 결과. targets: {univs, memo}|None."""
+def render(pf, ov, fs, dg, counsels, uni, targets, cards=(), notes=()):
+    """counsels: 볼 수 없으면 None. uni: visuals.univ_rows 결과. targets: {univs, memo}|None.
+    cards: 관심 전형(goals.build). 있으면 관심 대학 표 대신 넣는다. notes: 학생 조사에서 볼 점(볼 수 있는 선생님에게만)."""
     cur = pf["enrollments"][-1]
     sec = lambda t, b, k="": f"<div class='psec'{f' data-opt={k}' if k else ''}><h5>{t}</h5>{b}</div>"  # noqa: E731
     last = ""
@@ -50,6 +52,8 @@ def render(pf, ov, fs, dg, counsels, uni, targets):
                    + f"</td><td>{r['score']}</td></tr>" for r in sorted(uni, key=lambda r: pick.index(r["univ"]) if r["univ"] in pick else 99) if r["univ"] in pick)
     uni_t = (f"<table><tr><th class='l'>대학</th><th class='l'>전형</th><th class='l'>최저 맞춘 회차 · 마지막 모의</th><th>교과 점수</th></tr>{rows}</table>" if rows else
              "<p style='margin:0'>아직 고른 관심 대학이 없습니다. 학생 카드 '진학 참고'에서 고르면 여기 나옵니다.</p>")
+    if cards:
+        uni_t = goals.brief_table(cards)
     if targets and targets.get("memo"):
         uni_t += f"<p style='margin:4px 0 0'>희망 학과·메모: {E(targets['memo'])}</p>"
     paper = ("<div class='paper brief' id='paper'>"
@@ -58,7 +62,8 @@ def render(pf, ov, fs, dg, counsels, uni, targets):
              + last + sec("지금", overview_html.kpis(ov, ranks=False) + visuals.position(ov))
              + "<div class='two'>" + sec("살펴볼 것", li(downs, "특별히 살펴볼 점이 없습니다.")) + sec("먼저 칭찬할 것", li(ups, "꾸준히 이어 온 점을 찾아 이야기해 주세요.")) + "</div>"
              + sec("물어볼 것", li(qs, "요즘 가장 어렵게 느끼는 과목이 무엇인지 먼저 물어보세요."))
-             + sec("관심 대학", uni_t)
+             + (sec("학생 조사에서", "<ul>" + "".join(f"<li>{E(x)}</li>" for x in notes) + "</ul>", "survey") if notes else "")
+             + sec("관심 전형" if cards else "관심 대학", uni_t)
              + "<div class='two'>" + sec("오늘 나눈 이야기", "<div class='blank'></div>") + sec("다음까지 약속", "<div class='blank'>다음 확인일 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일</div>") + "</div>"
              "<div class='foot'><span>선생님만 보는 종이입니다. 다 쓰면 파쇄해 주세요. 내용은 학생 카드 '의견 · 상담'에 옮겨 적으면 다음 상담 때 다시 나옵니다.</span></div></div>")
     opt = ("<label><input type='checkbox' id='nolast' checked> 지난 상담 내용 넣기</label>" if counsels is not None else "")
