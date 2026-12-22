@@ -43,6 +43,7 @@ import overview  # noqa: E402
 import pnu  # noqa: E402
 import univ2028  # noqa: E402
 import alumni  # noqa: E402
+import applied  # noqa: E402
 import courses  # noqa: E402
 import overview_html  # noqa: E402
 import records  # noqa: E402
@@ -148,6 +149,7 @@ PHONE_CSS = """
 #mini b{font-variant-numeric:tabular-nums}#mini .linkbtn{margin-left:auto;color:var(--ink-2)}
 .sbs td{padding:5px 10px}.sbs tr.sbt td{border-top:1px solid var(--line);padding-top:9px}.sbs tr:not(.sbt) td{border-top:0;padding-bottom:9px}
 .sbs .sbk{color:var(--muted);font-size:12px;width:1%}.sbs .sbn{color:var(--rose);font-size:16px;margin:0 2px}.sbs .sbm{color:var(--navy);font-weight:600}
+.slot{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600}.slot.on{background:var(--navy);color:#fff}.slot.off{border:1.5px dashed var(--rose);color:var(--rose)}
 .my{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
 .my .card{padding:18px 20px}.my h3{font-family:"Noto Serif KR","Batang",serif;font-size:22px;margin:0}.my h3 small{font-family:"Pretendard",sans-serif;font-size:13px;color:var(--muted);font-weight:400;margin-left:8px}
 .my dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 14px;font-size:14px}.my dt{color:var(--muted)}.my dd{margin:0;font-weight:600}
@@ -184,6 +186,8 @@ def page(title, body, crumb="", user=None):
         links = [("/", "반 고르기")]
         if uploads.can_upload(user):
             links.append(("/upload", "자료 올리기"))
+        if user["is_admin"] or any(x["kind"] in ("담임", "학년") for x in user.get("assignments", [])):
+            links.append(("/applied", "지원 · 결과"))
         if user["is_admin"]:
             links.append(("/admin", "관리자"))
         nav = "<nav class='nav'>" + "".join(f"<a href='{h}'>{t}</a>" for h, t in links) + "</nav>" + (
@@ -192,7 +196,7 @@ def page(title, body, crumb="", user=None):
               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
               "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{PHONE_CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{applied.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me}</div>
 <div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
@@ -594,7 +598,8 @@ def view_home(con, user):
             cards += (f"<div class='card'><h3>{g}학년 {c}반<small>{n}명</small></h3><dl>"
                       + "".join(f"<dt>{E(k)}</dt><dd class='{cl}'>{E(v)}</dd>" for k, v, cl in rows_)
                       + f"</dl><div class='go'><a class='btn pri' href='/class?{q}'>반 성적 지도</a><a class='btn' href='/stats?{q}'>반 통계</a>"
-                      + (f"<a class='btn' href='/survey?{q}'>학생 조사</a>" if seen else "") + "</div></div>")
+                      + (f"<a class='btn' href='/survey?{q}'>학생 조사</a>" if seen else "")
+                      + (f"<a class='btn' href='/applied?{q}'>지원 · 결과</a>" if seen and g == 3 else "") + "</div></div>")
         body += f"<h2>내가 맡은 반</h2><div class='my'>{cards}</div>"
     shown = {(r[0], r[1], r[2]) for r in mine_rows}
     for y in by_year:
@@ -619,7 +624,7 @@ def view_class(con, y, g, c, user, sort=None):
         if prev:
             last_label = f"{prev[-1]['label']} (작년 {g - 1}학년 · 올해 첫 시험 전)"
     body = (f"<div class='pn' style='float:right'><a class='btn pri' href='/stats?y={y}&g={g}&c={c}'>반 통계</a>"
-            + (f"<a class='btn' href='/survey?y={y}&g={g}&c={c}'>학생 조사</a>" if can_counsel else "") + "</div>"
+            + (f"<a class='btn' href='/survey?y={y}&g={g}&c={c}'>학생 조사</a><a class='btn' href='/applied?y={y}&g={g}&c={c}'>지원 · 결과</a>" if can_counsel else "") + "</div>"
             + class_view.render(y, g, c, rows, sort, bool(can_counsel), last_label))
     if can_counsel:
         body += followups_html(con, [r["m"] for r in rows if r["m"]["uid"] in can_counsel])
@@ -634,6 +639,22 @@ def view_stats(con, y, g, c, user):
     d = stats.build(con, y, g, c, survey_members(con, user, y, g, c))
     return page(f"{g}학년 {c}반 통계", stats.render(d, base),
                 crumb=f"<a href='/'>반 고르기</a> › <a href='/class?{base}'>{y}학년도 {g}학년 {c}반</a> › 통계", user=user)
+
+
+def view_applied(con, user, y=None, g=None, c=None, year=None):
+    """반을 주면 그 반 학생의 지원 현황(이름 있음), 아니면 학교 전체 모아 보기(이름 없음)."""
+    if y is None:
+        if not (user["is_admin"] or any(a["kind"] in ("담임", "학년") for a in user["assignments"])):
+            return None
+        return page("지원 · 결과 모아 보기", "<h1>지원 · 결과 모아 보기</h1><p class='sub'>담임이 학생 카드에 적은 지원을 해마다 모았습니다. 이름은 보이지 않습니다.</p>"
+                    + applied.summary_html(applied.summary(con, year), applied.years(con)), crumb="<a href='/'>반 고르기</a> › 지원 · 결과 모아 보기", user=user)
+    ms = survey_members(con, user, y, g, c)
+    if not ms:
+        return None
+    base = f"y={y}&g={g}&c={c}"
+    return page(f"{g}학년 {c}반 지원 · 결과", f"<div class='pn' style='float:right'><a class='btn' href='/applied'>학교 전체 모아 보기</a></div><h1>{g}학년 {c}반 지원 · 결과</h1>"
+                + applied.class_html(ms, applied.of_uids(con, [m["uid"] for m in ms]), y, g, c),
+                crumb=f"<a href='/'>반 고르기</a> › <a href='/class?{base}'>{y}학년도 {g}학년 {c}반</a> › 지원 · 결과", user=user)
 
 
 def survey_members(con, user, y, g, c):
@@ -786,9 +807,11 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     utable = visuals.univ_table(urows, tg["univs"], bool(al.get("total")), form)
     can_write = accounts.can_write_counsels(con, user, uid)
     gcards = goals.html_(goals.build(goals.load(con, uid), adm, urows, ov["mocks"]), uid, user["csrf"] if can_write else None, saved)
-    surv, sv_ans = [], None
+    surv, sv_ans, ap_tab = [], None, []
     if accounts.can_see_counsels(con, user, uid):
         sv_ans = next((v["a"] for v in survey.load(con, uid).values()), None)
+        ap_msg = {"a1": "지원을 더했습니다.", "a2": "결과를 저장했습니다.", "a0": "바뀐 내용이 없어 저장하지 않았습니다.", "a3": "지원을 지웠습니다. 아래 '지운 지원'에서 되살릴 수 있습니다.", "a4": "지원을 되살렸습니다."}.get(saved)
+        ap_tab = [("applied", "지원 · 결과", applied.tab_html(con, uid, applied.entry_year(cur["year"], cur["grade"]), user["csrf"] if can_write else None, ap_msg, admissions.UNIVS))]
         surv = [("survey", "학생 조사", survey.tab_html(survey.load(con, uid), uid, cur, ov["mocks"], user["csrf"] if can_write else None,
                                                     {"s1": "학생 조사를 저장했습니다.", "s0": "바뀐 내용이 없어 저장하지 않았습니다."}.get(saved)))]
     course = courses.html_(courses.build(con, naesin_view.student_naesin(con, uid), cur["grade"], goals.load(con, uid), sv_ans, rq), uid, uploads.can_upload(user))
@@ -819,7 +842,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  f"<div class='grid'>{charts}</div>"
                  f"<div class='tablewrap' style='margin-top:12px'><table><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div>"),
                 ("naesin", "내신 상세", naesin_html(con, uid, ex)),
-            ] + surv + [
+            ] + surv + ap_tab + [
                 ("records", "의견 · 상담", records_html(con, user, pf, fs, term, msg, edit_id, draft, as_role)),
             ], open_="records" if (msg or edit_id or draft or term or as_role) else "sum"))
     if user["is_admin"]:
@@ -1116,7 +1139,28 @@ def view_letter(con, uid, user):
 
 # ---------- 자료 올리기 ----------
 
-def view_upload(user, results=None):
+def upload_slots(con):
+    """한 번 올려 두는 참고 자료가 들어 있는지. 무엇을 올려야 하는지 잊지 않게 자리부터 보여 준다."""
+    def last(word):
+        r = con.execute("SELECT at FROM audit WHERE action='upload' AND detail LIKE ? ORDER BY id DESC LIMIT 1", (word + "%",)).fetchone()
+        return r[0][:10] if r else None
+    recs = courses.load(con)
+    al = alumni.load(con)
+    slots = [("학과별 권장과목", "구글 시트 '학생부 분석기 지식베이스' → 파일 → 다운로드 → Microsoft Excel(.xlsx)", "학생 카드 '교과 이수' 탭",
+              f"대학 {len({r['univ'] for r in recs})}곳 · 모집단위 {len(recs)}줄" if recs else None, last("학과별 권장과목")),
+             ("선배 대입 기록", "구글 시트 '우리학교 대입 univ_master' → 파일 → 다운로드 → Microsoft Excel(.xlsx)", "학생 카드 '진학 참고' 탭",
+              f"지원 {len(al)}건" if al else None, last("선배 대입 기록"))]
+    rows = ""
+    for name, how, where, have, at in slots:
+        state = (f"<span class='slot on'>✓ 들어 있음</span><div class='na' style='font-size:12.5px;margin-top:3px'>{E(have)}" + (f" · {at} 올림" if at else "") + "</div>"
+                 if have else "<span class='slot off'>아직 안 올림</span>")
+        rows += f"<tr><td class='l'><b>{name}</b><div class='na' style='font-size:12.5px'>쓰이는 곳: {where}</div></td><td class='l' style='font-size:13px'>{how}</td><td class='l'>{state}</td></tr>"
+    return ("<h2 style='margin-top:18px'>한 번 올려 두는 참고 자료 <span class='na' style='font-size:14px'>관리자</span></h2>"
+            "<p class='sub'>성적 파일과 같은 자리(아래 상자)에 끌어다 놓으면 됩니다. 시트가 바뀌면 다시 올리세요. 올릴 때마다 통째로 바뀝니다. 학생 이름은 저장하지 않습니다.</p>"
+            f"<div class='tablewrap'><table><tr><th class='l'>자료</th><th class='l'>받는 방법</th><th class='l'>지금</th></tr>{rows}</table></div>")
+
+
+def view_upload(user, results=None, con=None):
     tok = f"<input type='hidden' name='token' value='{E(user['csrf'])}'>"
     res = ""
     for r in results or []:
@@ -1139,6 +1183,7 @@ def view_upload(user, results=None):
                     "placeholder='예: 2026' style='max-width:140px'></label>") if user["is_admin"] else ""
     body = (f"<h1>자료 올리기</h1><p class='sub'>시험이 끝나면 파일을 여기에 끌어다 놓으세요. 학생마다 자동으로 나뉘어 저장되고, 학생 카드에 바로 나옵니다.</p>"
             f"{res}"
+            + (upload_slots(con) if con is not None and user["is_admin"] else "") +
             "<div class='grid' style='margin-top:16px'>"
             f"<form method='post' action='/upload' enctype='multipart/form-data' class='card' id='upform'>{tok}"
             "<label for='files' id='drop' style='display:block;border:2px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;margin:0'>"
@@ -1174,7 +1219,9 @@ def view_upload(user, results=None):
             "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
             + ("<li class='info'><b>명부</b> 나이스 <b>'학교생활기록부 학년이력' PDF</b>(반마다 한 파일, 여러 개 한꺼번에). 지난 학년 반·번호가 있어 학생이 정확히 이어집니다. 담임 이름은 저장하지 않습니다. 학번·이름 CSV도 됩니다(관리자).</li>"
                "<li class='info'><b>선배 대입 기록</b> 학교 '대입 univ_master' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
-               "'통합_master' 탭을 읽고 이름·반·번호는 저장하지 않습니다. 올릴 때마다 통째로 바뀝니다.</li>" if user["is_admin"] else "")
+               "'통합_master' 탭을 읽고 이름·반·번호는 저장하지 않습니다. 올릴 때마다 통째로 바뀝니다.</li>"
+               "<li class='info'><b>학과별 권장과목</b> '학생부 분석기 지식베이스' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
+               "'학과별권장과목' 탭을 읽습니다. 아래 표에서 들어 있는지 볼 수 있습니다.</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"
             "<script>(function(){const f=document.getElementById('files'),d=document.getElementById('drop'),p=document.getElementById('picked');"
             "const show=()=>{p.style.color='';d.style.borderColor='';p.textContent=f.files.length?'고른 파일: '+[...f.files].map(x=>x.name).join(', '):'아직 고른 파일이 없습니다';};f.addEventListener('change',show);"
@@ -1441,12 +1488,19 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/find":
                     out = view_find(con, user, q.get("q", ""))
                 elif u.path == "/upload":
-                    out = view_upload(user) if uploads.can_upload(user) else None
+                    out = view_upload(user, con=con) if uploads.can_upload(user) else None
                 elif u.path == "/":
                     out = view_home(con, user)
                 elif u.path == "/class":
                     out = view_class(con, int(q["y"]), int(q["g"]), int(q["c"]), user, q.get("sort"))
                     accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반")
+                elif u.path == "/applied":
+                    if "y" in q:
+                        out = view_applied(con, user, int(q["y"]), int(q["g"]), int(q["c"]))
+                        accounts.log(con, user["id"], "applied_view" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반 지원·결과")
+                    else:
+                        out = view_applied(con, user, year=int(q["year"]) if q.get("year", "").isdigit() else None)
+                        accounts.log(con, user["id"], "applied_view" if out else "denied", detail="학교 전체")
                 elif u.path == "/stats":
                     out = view_stats(con, int(q["y"]), int(q["g"]), int(q["c"]), user)
                     accounts.log(con, user["id"], "class" if out else "class_denied", detail=f"{int(q['y'])}학년도 {int(q['g'])}학년 {int(q['c'])}반 통계")
@@ -1599,7 +1653,7 @@ def make_handler(db_path, sessions=None, demo=False):
                             "파일을 고르지 않았거나 내용이 비어 있습니다. 파일을 폴더(바탕화면 등)에 먼저 저장한 뒤 "
                             "'파일 고르기'로 다시 골라 올려 주세요. 결과 화면이 나온 뒤에는 파일을 다시 골라야 합니다."]}]))
                         return
-                    self._send(view_upload(user, uploads.handle(con, db_path, user, form, files)))
+                    self._send(view_upload(user, uploads.handle(con, db_path, user, form, files), con))
                     return
                 if u.path == "/survey/upload":
                     try:
@@ -1714,6 +1768,25 @@ def make_handler(db_path, sessions=None, demo=False):
                     if ok:
                         accounts.log(con, user["id"], "survey" if path == "/survey" else "goal", uid=uid)
                     self._redirect(f"/student?uid={quote(uid)}{back}")
+                    return
+                elif path in ("/applied/add", "/applied/update", "/applied/remove", "/applied/restore"):
+                    if not accounts.can_write_counsels(con, user, uid):
+                        self._refuse(con, user, path, uid)
+                        return
+                    code = "a1"
+                    if path == "/applied/add":
+                        cur = insights.profile(con, uid)["enrollments"][-1]
+                        ov = overview.build(con, uid)
+                        applied.add(con, uid, form, applied.entry_year(cur["year"], cur["grade"]), ov["overall"], ov["scale"],
+                                    (ov["last_mock"] or {}).get("avg"), user["id"])
+                    elif path == "/applied/update":
+                        code = "a2" if applied.update(con, uid, int(form.get("id") or 0), form) else "a0"
+                    else:
+                        applied.remove(con, uid, int(form.get("id") or 0), restore=path.endswith("restore"))
+                        code = "a4" if path.endswith("restore") else "a3"
+                    if code != "a0":
+                        accounts.log(con, user["id"], "applied", uid=uid, detail=path.rsplit("/", 1)[-1])
+                    self._redirect(f"/student?uid={quote(uid)}&saved={code}#applied")
                     return
                 elif path in ("/counsel", "/counsel/delete", "/counsel/restore"):
                     if not accounts.can_write_counsels(con, user, uid):

@@ -41,9 +41,10 @@ def _add_col(con, table, col, decl):
 
 
 def ensure(con):
+    import applied
     import goals
     import survey
-    con.executescript(SCHEMA + goals.SCHEMA + survey.SCHEMA)
+    con.executescript(SCHEMA + goals.SCHEMA + survey.SCHEMA + applied.SCHEMA)
     # 교내 공유 이전에 만든 저장 파일에도 '누가 썼는지' 칸을 더한다(이전 글은 담임 의견, 쓴 사람 모름)
     _add_col(con, "opinions", "kind", "TEXT NOT NULL DEFAULT '담임'")
     _add_col(con, "opinions", "subject", "TEXT NOT NULL DEFAULT ''")

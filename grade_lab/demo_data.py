@@ -80,6 +80,31 @@ def add_courses(con):
     courses.save(con, {"rows": [dict(zip(cols, r)) for r in REC_SAMPLE]})
 
 
+def add_applied(con):
+    """연습용 지원·결과(2-1반 몇 명). 실제로는 3학년 담임이 적는다."""
+    import applied
+    import overview
+    rng = random.Random(SEED + 2)
+    pool = [("수시", "부산대", "간호학과", "학생부교과", "교과우수"), ("수시", "경북대", "컴퓨터학부", "학생부종합", "일반학생"),
+            ("수시", "부산대", "기계공학부", "학생부종합", "학생부종합"), ("수시", "전남대", "경영학부", "학생부교과", "일반"),
+            ("수시", "경상국립대", "간호학과", "학생부교과", "지역인재"), ("수시", "부산대", "국어국문학과", "논술", "논술"),
+            ("정시 가군", "부산대", "경영학과", "수능", ""), ("정시 나군", "경북대", "전자공학부", "수능", "")]
+    rows = con.execute("SELECT uid FROM enrollments WHERE school_year=2026 AND grade=2 AND class=1 ORDER BY number").fetchall()
+    for i, (uid,) in enumerate(rows):
+        if i % 3 == 2:
+            continue
+        ov = overview.build(con, uid)
+        for period, univ, dept, track, name in rng.sample(pool, 3 + i % 3):
+            n = ov["overall"] or 3.0
+            res = rng.choices(applied.RESULTS[:5], weights=(2, 1, 4 if n < 2.6 else 2, 1, 2 if n < 2.6 else 5))[0]
+            k = applied.add(con, uid, {"period": period, "univ": univ, "dept": dept, "track": track, "name": name, "result": res},
+                            2028, ov["overall"], ov["scale"], (ov["last_mock"] or {}).get("avg"))
+            if res == "불합격" and track != "수능" and rng.random() < 0.4:
+                applied.update(con, uid, k, {"result": res, "min_fail": "1"})
+            if res in applied.PASS and rng.random() < 0.4:
+                applied.update(con, uid, k, {"result": res, "registered": "1"})
+
+
 def build(db_path=DEMO_DB) -> Path:
     db_path = Path(db_path)
     for p in (db_path, Path(str(db_path) + "-wal"), Path(str(db_path) + "-shm")):
