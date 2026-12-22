@@ -1013,7 +1013,7 @@ def view_upload(user, results=None):
     if results:
         res = ("<h2>올린 결과</h2><p class='sub'>검산이 맞지 않거나 명부에 없는 학생은 저장하지 않고 이유를 보여 줍니다. "
                "명부를 고친 뒤 같은 파일을 다시 올리면 됩니다(이미 저장된 학생은 그대로 둡니다).</p>" + res)
-    admin_roster = ("<label style='margin-top:10px'>명부(CSV)를 올릴 때만: 학년도 <input type='text' name='year' inputmode='numeric' "
+    admin_roster = ("<label style='margin-top:10px'>명부를 올릴 때: 학년도 <span class='na'>(CSV는 꼭, 학년이력 PDF는 비워 두면 출력일로 정함)</span> <input type='text' name='year' inputmode='numeric' "
                     "placeholder='예: 2026' style='max-width:140px'></label>") if user["is_admin"] else ""
     body = (f"<h1>자료 올리기</h1><p class='sub'>시험이 끝나면 파일을 여기에 끌어다 놓으세요. 학생마다 자동으로 나뉘어 저장되고, 학생 카드에 바로 나옵니다.</p>"
             f"{res}"
@@ -1048,7 +1048,7 @@ def view_upload(user, results=None):
             "<li class='info'><b>내신</b> 나이스 <b>전과목 성적 일람표 엑셀</b>(지필 회차별 또는 학기말). 석차등급을 학년 수강자 안에서 계산하므로 <b>학년 전체</b> 파일을 올려 주세요.</li>"
             "<li class='info'><b>모의고사 성적 시트</b> OMR로 만든 학교 성적 시트(시트 이름 '1학년 data'·'2학년 data'·'3학년_data'). 학년 시트마다 따로 저장합니다. 원점수·표준점수·백분위·등급만 있고 문항 정오는 없습니다.</li>"
             "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
-            + ("<li class='info'><b>명부</b> 학번·이름(선택: 이전학번) CSV. 해마다 먼저 올립니다(관리자).</li>"
+            + ("<li class='info'><b>명부</b> 나이스 <b>'학교생활기록부 학년이력' PDF</b>(반마다 한 파일, 여러 개 한꺼번에). 지난 학년 반·번호가 있어 학생이 정확히 이어집니다. 담임 이름은 저장하지 않습니다. 학번·이름 CSV도 됩니다(관리자).</li>"
                "<li class='info'><b>선배 대입 기록</b> 학교 '대입 univ_master' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
                "'통합_master' 탭을 읽고 이름·반·번호는 저장하지 않습니다. 올릴 때마다 통째로 바뀝니다.</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"

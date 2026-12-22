@@ -339,6 +339,97 @@ def import_roster(con, year: int, rows: list[dict], commit=True) -> dict:
     return rep
 
 
+def import_history(con, year: int, students: list[dict]) -> dict:
+    """나이스 학년이력(hakjeok.read_pdf)으로 명부를 넣는다. 지난 학년의 반·번호가 적혀 있어 이름이 아니라 자리로 잇고, 지난 학년도 명부도 함께 채운다.
+    돌려주는 값: import_roster와 같고 past(지난 학년도에 채운 자리 수)가 더 있다."""
+    rep = {"new": 0, "linked": 0, "already": 0, "pending": [], "moved": [], "left": [], "past": 0}
+    stamp = datetime.now().isoformat(timespec="seconds")
+
+    def seat(y, g, c, n):
+        return con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?", (y, g, c, n)).fetchone()
+
+    def at(y, uid):
+        return con.execute("SELECT grade, class, number, hakbun, name FROM enrollments WHERE school_year=? AND uid=?", (y, uid)).fetchone()
+
+    def hold(s, why):
+        con.execute("INSERT OR REPLACE INTO roster_pending VALUES (?,?,?,?,?,?,?)", (year, s["hb"], s["name"], s["grade"], s["class"], s["number"], why))
+        rep["pending"].append((s["hb"], s["name"], why))
+
+    ready = []
+    for s in students:
+        s = dict(s, name=norm_name(s["name"]), hb=f"{s['grade']}{s['class']}{s['number']:02d}")
+        cohort = year - s["grade"]
+        # 1) 지난 학년 자리(학년 중에 반을 옮겼으면 옮기기 전 자리도)에 같은 이름이 있으면 그 학생
+        past = {}
+        for g, c, n in s["history"]:
+            if g < s["grade"]:
+                past[(cohort + g, g)] = (c, n)        # 그 학년의 마지막 자리
+        found = {r[0] for g, c, n in s["history"] if g < s["grade"] for r in [seat(cohort + g, g, c, n)] if r and norm_name(r[1]) == s["name"]}
+        here = seat(year, s["grade"], s["class"], s["number"])
+        if here and norm_name(here[1]) == s["name"]:
+            found.add(here[0])
+        if len(found) > 1:
+            hold(s, "학년마다 서로 다른 학생으로 저장되어 있음 → 같은 학생인지 확인")
+            continue
+        ready.append(dict(s, uid=next(iter(found), None), past=past, cohort=cohort))
+    mine = {s["uid"] for s in ready if s["uid"]}
+    # 2) 자리로 못 찾았는데 같은 학년에 같은 이름이 이미 있으면 짐작하지 않고 확인을 받는다
+    todo = []
+    for s in ready:
+        if not s["uid"]:
+            twin = [u for u, nm in con.execute("SELECT DISTINCT uid, name FROM enrollments WHERE school_year - grade = ?", (s["cohort"],))
+                    if norm_name(nm) == s["name"] and u not in mine]
+            if twin:
+                hold(s, "같은 학년에 같은 이름이 다른 자리로 저장되어 있음 → 같은 학생이면 잇고, 다른 학생이면 새로 등록한 뒤 다시 올리기")
+                continue
+        todo.append(s)
+    # 3) 올해 자리가 바뀐 학생은 모두 비우고 나서 새 자리에 앉힌다(서로 자리를 바꿔도 되게)
+    old = {}
+    for s in todo:
+        cur = at(year, s["uid"]) if s["uid"] else None
+        if cur and cur[:3] != (s["grade"], s["class"], s["number"]):
+            old[s["uid"]] = cur[3]
+    for u in old:
+        con.execute("DELETE FROM enrollments WHERE school_year=? AND uid=?", (year, u))
+    for s in todo:
+        here = seat(year, s["grade"], s["class"], s["number"])
+        if here and here[0] != s["uid"]:
+            if not s["uid"]:
+                hold(s, f"이 번호에 '{here[1]}'(으)로 등록되어 있음 → 이름이 잘못 적혔던 같은 학생이면 '이름 고치기'")
+                continue
+            # 지난해 자리로 이 학생임이 확인되었으니, 자리에 있던 학생은 전출 등으로 떠난 것이다(성적은 지우지 않는다)
+            con.execute("INSERT OR REPLACE INTO roster_left VALUES (?,?,?,?,?,?,?,?)",
+                        (year, here[0], s["grade"], s["class"], s["number"], s["hb"], here[1], stamp))
+            con.execute("DELETE FROM enrollments WHERE school_year=? AND uid=?", (year, here[0]))
+            rep["left"].append((s["hb"], here[1]))
+            here = None
+        if not s["uid"]:
+            s["uid"] = _next_uid(con, s["cohort"] + 1)
+            con.execute("INSERT INTO students VALUES (?,?,?,?)", (s["uid"], s["name"], s["cohort"] + 1, stamp))
+            rep["new"] += 1
+        elif here:
+            rep["already"] += 1
+        elif s["uid"] in old:
+            rep["moved"].append((old[s["uid"]], s["hb"], s["name"]))
+        else:
+            rep["linked"] += 1
+        if not here:
+            _enroll(con, year, s["uid"], s["grade"], s["class"], s["number"], s["hb"], s["name"])
+        con.execute("DELETE FROM roster_pending WHERE school_year=? AND hakbun=?", (year, s["hb"]))
+        con.execute("DELETE FROM roster_left WHERE school_year=? AND uid=?", (year, s["uid"]))
+        for (y, g), (c, n) in s["past"].items():
+            if at(y, s["uid"]):
+                continue
+            r = seat(y, g, c, n)
+            if r:
+                rep.setdefault("notes", []).append(f"{s['hb']} {s['name']}: {y}학년도 {g}학년 {c}반 {n}번에 '{r[1]}' 학생이 있어 지난 자리는 넣지 않음")
+                continue
+            _enroll(con, y, s["uid"], g, c, n, f"{g}{c}{n:02d}", s["name"])
+            rep["past"] += 1
+    con.commit()
+    return rep
+
+
 def pending(con) -> list[dict]:
     """명부 확인 필요 학생과 이어 줄 후보(한 학년 아래 작년 명부에서 아직 올해 명부에 없는 학생, 같은 이름 먼저)."""
     out = []
@@ -836,6 +927,9 @@ def import_file(con, path, replace=False, file_name=None, exam=None, make_roster
         if saenggibu.is_saenggibu(path):
             return import_saenggibu(con, saenggibu.read_pdf(path), file_name,
                                     hashlib.sha256(path.read_bytes()).hexdigest(), replace, make_roster)
+        import hakjeok
+        if hakjeok.is_history(path):
+            return _empty_rep([f"{file_name}: 나이스 학년이력(명부)입니다. 화면의 '자료 올리기'에서 관리자가 올리거나 '3_명부_넣기.bat'에 넣어 주세요"])
         return import_pdf(con, path, replace)
     if path.suffix.lower() in (".xlsx", ".xlsm"):
         import mocksheet
@@ -897,7 +991,13 @@ def main(argv):
     con = connect(db)
     cmd = argv[0]
     if cmd == "roster":
-        rep = import_roster(con, int(argv[1]), read_roster_csv(argv[2]))
+        if argv[2].lower().endswith(".pdf"):
+            import hakjeok
+            res = hakjeok.read_pdf(argv[2])
+            rep = import_history(con, int(argv[1]), res["students"])
+            rep["pending"] = [("", who, why) for who, why in res["problems"]] + rep["pending"]
+        else:
+            rep = import_roster(con, int(argv[1]), read_roster_csv(argv[2]))
         for a, b, nm in rep["moved"]:
             print(f"  자리 옮김 {nm}: {a} → {b}")
         for hb, nm in rep["left"]:

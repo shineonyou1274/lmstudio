@@ -13,6 +13,7 @@ from pathlib import Path
 
 import accounts
 import alumni
+import hakjeok
 import store
 
 MAX_BYTES = 40 * 1024 * 1024       # 한 번에 올리는 크기(통지표 PDF 여러 반)
@@ -148,29 +149,49 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
                 r["problems"].append("명부를 넣으려면 학년도(예: 2026)를 적어 주세요.")
                 continue
         elif ext not in SCORE_EXT:
-            r["problems"].append("모의고사 통지표·학생부(PDF), 모의고사 성적 시트·내신 일람표(엑셀 .xlsx), 명부(CSV)만 올릴 수 있습니다. "
+            r["problems"].append("모의고사 통지표·학생부(PDF), 모의고사 성적 시트·내신 일람표(엑셀 .xlsx), 명부(나이스 학년이력 PDF 또는 CSV)만 올릴 수 있습니다. "
                                  "구글 시트는 '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받아 올려 주세요.")
             continue
         tmp = _tmp_dir(db_path) / f"{secrets.token_hex(8)}{ext}"
         try:
             tmp.write_bytes(data)
-            if ext == ".csv":
-                r["title"] = f"{year}학년도 명부"
-                rows = store.read_roster_csv(tmp)
+            history = ext == ".pdf" and hakjeok.is_history(tmp)
+            if history and not user["is_admin"]:
+                r["title"] = "나이스 학년이력(명부)"
+                r["problems"].append("명부는 관리자만 넣을 수 있습니다.")
+                continue
+            if ext == ".csv" or history:
+                res = hakjeok.read_pdf(tmp) if history else {"problems": []}
+                if history:       # 적은 학년도가 있으면 그것을, 없으면 출력일로 정한다
+                    y = (fields.get("year") or "").strip()
+                    year = int(y) if y.isdigit() and 2000 <= int(y) <= 2100 else res["year"]
+                    if not year:
+                        r["title"] = "나이스 학년이력(명부)"
+                        r["problems"].append("파일에서 출력일을 찾지 못했습니다. 아래 학년도 칸에 올해 학년도를 적고 다시 올려 주세요.")
+                        continue
+                rows = res["students"] if history else store.read_roster_csv(tmp)
+                r["title"] = f"{year}학년도 명부" + (" · 나이스 학년이력 " + ", ".join(sorted({f"{s['grade']}학년 {s['class']}반" for s in rows})) if history else "")
+                if history and not rows:
+                    r["problems"] += [f"{w}: {why}" for w, why in res["problems"]] or ["읽은 학생이 없습니다. 나이스에서 학년이력을 PDF로 다시 저장해 주세요."]
+                    accounts.log(con, user["id"], "upload_fail", detail=f"명부 {year}: {fname} · 읽은 학생 없음")
+                    continue
                 if not rows:
                     r["problems"].append("읽은 학생이 없습니다. 첫 줄에 '학번, 이름'(또는 '학년, 반, 번호, 이름')이 있고 쉼표로 나뉜 CSV인지 확인해 주세요. "
                                          "엑셀에서 '다른 이름으로 저장 → CSV(쉼표로 분리)'로 만들면 됩니다.")
                     accounts.log(con, user["id"], "upload_fail", detail=f"명부 {year}: {fname} · 읽은 학생 없음")
                     continue
-                rep = store.import_roster(con, year, rows)
+                rep = store.import_history(con, year, rows) if history else store.import_roster(con, year, rows)
                 r["ok"] = True
-                r["summary"] = (f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                r["summary"] = ((f"{len(rows)}명 읽음 · " if history else "")
+                                + f"새 학생 {rep['new']}명 · 작년과 이음 {rep['linked']}명 · 이미 있음 {rep['already']}명"
+                                + (f" · 지난 학년도 자리 {rep['past']}개도 채움" if rep.get("past") else "")
                                 + (f" · 반·번호 바뀜 {len(rep['moved'])}명" if rep["moved"] else "")
                                 + (f" · 새 명부에 없어 자리를 비움 {len(rep['left'])}명" if rep["left"] else "")
                                 + (f" · 확인 필요 {len(rep['pending'])}명은 '관리자 → 명부 확인'에서 이어 주세요" if rep["pending"] else ""))
-                r["held"] = [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
+                r["held"] = [f"{w}: {why}" for w, why in res["problems"]] + [f"{hb} {nm}: {why}" for hb, nm, why in rep["pending"]]
                 r["notes"] = ([f"{nm}: {a} → {b}로 옮김(성적은 그대로 이어짐)" for a, b, nm in rep["moved"]]
-                              + [f"{hb} {nm}: 새 명부에 없어 올해 반에서 뺌(지난 성적은 남아 있음)" for hb, nm in rep["left"]])
+                              + [f"{hb} {nm}: 새 명부에 없어 올해 반에서 뺌(지난 성적은 남아 있음)" for hb, nm in rep["left"]]
+                              + rep.get("notes", []))
                 accounts.log(con, user["id"], "upload", detail=f"명부 {year}: {fname}")
                 continue
             if ext in (".xlsx", ".xlsm") and alumni.is_alumni_workbook(tmp):

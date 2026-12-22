@@ -14,6 +14,7 @@ grade_lab/local_data/
 *.pdf
 !grade_lab/tests/fixtures/tongjipyo_*.pdf
 !grade_lab/tests/fixtures/saenggibu_*.pdf
+!grade_lab/tests/fixtures/hakjeok_sample.pdf
 # 성적 일람표 엑셀
 *.xlsx
 *.xls

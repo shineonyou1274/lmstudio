@@ -5,8 +5,8 @@ cd /d "%~dp0"
 set PY=python
 where python >nul 2>nul || set PY=py
 if "%~1"=="" (
-  echo 명부 CSV 파일을 이 아이콘 위로 끌어다 놓으세요.
-  echo 열: 학번, 이름   ^(선택: 이전학번^)
+  echo 명부 파일을 이 아이콘 위로 끌어다 놓으세요. 나이스 학년이력 PDF 또는 CSV.
+  echo CSV 열: 학번, 이름   ^(선택: 이전학번^)
   pause
   exit /b
 )
