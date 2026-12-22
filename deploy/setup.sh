@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 성적 상담실 클라우드 설치 (Ubuntu 22.04 / 24.04 서버 한 대)
 #
-#   curl -fsSL https://raw.githubusercontent.com/shineonyou1274/for-teachers/main/deploy/setup.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/shineonyou1274/lmstudio/main/deploy/setup.sh | sudo bash
 #   curl -fsSL .../setup.sh | sudo bash -s -- --domain grade.우리학교.kr     (학교 도메인이 있을 때)
 #
 # 하는 일
@@ -14,7 +14,7 @@
 # 여러 번 실행해도 된다(새 버전으로 다시 맞춘다). 성적 자료는 지우지 않는다.
 set -euo pipefail
 
-REPO="https://github.com/shineonyou1274/for-teachers.git"
+REPO="https://github.com/shineonyou1274/lmstudio.git"
 BRANCH="main"
 DOMAIN=""
 while [ $# -gt 0 ]; do
