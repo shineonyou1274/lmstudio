@@ -16,6 +16,8 @@ import visuals
 E = lambda s: html.escape("" if s is None else str(s))  # noqa: E731
 
 CSS = """
+.paper-wrap.sheet{margin-bottom:18px;break-after:page;page-break-after:always}.paper-wrap.sheet:last-of-type{break-after:auto;page-break-after:auto}
+@media print{.paper-wrap.sheet{margin:0}}
 .brief ul{margin:0;padding-left:18px}.brief li{margin:3px 0;line-height:1.5}
 .brief .last{background:#fbe9f0;border-radius:10px;padding:10px 14px;line-height:1.6}
 .brief .blank{border:1px solid #d9d5df;border-radius:10px;height:96px;padding:8px 12px;font-size:11.5px;color:#7a7f98}
@@ -25,7 +27,7 @@ CSS = """
 """
 
 
-def render(pf, ov, fs, dg, counsels, uni, targets, cards=(), notes=()):
+def render(pf, ov, fs, dg, counsels, uni, targets, cards=(), notes=(), bare=False):
     """counsels: 볼 수 없으면 None. uni: visuals.univ_rows 결과. targets: {univs, memo}|None.
     cards: 관심 전형(goals.build). 있으면 관심 대학 표 대신 넣는다. notes: 학생 조사에서 볼 점(볼 수 있는 선생님에게만)."""
     cur = pf["enrollments"][-1]
@@ -66,6 +68,8 @@ def render(pf, ov, fs, dg, counsels, uni, targets, cards=(), notes=()):
              + sec("관심 전형" if cards else "관심 대학", uni_t)
              + "<div class='two'>" + sec("오늘 나눈 이야기", "<div class='blank'></div>") + sec("다음까지 약속", "<div class='blank'>다음 확인일 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일</div>") + "</div>"
              "<div class='foot'><span>선생님만 보는 종이입니다. 다 쓰면 파쇄해 주세요. 내용은 학생 카드 '의견 · 상담'에 옮겨 적으면 다음 상담 때 다시 나옵니다.</span></div></div>")
+    if bare:                       # 반 전체 인쇄: 종이만 돌려준다
+        return paper.replace(" id='paper'", "", 1)
     opt = ("<label><input type='checkbox' id='nolast' checked> 지난 상담 내용 넣기</label>" if counsels is not None else "")
     return (f"<div class='noprint' style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><div><h1>상담 한 장</h1>"
             f"<p class='sub'>상담 전에 훑어보고, 상담하면서 적는 종이입니다.</p></div><div class='opts' style='display:flex;gap:14px;align-items:center'>{opt}"
@@ -74,4 +78,19 @@ def render(pf, ov, fs, dg, counsels, uni, targets, cards=(), notes=()):
             "<script>(function(){const P=document.getElementById('paper'),b=document.getElementById('nolast');"
             "function fit(){P.style.zoom='';P.style.minHeight='0';if(innerWidth<=640&&!matchMedia('print').matches)return;const h=P.scrollHeight;P.style.minHeight='';P.style.zoom=h>1110?String(Math.max(.72,1110/h)):'';}"
             "if(b)b.addEventListener('change',()=>{document.querySelector(\"[data-opt='last']\").style.display=b.checked?'':'none';fit();});"
+            "window.addEventListener('beforeprint',fit);fit();})();</script>")
+
+
+def render_all(title, papers, has_last=True):
+    """반 전체 인쇄. papers: render(..., bare=True)로 만든 종이들. 학생마다 한 장씩 끊어 찍는다."""
+    opt = "<label><input type='checkbox' id='nolast' checked> 지난 상담 내용 넣기</label>" if has_last else ""
+    return (f"<div class='noprint' style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap'><div><h1>{E(title)}</h1>"
+            f"<p class='sub'>학생마다 상담 한 장을 번호순으로 이었습니다. 모두 {len(papers)}장입니다. 선생님만 보는 종이이니 다 쓰면 파쇄해 주세요.</p></div>"
+            f"<div class='opts' style='display:flex;gap:14px;align-items:center'>{opt}"
+            "<button class='btn pri' type='button' onclick='window.print()'>모두 인쇄하기</button></div></div>"
+            + "".join(f"<div class='paper-wrap sheet'>{p}</div>" for p in papers)
+            + "<script>(function(){const Ps=[...document.querySelectorAll('.paper.brief')],b=document.getElementById('nolast');"
+            "function fit(){for(const P of Ps){P.style.zoom='';P.style.minHeight='0';if(innerWidth<=640&&!matchMedia('print').matches){P.style.minHeight='';continue;}"
+            "const h=P.scrollHeight;P.style.minHeight='';P.style.zoom=h>1110?String(Math.max(.72,1110/h)):'';}}"
+            "if(b)b.addEventListener('change',()=>{document.querySelectorAll(\"[data-opt='last']\").forEach(e=>e.style.display=b.checked?'':'none');fit();});"
             "window.addEventListener('beforeprint',fit);fit();})();</script>")

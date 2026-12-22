@@ -122,7 +122,7 @@ def render(d, y, g, c, f="all", sort="") -> str:
     return (f"<h1>{g}학년 {c}반 상담 진행판</h1><p class='sub'>{y}학년도(3월~이듬해 2월)의 상담 기록을 모았습니다. 상담 내용은 싣지 않습니다. "
             "지금 담임·학년부장·관리자만 봅니다.</p>"
             f"<div class='apk bdk'>{tiles}</div>"
-            f"<div class='bdbarrow noprint'><div>{chips}</div><div>{order}</div></div>"
+            f"<div class='bdbarrow noprint'><div>{chips}</div><div>{order}<a class='bdchip' href='/brief/all?{q}'>반 전체 인쇄</a></div></div>"
             "<div class='aplg'><span><i class='bdsq s'></i>학생 상담</span><span><i class='bdsq p'></i>학부모 포함</span>"
             "<span><i class='bdsq now'></i>이번 달</span><span class='bdtick'><i class='on'>조</i>학생 조사 <i class='on'>대</i>관심 대학 <i class='on'>의</i>담임 의견</span></div>"
             f"<div class='card bd' style='padding:0;overflow-x:auto'><table><thead><tr><th>번호</th><th>이름</th><th>상담</th><th>학부모</th>"

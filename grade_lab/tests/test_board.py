@@ -98,6 +98,30 @@ class Web(unittest.TestCase):
         self.assertIn('class="lock"', h)
         self.assertEqual(self.get(self.hr11, "/class?y=2026&g=2&c=1")[0], 403)
 
+    def test_print_whole_class(self):
+        st, h, _ = self.get(self.hr, "/brief/all?y=2026&g=2&c=1")
+        self.assertEqual(st, 200)
+        self.assertEqual(h.count("class='paper-wrap sheet'"), 1)                    # 2-1반 학생 한 명
+        self.assertEqual(h.count("상담 한 장 · 선생님용"), 1)
+        self.assertNotIn("id='paper'", h)
+        self.assertIn("모두 인쇄하기", h)
+        self.assertIn("/brief/all?y=2026&g=2&c=1", self.get(self.hr, "/class?y=2026&g=2&c=1")[1])
+        self.assertEqual(self.get(self.hr11, "/brief/all?y=2026&g=2&c=1")[0], 403)
+        self.assertEqual(self.get(None, "/brief/all?y=2026&g=2&c=1")[0], 303)
+        self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='brief_all'"), 1)
+
+    def test_long_upload_report_is_folded(self):
+        import app
+        user = {"csrf": "t", "is_admin": True, "name": "관리자", "assignments": []}
+        res = [{"ok": True, "name": "a.xlsx", "title": "시험", "summary": "요약", "problems": [],
+                "held": [f"{i}줄: 2025학년도 명부에 1학년 1반 {i}번이 없음" for i in range(1, 41)]}]
+        h = app.view_upload(user, res)
+        self.assertIn("저장하지 않은 나머지 37건 보기", h)
+        self.assertLess(h.index("<details>"), h.index("1학년 1반 4번이 없음"))        # 넷째 줄부터는 접힌 안에
+        self.assertLess(h.index("1학년 1반 3번이 없음"), h.index("<details>"))
+        self.assertIn("href='#upform'", h)
+        self.assertIn("name='make_roster' value='1' style='width:auto;margin-top:3px' checked", h)
+
     def test_admin_sets_school_name(self):
         self.assertEqual(self.post(self.hr, "/admin/school", {"name": "몰래고"})[0], 403)
         self.assertEqual(self.post(self.boss, "/admin/school", {"name": " 가상 <b>고등학교 ", "line": "함께 자라는 학교"})[0], 303)
