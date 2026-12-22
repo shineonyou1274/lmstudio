@@ -1276,10 +1276,16 @@ def view_upload(user, results=None, con=None):
         res += (f"<div class='card' style='margin-top:10px'><ul class='facts'><li class='{tone}'><b>{'✓' if r['ok'] else '✕'} {E(r['title'] or r['name'])}</b>"
                 f"<span class='na'> · {E(r['name'])}</span><br>{E(r['summary'])}</li>{lines}</ul></div>")
     want_roster = bool(user["is_admin"]) and any("명부" in h and "없음" in h for r in results or [] for h in r["held"] + r["problems"])
-    if want_roster:
-        res = ("<div class='notice'><b>명부에 없는 학생이 있어 그 학생의 성적은 저장하지 않았습니다.</b> "
+    roster_on = bool(getattr(results, "roster_on", False))
+    if want_roster and roster_on:
+        res = ("<div class='notice'><b>'명부에 없는 학생도 넣기'를 켜고 올렸지만, 명부에 넣지 못한 학생이 있습니다.</b> "
+               "아래 '명부 확인 필요' 줄에 까닭이 있으면 관리자 화면의 '명부'에서 확인해 주세요. 까닭이 없는 줄은 파일에 지금 학번이 없는 학생(전출 등)입니다. "
+               "같은 파일을 다시 올려도 달라지지 않습니다.</div>") + res
+    elif want_roster:
+        res = ("<div class='notice'><b>명부에 없는 학생이 있어 그 학생의 성적은 저장하지 않았습니다.</b> 이번에는 '명부에 없는 학생도 넣기'가 <b>꺼진 채로</b> 올라왔습니다. "
                "성적은 그 학년도 명부의 반·번호로 학생을 찾는데, 그 자리에 학생이 없었습니다(그해 명부를 아직 넣지 않았거나 일부만 넣은 경우). "
-               "<a href='#upform'>아래 올리기 상자</a>에 '명부에 없는 학생도 넣기'를 켜 두었습니다. 같은 파일을 다시 골라 올리면 파일의 반·번호·이름으로 명부를 채우고 저장합니다.</div>") + res
+               "<a href='#upform'>아래 올리기 상자</a>에 '명부에 없는 학생도 넣기'를 켜 두었습니다. 이 화면에서 바로 같은 파일을 다시 골라 올리면 "
+               "파일의 반·번호·이름으로 명부를 채우고 저장합니다. 화면을 새로 고치면 표시가 풀리니 다시 켜 주세요.</div>") + res
     if results:
         res = ("<h2>올린 결과</h2><p class='sub'>검산이 맞지 않거나 명부에 없는 학생은 저장하지 않고 이유를 보여 줍니다. "
                "명부를 고친 뒤 같은 파일을 다시 올리면 됩니다(이미 저장된 학생은 그대로 둡니다).</p>" + res)

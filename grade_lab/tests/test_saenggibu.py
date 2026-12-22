@@ -178,11 +178,11 @@ class Save(unittest.TestCase):
         self.assertIn("새로 저장 2명", out[0]["summary"])
         import app
         page = app.view_upload(ADMIN, out)
-        self.assertNotIn("명부에 없는 학생이 있습니다", page)
+        self.assertNotIn("명부에 없는 학생이 있어", page)
         self.assertNotIn("value='1' style='width:auto;margin-top:3px' checked", page)
         out = uploads.handle(store.connect(self.d / "t2.db"), self.d / "t2.db", ADMIN, {}, [("a.pdf", data)])
         page = app.view_upload(ADMIN, out)
-        self.assertIn("명부에 없는 학생이 있습니다", page)
+        self.assertIn("명부에 없는 학생이 있어", page)
         self.assertIn("checked", page)                         # 다시 올릴 때 바로 켜져 있음
         teacher = dict(ADMIN, is_admin=0)
         self.assertNotIn("make_roster", app.view_upload(teacher, out))

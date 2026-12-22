@@ -119,6 +119,12 @@ class Web(unittest.TestCase):
         self.assertIn("저장하지 않은 나머지 37건 보기", h)
         self.assertLess(h.index("<details>"), h.index("1학년 1반 4번이 없음"))        # 넷째 줄부터는 접힌 안에
         self.assertLess(h.index("1학년 1반 3번이 없음"), h.index("<details>"))
+        self.assertIn("꺼진 채로", h)
+        on = __import__("uploads")._Results(True)
+        on += res
+        h2 = app.view_upload(user, on)                                              # 켜고 올렸는데도 남았으면 다시 올리라고 하지 않는다
+        self.assertIn("켜고 올렸지만", h2)
+        self.assertNotIn("꺼진 채로", h2)
         self.assertIn("href='#upform'", h)
         self.assertIn("name='make_roster' value='1' style='width:auto;margin-top:3px' checked", h)
 

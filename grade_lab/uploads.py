@@ -105,10 +105,11 @@ def _result_of(rep, fname) -> dict:
     if rep.get("roster_made"):
         m = rep["roster_made"]
         r["summary"] += f" · 파일로 명부 만듦(새 학생 {m['new']}명, 작년과 이음 {m['linked']}명, 확인 필요 {len(m['pending'])}명)"
+        r["pending"] = [f"명부 확인 필요 · {hb} {name}: {why}" for hb, name, why in m["pending"]]
     if rep["seen_before"]:
         r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
     r["problems"] = list(rep["file_problems"])
-    r["held"] = [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
+    r["held"] = r.pop("pending", []) + [f"{pg}{'쪽' if isinstance(pg, int) else ''}: {why}" for pg, why in rep["held"]]
     r["notes"] = [f"{pg}: {why}" for pg, why in rep.get("warnings", [])]
     return r
 
@@ -129,6 +130,13 @@ def why_failed(e) -> str:
     return f"파일 모양이 예상과 다릅니다. 파일 종류를 확인해 주세요(오류: {type(e).__name__})."
 
 
+class _Results(list):
+    """결과 목록. roster_on: 이번에 '명부에 없는 학생도 넣기'를 켜고 올렸는지(화면 안내가 달라진다)."""
+    def __init__(self, roster_on=False):
+        super().__init__()
+        self.roster_on = bool(roster_on)
+
+
 def handle(con, db_path, user, fields, files) -> list[dict]:
     """파일마다 결과: {name, ok, title, lines:[], held:[], problems:[]}. 학년 시트가 여럿인 모의 시트는 시트마다 하나."""
     # 이미 저장된 성적을 새 파일로 바꾸는 일은 관리자만(학교 전체 성적을 덮어쓸 수 있으므로)
@@ -136,7 +144,7 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
     make_roster = fields.get("make_roster") == "1" and bool(user["is_admin"])
     hint = exam_hint(fields.get("exam_ym"))
     _sweep(db_path)
-    out = []
+    out = _Results(make_roster)
     for fname, data in files:
         ext = Path(fname).suffix.lower()
         r = {"name": fname, "ok": False, "title": "", "summary": "", "held": [], "problems": []}
