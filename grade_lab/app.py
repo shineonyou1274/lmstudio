@@ -620,7 +620,9 @@ def view_classes(con, user=None):
             if tiles:
                 part += f"<h3 class='gh'>{g}학년</h3><div class='classlist'>{tiles}</div>"
         if part:
-            body += (f"<h2>{y}학년도</h2>" if user else "") + part
+            past = ("<p class='sub'>지난 학년도의 반입니다. 지금 학생들이 그때 있던 반이며, 학생은 한 명으로 이어져 있어 "
+                    "어느 반에서 들어가도 같은 학생 화면이 열립니다.</p>") if y != this_year else ""
+            body += (f"<h2>{y}학년도{'' if y == this_year else ' · 지난 학년도'}</h2>{past}" if user else "") + part
     return page("반 고르기", body, crumb="<a href='/'>처음</a> › 학급 들어가기", user=user)
 
 
