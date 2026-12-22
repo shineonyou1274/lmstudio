@@ -287,9 +287,11 @@ def render(d, base):
         pct = 100 * m["ok"] / m["n"] if m["n"] else 0
         mark = f"<u style='left:{100 * m['grade']:.1f}%' title='학년 전체 {100 * m['grade']:.0f}%'></u>" if m["grade"] is not None else ""
         near = ", ".join(f"<a href='/student?uid={quote(s['uid'])}#adm'>{E(s['name'])}</a>" for s in m["near"])
+        none = "" if near else " none"
+        near = near or "<span class='na'>—</span>"
         rows += (f"<div class='nm' title='{E(m['text'])}'>{m['name']}</div>"
                  f"<div class='hb' title='{m['n']}명 가운데 {m['ok']}명'><div class='t'><i style='width:{pct:.1f}%'></i>{mark}</div><b>{m['ok']}명</b></div>"
-                 f"<div class='na'>{'—' if m['prev'] is None else str(m['prev']) + '명'}</div><div class='near{'' if near else ' none'}'>{near or "<span class='na'>—</span>"}</div>")
+                 f"<div class='na'>{'—' if m['prev'] is None else str(m['prev']) + '명'}</div><div class='near{none}'>{near}</div>")
     unk = max((m["unknown"] for m in d["mins"]), default=0)
     out += (f"<h2>수능 최저를 맞추는 학생 <span class='na' style='font-size:14px'>{E(d['last']['label'])}</span></h2>"
             "<p class='sub'>국·수·영·탐구 가운데 잘 본 과목으로 센 것입니다(탐구는 한 과목). 대학마다 '수학 포함', 한국사 같은 조건이 더 붙으니 학생별로는 학생 카드의 관심 전형에서 확인해 주세요. "
