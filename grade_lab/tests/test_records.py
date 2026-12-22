@@ -167,7 +167,7 @@ class Server(unittest.TestCase):
     def test_every_teacher_sees_every_student(self):
         st, html_, _ = self.get(self.hr, "/")
         self.assertIn("내가 맡은 반", html_)
-        self.assertIn("2학년 2반", html_)
+        self.assertIn("2학년 2반", self.get(self.hr, "/classes")[1])
         self.assertEqual(self.get(self.hr, f"/student?uid={self.uid2}")[0], 200)
         self.assertEqual(self.get(self.math, "/class?y=2026&g=2&c=2")[0], 200)
         self.assertGreaterEqual(self.count("SELECT COUNT(*) FROM audit WHERE action='view'"), 1)
@@ -248,7 +248,7 @@ class Server(unittest.TestCase):
         self.assertIn("잠시 잠겼습니다", html_)
         who = self.login_as("hr21")
         self.assertEqual(self.post(who, "/logout", {})[0], 303)
-        self.assertEqual(self.get(who, "/")[0], 303)         # 로그아웃하면 다시 로그인해야 함
+        self.assertEqual(self.get(who, "/password")[0], 303)         # 로그아웃하면 다시 로그인해야 함
         self.assertEqual(self.get(self.hr, "/")[0], 200)      # 다른 로그인은 그대로
 
     # --- 검수에서 찾은 문제 ---
@@ -288,7 +288,7 @@ class Server(unittest.TestCase):
         b = self.login_as("pw2")
         self.assertEqual(self.post(a, "/password", {"old": PW, "new": "new-pass-789", "new2": "new-pass-789"})[0], 303)
         self.assertEqual(self.get(a, "/")[0], 200)                 # 바꾼 사람은 그대로
-        self.assertEqual(self.get(b, "/")[0], 303)                 # 다른 곳의 로그인은 끝남
+        self.assertEqual(self.get(b, "/password")[0], 303)                 # 다른 곳의 로그인은 끝남
 
     def test_letter_names_the_real_homeroom(self):
         _, html_, _ = self.get(self.hr, f"/letter?uid={self.uid2}")     # 2-2 학생: 담임 배정이 없다
@@ -342,7 +342,7 @@ class Server(unittest.TestCase):
         gone = self.login_as("gone")
         gid = self.count("SELECT id FROM users WHERE login='gone'")
         self.assertEqual(self.post(self.boss, "/admin/active", {"user_id": gid, "on": 0})[0], 303)
-        self.assertEqual(self.get(gone, "/")[0], 303)                                  # 막으면 바로 로그아웃
+        self.assertEqual(self.get(gone, "/password")[0], 303)                                  # 막으면 바로 로그아웃
         self.assertEqual(self.raw("POST", "/login", {"login": "gone", "password": PW})[0], 401)
         self.post(self.boss, "/admin/active", {"user_id": gid, "on": 1})
         st, html_, _ = self.post(self.boss, "/admin/reset", {"user_id": gid})

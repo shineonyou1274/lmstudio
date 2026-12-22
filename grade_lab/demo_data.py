@@ -84,6 +84,8 @@ def add_applied(con):
     """연습용 지원·결과(2-1반 몇 명). 실제로는 3학년 담임이 적는다."""
     import applied
     import overview
+    import records
+    records.ensure(con)
     rng = random.Random(SEED + 2)
     pool = [("수시", "부산대", "간호학과", "학생부교과", "교과우수"), ("수시", "경북대", "컴퓨터학부", "학생부종합", "일반학생"),
             ("수시", "부산대", "기계공학부", "학생부종합", "학생부종합"), ("수시", "전남대", "경영학부", "학생부교과", "일반"),
@@ -103,6 +105,35 @@ def add_applied(con):
                 applied.update(con, uid, k, {"result": res, "min_fail": "1"})
             if res in applied.PASS and rng.random() < 0.4:
                 applied.update(con, uid, k, {"result": res, "registered": "1"})
+
+
+def add_counsels(con, today=None):
+    """연습용 상담 기록(2-1반). 몇 명은 아직 못 만났고, 몇 명은 확인일이 지났다."""
+    import records
+    from datetime import date, timedelta
+    records.ensure(con)
+    d = today or date.today()
+    rng = random.Random(SEED + 3)
+    y = 2026
+    lo, hi = date(y, 3, 10), min(d, date(y + 1, 2, 20))
+    if hi <= lo:
+        return
+    topics = ("1학기 첫 상담", "모의고사 뒤 상담", "진로와 선택 과목", "기말고사 계획", "학부모 상담", "생활 습관")
+    rows = con.execute("SELECT uid FROM enrollments WHERE school_year=? AND grade=2 AND class=1 ORDER BY number", (y,)).fetchall()
+    for i, (uid,) in enumerate(rows):
+        if i % 6 == 4:
+            continue                                   # 아직 못 만난 학생
+        days = sorted(lo + timedelta(days=rng.randrange((hi - lo).days + 1)) for _ in range(1 + (i * 7) % 4))
+        if i % 5 == 0:
+            days = [min(x, hi - timedelta(days=50)) for x in days]   # 오래 못 만난 학생
+        for k, day in enumerate(days):
+            parent = (i * 3 + k) % 5 == 0
+            nxt = ""
+            if k == len(days) - 1 and i % 3 == 0:
+                nxt = max(day, d + timedelta(days=(-6 if i % 2 else 4))).isoformat()
+            records.save_counsel(con, uid, {"day": day.isoformat(), "target": "학생과 학부모" if parent else "학생",
+                                            "method": "전화" if parent else "대면", "topic": topics[(i + k) % len(topics)],
+                                            "content": "연습용으로 넣은 상담 기록입니다.", "agreed": "", "next_day": nxt})
 
 
 def build(db_path=DEMO_DB) -> Path:
@@ -164,6 +195,9 @@ def build(db_path=DEMO_DB) -> Path:
             t += 1
     add_naesin(con, people, seats, rng)
     add_surveys(con)
+    add_courses(con)
+    add_applied(con)
+    add_counsels(con)
     con.close()
     return db_path
 

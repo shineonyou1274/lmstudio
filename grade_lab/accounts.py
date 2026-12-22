@@ -135,6 +135,19 @@ def get_scope(con) -> str:
     return r[0] if r and r[0] in SCOPES else DEFAULT_SCOPE
 
 
+def get_school(con) -> dict:
+    """첫 화면에 적는 학교 이름과 한 줄 소개(관리자가 정한다). 없으면 빈 글."""
+    got = dict(con.execute("SELECT key, value FROM settings WHERE key IN ('school_name', 'school_line')").fetchall())
+    return {"name": got.get("school_name", ""), "line": got.get("school_line", "")}
+
+
+def set_school(con, name: str, line: str):
+    for k, v, limit in (("school_name", name, 30), ("school_line", line, 80)):
+        v = " ".join(str(v or "").split())[:limit]
+        con.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+    con.commit()
+
+
 def set_scope(con, scope: str):
     if scope not in SCOPES:
         raise ValueError("보기 범위는 학년별 또는 전교생만 고를 수 있습니다")
@@ -356,7 +369,7 @@ ACTION_NAME = {"view": "학생 카드 열람", "denied": "열람 거절", "login
                "class": "반 화면 열람", "class_denied": "반 화면 거절", "save_denied": "저장 거절", "upload_fail": "올리기 실패",
                "brief": "상담 한 장", "target": "관심 대학 저장", "goal": "관심 전형 고침",
                "survey": "학생 조사 저장", "survey_view": "반 학생 조사 봄", "survey_file": "반 학생 조사 엑셀 받음",
-               "applied": "지원·결과 고침", "applied_view": "지원·결과 모아 봄", "applied_file": "반 지원·결과 엑셀 받음"}
+               "applied": "지원·결과 고침", "applied_view": "지원·결과 모아 봄", "applied_file": "반 지원·결과 엑셀 받음", "board": "반 상담 진행판 봄"}
 
 
 def audit_rows(con, limit=200, uid=None, user_id=None, action=None):
