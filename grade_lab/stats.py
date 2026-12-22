@@ -29,6 +29,8 @@ CSS = """
 .st h2{margin-top:36px}.st .lg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);margin:0 0 10px}
 .st .lg i{display:inline-block;vertical-align:-1px;margin-right:6px}
 .st .lg .sq{width:12px;height:12px;border-radius:3px}.st .lg .ln{width:16px;height:0;border-top:2px solid var(--ink)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px}
+.pair svg{max-width:360px;display:block;margin:6px auto 0}
 .dist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .dist .card b{font-size:16px}.dist .m{font-size:13px;color:var(--ink-2);margin:2px 0 6px}.dist .m b{font-size:13px}
 .dist svg text{font-size:11px}.dist svg text.n{fill:var(--ink);font-weight:700;font-size:11.5px}
@@ -210,7 +212,7 @@ def _flow(rows):
     lo, hi = max(1, int(min(vals) - 0.5)), min(9, int(max(vals) + 1.5))
     X = lambda i: L + (W - L - R_) * (i + 0.5) / len(pts)  # noqa: E731
     Y = lambda v: T + (H - T - B) * (v - lo) / (hi - lo)  # noqa: E731
-    s = f"<svg viewBox='0 0 {W} {H}' role='img' aria-label='모의 평균 등급 흐름' style='max-width:640px'>"
+    s = f"<svg viewBox='0 0 {W} {H}' role='img' aria-label='모의 평균 등급 흐름' style='max-width:520px;display:block;margin:auto'>"
     for k in range(lo, hi + 1):
         s += f"<line x1='{L}' x2='{W - R_}' y1='{Y(k):.1f}' y2='{Y(k):.1f}' stroke='var(--grid)'/><text x='{L - 8}' y='{Y(k) + 4:.1f}' text-anchor='end' style='font-size:11.5px'>{k}</text>"
     for key, color, dash, name in (("grade", "var(--muted)", "4 4", "학년"), ("cls", "var(--navy)", "", "우리 반")):
@@ -277,9 +279,19 @@ def render(d, base):
     out += (f"<h2>과목별 등급 분포 <span class='na' style='font-size:14px'>{E(d['last']['label'])}</span></h2>"
             "<p class='sub'>모의고사 9등급입니다. 막대 위 숫자가 학생 수이고, 왼쪽이 좋은 등급입니다.</p>" + lg + f"<div class='dist'>{cards}</div>")
     flow = _flow(d["flow"])
+    pair = ""
     if flow:
-        out += ("<div class='card' style='margin-top:12px'><b>모의 평균 등급 흐름</b><p class='sub' style='margin:2px 0 6px'>국·수·영·탐구 평균 · 위쪽이 좋은 등급"
-                + (" · 점선은 학년 전체" if whole else "") + f"</p>{flow}</div>")
+        pair += ("<div class='card'><b>모의 평균 등급 흐름</b><p class='sub' style='margin:2px 0 6px'>국·수·영·탐구 평균 · 위쪽이 좋은 등급"
+                 + (" · 점선은 학년 전체" if whole else "") + f"</p>{flow}</div>")
+    if na:
+        keys = range(1, na["scale"])
+        pair += (f"<div class='card'><b>내신 평균 분포</b> <span class='na'>{E(na['label'])}</span>"
+                 f"<p class='sub' style='margin:2px 0 6px'>학점을 반영한 학기 평균 석차등급({na['scale']}등급제) · '1'은 1점대(1.00~1.99)</p>"
+                 f"<div class='m'>반 평균 <b>{na['mean']:.2f}</b>등급 · {na['n']}명"
+                 + (" · 가로줄은 학년 전체 비율대로일 때" if na["share"] else "") + "</div>"
+                 f"{_bars(na['counts'], na['share'], na['n'], keys, 'var(--rose)', '점대')}</div>")
+    if pair:
+        out += f"<div class='pair'>{pair}</div>"
 
     # 2. 수능 최저
     rows = "<div class='h'>기준</div><div class='h'>맞춘 학생</div><div class='h'>지난번</div><div class='h near'>한 등급만 더 올리면 되는 학생</div>"
@@ -319,16 +331,6 @@ def render(d, base):
                 f"<div class='card'><div class='sub2'>{h}{''.join(line(r) for r in low) or '<div class=na style=grid-column:1/-1>전국 평균보다 낮은 세부영역이 없습니다.</div>'}</div>"
                 + (f"<details style='margin-top:12px'><summary class='sub' style='cursor:pointer'>나머지 {len(rest)}개 영역 보기</summary><div class='sub2' style='margin-top:8px'>{''.join(line(r) for r in rest)}</div></details>" if rest else "")
                 + "</div>")
-
-    # 4. 내신
-    if na:
-        keys = range(1, na["scale"])
-        out += (f"<h2>내신 평균 분포 <span class='na' style='font-size:14px'>{E(na['label'])}</span></h2>"
-                f"<p class='sub'>학점을 반영한 학기 평균 석차등급({na['scale']}등급제)입니다. '1'은 1점대(1.00~1.99)라는 뜻입니다.</p>"
-                "<div class='lg'><span><i class='sq' style='background:var(--rose)'></i>우리 반 학생 수</span>"
-                + ("<span><i class='ln'></i>학년 전체 비율대로라면 나올 학생 수</span>" if na["share"] else "") + "</div>"
-                f"<div class='dist'><div class='card'><b>{E(na['label'])} 평균</b><div class='m'>반 평균 <b>{na['mean']:.2f}</b>등급 · {na['n']}명</div>"
-                f"{_bars(na['counts'], na['share'], na['n'], keys, 'var(--rose)', '점대')}</div></div>")
 
     out += _survey(d["survey"], base)
     return f"<div class='st'>{out}</div>"

@@ -145,6 +145,8 @@ PHONE_CSS = """
 .scrollhint{position:relative}
 #mini{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--navy-soft);font-size:14.5px}
 #mini b{font-variant-numeric:tabular-nums}#mini .linkbtn{margin-left:auto;color:var(--ink-2)}
+.sbs td{padding:5px 10px}.sbs tr.sbt td{border-top:1px solid var(--line);padding-top:9px}.sbs tr:not(.sbt) td{border-top:0;padding-bottom:9px}
+.sbs .sbk{color:var(--muted);font-size:12px;width:1%}.sbs .sbn{color:var(--rose);font-size:16px;margin:0 2px}.sbs .sbm{color:var(--navy);font-weight:600}
 .my{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
 .my .card{padding:18px 20px}.my h3{font-family:"Noto Serif KR","Batang",serif;font-size:22px;margin:0}.my h3 small{font-family:"Pretendard",sans-serif;font-size:13px;color:var(--muted);font-weight:400;margin-left:8px}
 .my dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 14px;font-size:14px}.my dt{color:var(--muted)}.my dd{margin:0;font-weight:600}
@@ -242,6 +244,7 @@ def grade_chart(title, labels, groups, values, medians, sub=""):
 
 SHOW_FACTS = 8   # 눈에 띄는 점은 처음에 이만큼만 보이고 나머지는 '더 보기'로
 
+MIN_BAND_ITEMS = 5   # 난이도 구간의 문항이 이보다 적으면 정답률 숫자를 적지 않는다
 BAND_NAME = {"A": "A 쉬움", "B": "B", "C": "C", "D": "D", "E": "E 어려움"}
 PATTERN = {"easy_loss": ("쉬운 문항에서 점수를 잃는 경향", "down"), "hard_block": ("어려운 문항에서 막히는 경향", "down")}
 
@@ -260,6 +263,11 @@ def difficulty_svg(prof):
                  f'<text x="{L - 8}" y="{y + 3}" text-anchor="end">{r["n"]}문항</text>'
                  f'<line x1="{X(0)}" x2="{X(100)}" y1="{y}" y2="{y}" stroke="var(--line)"/>')
         if r["me"] is None:
+            continue
+        if r["n"] < MIN_BAND_ITEMS:      # 문항이 너무 적으면 0%·100%가 쉽게 나오므로 숫자를 내세우지 않는다
+            s.append(f'<circle cx="{X(r["me"])}" cy="{y}" r="4" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5">'
+                     f'<title>문항이 {r["n"]}개뿐이라 참고만 하세요 · 이 학생 {r["me"]:.0f}% · 같은 점수대 {r["peer"]:.0f}%</title></circle>'
+                     f'<text x="{W}" y="{y + 3}" text-anchor="end">문항 적음</text>')
             continue
         s.append(f'<line x1="{X(r["peer"])}" x2="{X(r["peer"])}" y1="{y - 7}" y2="{y + 7}" stroke="var(--ink-2)" stroke-width="2.5">'
                  f'<title>같은 점수대 {r["peer"]:.0f}%</title></line>'
@@ -371,20 +379,17 @@ def naesin_html(con, uid, mock_exams):
         row = sb["table"].get(area)
         if not row:
             continue
-        tds = ""
+        nae, mk = "", ""
         for p in per:
-            c = row.get(p)
-            if not c:
-                tds += "<td class='na'>—</td>"
-                continue
-            nae = "<br>".join(f"<b>{g}</b> <span class='na' style='font-size:11px'>{E(sj)}</span>" for sj, g, _ in c["naesin"]) or "<span class='na'>—</span>"
-            mk = " · ".join(f"{m}월 {g}" for m, g in c["mock"]) or "—"
-            tds += f"<td><div style='font-size:12px;color:var(--muted)'>내신</div>{nae}<div style='font-size:12px;color:var(--muted);margin-top:4px'>모의</div><span style='font-size:12px'>{mk}</span></td>"
-        trs += f"<tr><td class='l'>{area}</td>{tds}</tr>"
+            c = row.get(p) or {"naesin": [], "mock": []}
+            nae += "<td>" + (" ".join(f"<b class='sbn' title='{E(sj)}'>{g}</b>" for sj, g, _ in c["naesin"]) or "<span class='na'>—</span>") + "</td>"
+            mk += "<td>" + (" → ".join(f"<span class='sbm' title='{m}월'>{g}</span>" for m, g in c["mock"]) or "<span class='na'>—</span>") + "</td>"
+        trs += (f"<tr class='sbt'><td class='l' rowspan='2'><b>{area}</b></td><td class='l sbk'>내신</td>{nae}</tr>"
+                f"<tr><td class='l sbk'>모의</td>{mk}</tr>")
     side = (f"<div class='card' style='grid-column:1/-1'><b>내신과 모의고사 나란히</b>"
-            f"<p class='sub' style='margin:0'>같은 학기끼리 위아래로만 놓았습니다. 내신은 {max(S['scale'] for S in sems)}등급제(우리 학교 수강자 안의 위치), "
-            f"모의고사는 9등급(전국 응시자 안의 위치)이라 숫자를 직접 비교하지 않습니다.</p>"
-            f"<div style='overflow-x:auto;margin-top:6px'><table style='font-size:13px'><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div></div>")
+            f"<p class='sub' style='margin:0'>같은 학기끼리 위아래로 놓았습니다. 내신은 {max(S['scale'] for S in sems)}등급제(우리 학교 수강자 안의 위치), "
+            f"모의고사는 9등급(전국 응시자 안의 위치)이라 숫자를 직접 비교하지 않습니다. 모의고사는 그 학기에 본 순서대로입니다.</p>"
+            f"<div style='overflow-x:auto;margin-top:6px'><table class='sbs' style='font-size:14px'><tr><th class='l'>영역</th><th></th>{head}</tr>{trs}</table></div></div>")
     note = ("<p class='sub'>'나이스 학생부 값'이라고 적힌 학기는 학교생활기록부에 적힌 성적 그대로입니다. "
             "'일람표로 계산한 값'은 일람표의 학기 합계로 이 프로그램이 계산한 것이라(교육청 지침 기준) "
             "나이스 값과 다를 수 있습니다. 그 학기의 학생부를 올리면 학생부 값으로 바뀝니다. "
