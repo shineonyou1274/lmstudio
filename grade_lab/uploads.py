@@ -97,10 +97,11 @@ def _result_of(rep, fname) -> dict:
                and (rep["saved"] + rep["same"] + rep["replaced"] > 0 or not rep["held"]))
     r["summary"] = (f"새로 저장 {rep['saved']}명 · 이미 있음 {rep['same']}명"
                     + (f" · 바꿈 {rep['replaced']}명" if rep["replaced"] else "")
-                    + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else ""))
+                    + (f" · 저장하지 않음 {len(rep['held'])}건" if rep["held"] else "")
+                    + (f" · 지금 명부에 없는 학생 {rep['gone']}명은 " + ("등급 계산에만 넣음" if rep.get("ranked") else "저장하지 않음") if rep.get("gone") else ""))
     if rep.get("roster_made"):
         m = rep["roster_made"]
-        r["summary"] += f" · 시트로 명부 만듦(새 학생 {m['new']}명, 작년과 이음 {m['linked']}명, 확인 필요 {len(m['pending'])}명)"
+        r["summary"] += f" · 파일로 명부 만듦(새 학생 {m['new']}명, 작년과 이음 {m['linked']}명, 확인 필요 {len(m['pending'])}명)"
     if rep["seen_before"]:
         r["summary"] += f" · 이 파일은 {rep['seen_before'][:16].replace('T', ' ')}에 올린 적이 있습니다"
     r["problems"] = list(rep["file_problems"])
@@ -216,7 +217,7 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
             if "parts" in rep:          # 학교 모의고사 성적 시트: 학년 시트마다 결과 하나
                 out.pop()
                 if rep["file_problems"] or not rep["parts"]:
-                    r["title"] = "모의고사 성적 시트"
+                    r["title"] = "성적 엑셀 파일"
                     r["problems"] = list(rep["file_problems"]) or ["읽을 학년 시트가 없음"]
                     out.append(r)
                 for part in rep["parts"]:

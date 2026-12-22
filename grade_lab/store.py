@@ -31,6 +31,9 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from naesin import round_half_up
+from subjects import canon
+
 HERE = Path(__file__).parent
 # 실제 자료는 프로그램 폴더 밖에 둔다. 새 버전으로 프로그램 폴더를 바꿔도 쌓인 성적이 지워지지 않게.
 # 예: 프로그램이 C:\ai-lab\lmstudio 이면 자료는 C:\ai-lab\성적자료\school.db
@@ -105,6 +108,10 @@ CREATE TABLE IF NOT EXISTS naesin_scores (
 CREATE TABLE IF NOT EXISTS naesin_dist (        -- 일람표에 있던 그 과목 점수 전체(누구 것인지는 적지 않음). 석차등급을 맞게 내려고 둔다
   nexam_id TEXT NOT NULL, subject TEXT NOT NULL, scores TEXT NOT NULL,
   PRIMARY KEY (nexam_id, subject)
+);
+CREATE TABLE IF NOT EXISTS naesin_expect (      -- 학기말 원점수가 정수뿐인 자료(리로스쿨)에 적힌 예상등급. 소수 점수가 있는 일람표를 넣으면 지운다
+  nexam_id TEXT NOT NULL, uid TEXT NOT NULL REFERENCES students(uid), subject TEXT NOT NULL, grade INTEGER NOT NULL,
+  PRIMARY KEY (nexam_id, uid, subject)
 );
 CREATE TABLE IF NOT EXISTS roster_left (        -- 새 명부에 없어 자리를 비운 학생(전출 등). 성적은 지우지 않는다
   school_year INTEGER NOT NULL, uid TEXT NOT NULL, grade INTEGER, class INTEGER, number INTEGER, hakbun TEXT, name TEXT, at TEXT,
@@ -553,12 +560,14 @@ def _save_sheet(con, exam_id, uid, rec, h, import_id):
 
 def _same_scores(con, exam_id, uid, areas) -> bool:
     """저장된 점수와 새 점수가 (둘 다 적힌 칸에서) 모두 같은가. 파일 종류가 달라도 값으로 견준다."""
+    # 백분위는 자료마다 정수 또는 소수로 적혀 있어, 한쪽이 정수면 반올림 차이까지 같은 값으로 본다
     old = {a: v for a, *v in con.execute("SELECT area, raw, std, percentile, grade FROM mock_scores WHERE exam_id=? AND uid=?", (exam_id, uid))}
     if set(old) != set(areas):
         return False
     for a, v in areas.items():
-        for x, y in zip(old[a], (v.get("raw"), v.get("std"), v.get("percentile"), v.get("grade"))):
-            if x is not None and y is not None and abs(float(x) - float(y)) > 1e-6:
+        for i, (x, y) in enumerate(zip(old[a], (v.get("raw"), v.get("std"), v.get("percentile"), v.get("grade")))):
+            whole = i == 2 and x is not None and y is not None and (float(x).is_integer() or float(y).is_integer())
+            if x is not None and y is not None and abs(float(x) - float(y)) > (0.5 if whole else 0) + 1e-6:
                 return False
     return True
 
@@ -656,10 +665,22 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
                 (nid, m["school_year"], m["semester"], m["grade"], m["kind"], m["round"]))
     cur = con.execute("INSERT INTO imports (file_name, file_hash, imported_at, exam_id, n_pages) VALUES (?,?,?,?,?)",
                       (file_name, file_hash, datetime.now().isoformat(timespec="seconds"), nid, len(res["students"])))
-    credits = {s["name"]: s["credits"] for s in res["subjects"]}
+    credits = {canon(s["name"]): s["credits"] for s in res["subjects"]}
+    for t in ("naesin_scores", "naesin_dist", "naesin_expect"):       # 예전에 '영어2'로 저장한 과목도 '영어Ⅱ'로 맞춘다
+        for (name,) in con.execute(f"SELECT DISTINCT subject FROM {t} WHERE nexam_id=?", (nid,)).fetchall():
+            if canon(name) != name:
+                con.execute(f"UPDATE OR IGNORE {t} SET subject=? WHERE nexam_id=? AND subject=?", (canon(name), nid, name))
+    whole = bool(res.get("whole")) and m["kind"] == "학기말"            # 원점수가 정수뿐인 자료
+
+    def near(a, b):      # 학기말: 88.46과 88은 같은 성적(정수로 반올림한 값)
+        return a == b or (m["kind"] == "학기말" and (float(a).is_integer() or float(b).is_integer())
+                          and round_half_up(a) == round_half_up(b))
     had = con.execute("SELECT 1 FROM naesin_scores WHERE nexam_id=? LIMIT 1", (nid,)).fetchone() is not None
     for st in res["students"]:
         where = f"{st['row']}행"
+        if st.get("problems"):
+            rep["held"].append((where, " · ".join(st["problems"])))
+            continue
         enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
                           (m["school_year"], m["grade"], st["class"], st["number"])).fetchone()
         if not enr:
@@ -669,27 +690,35 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
         if norm_name(enr[1]) != norm_name(st["name"]):
             rep["held"].append((where, f"{m['grade']}학년 {st['class']}반 {st['number']}번: 일람표 이름과 명부 이름이 다름"))
             continue
-        new = {k: v for k, v in st["scores"].items() if v is not None}
+        new = {canon(k): v for k, v in st["scores"].items() if v is not None}
         rows = con.execute("SELECT subject, score, credits FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, uid)).fetchall()
         old = {k: v for k, v, _ in rows}
         if old == new and all(credits[k] == cr for k, _, cr in rows):
             rep["same"] += 1
             continue
-        if old and not replace:
+        finer = old.keys() == new.keys() and all(near(old[k], new[k]) for k in new)
+        if finer and whole:            # 이미 소수까지 있는 성적이 있으면 그대로 둔다
+            rep["same"] += 1
+            continue
+        if old and not replace and not finer:
             rep["held"].append((where, "이미 저장된 같은 시험 성적과 다름 (성적 정정이면 관리자가 '바꾸기'를 켜고 올리기)"))
             continue
         if old:
             con.execute("DELETE FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, uid))
+            con.execute("DELETE FROM naesin_expect WHERE nexam_id=? AND uid=?", (nid, uid))
             rep["replaced"] += 1
         con.executemany("INSERT INTO naesin_scores VALUES (?,?,?,?,?)",
                         [(nid, uid, k, credits[k], v) for k, v in new.items()])
+        if whole:
+            con.executemany("INSERT OR REPLACE INTO naesin_expect VALUES (?,?,?,?)",
+                            [(nid, uid, canon(k), g) for k, g in st.get("expect", {}).items() if canon(k) in new])
         rep["saved"] += 1
-    if not any("이미 저장된" in w for _, w in rep["held"]):       # 바꾸지 않기로 한 파일의 점수 분포는 쓰지 않는다
+    if not any("이미 저장된" in w for _, w in rep["held"]) and not (whole and had and not rep["saved"]):       # 바꾸지 않기로 한 파일의 점수 분포는 쓰지 않는다
         dist = {}
         for st in res["students"]:
             for k, v in st["scores"].items():
                 if v is not None:
-                    dist.setdefault(k, []).append(v)
+                    dist.setdefault(canon(k), []).append(v)
         con.execute("DELETE FROM naesin_dist WHERE nexam_id=?", (nid,))
         con.executemany("INSERT INTO naesin_dist VALUES (?,?,?)", [(nid, k, json.dumps(sorted(v, reverse=True))) for k, v in dist.items()])
     con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
@@ -716,7 +745,7 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
     top = _empty_rep(res["problems"])
     top["parts"] = []
     ex0 = exam or res.get("exam")
-    if not ex0:
+    if not ex0 and not all(sh.get("exam") for sh in res["sheets"]):
         top["file_problems"].append("파일 이름에서 시험 연도·달을 찾지 못함 → 파일 이름을 '2026 6월 …'처럼 바꾸거나 시험 연월을 적어 주세요")
         return top
     prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
@@ -726,7 +755,8 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
         rep["sheet"] = sh.get("title")
         top["parts"].append(rep)
         g = sh["grade"]
-        ex = {"year": ex0["year"], "month": ex0["month"], "grade": g}
+        when = sh.get("exam") or ex0
+        ex = {"year": when["year"], "month": when["month"], "grade": g}
         ex["kind"] = exam_kind(ex)
         eid = exam_id_of(ex)
         rep["exam_id"] = eid
@@ -767,6 +797,11 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
                                            "areas": s["areas"]}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
             old = con.execute("SELECT record_hash FROM mock_sheets WHERE exam_id=? AND uid=?", (eid, uid)).fetchone()
             if old and (old[0] == h or _same_scores(con, eid, uid, s["areas"])):
+                if old[0] != h:         # 먼저 넣은 자료에 비어 있던 칸(원점수 등)만 채운다
+                    for area, a in s["areas"].items():
+                        con.execute("UPDATE mock_scores SET raw=COALESCE(raw,?), std=COALESCE(std,?), percentile=COALESCE(percentile,?), "
+                                    "grade=COALESCE(grade,?) WHERE exam_id=? AND uid=? AND area=?",
+                                    (a.get("raw"), a.get("std"), a.get("percentile"), a.get("grade"), eid, uid, area))
                 rep["same"] += 1
                 continue
             if old and not replace:
@@ -799,6 +834,52 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
         con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
                     (rep["saved"], rep["same"], len(rep["held"]), import_id))
     con.commit()
+    return top
+
+
+def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, make_roster=False) -> dict:
+    """riroschool.read_xlsx 결과를 시험마다 저장한다. → {parts:[시험마다 보고], file_problems, …}
+    make_roster(관리자): 파일의 학번·현재학번으로 학년별 명부도 채운다. 지금 없는 학생(전출 등)은 명부에 넣지 않는다."""
+    import riroschool
+    top = _empty_rep(res["problems"])
+    top["parts"] = []
+    if res["problems"]:
+        return top
+    prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
+    people = riroschool.people_of(res["sheets"])
+    made = import_history(con, people["year"], people["students"]) if make_roster else None
+    terms = {(s["exam"]["year"], s["exam"]["grade"]) for s in res["sheets"]}
+    if not any(_roster_exists(con, y, g) for y, g in terms):
+        top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
+        return top
+    now = {f"{s['grade']}{s['class']:02d}{s['number']:02d}" for s in people["students"]}
+    for sh in res["sheets"]:
+        ex = sh["exam"]
+        gone = []           # 지금은 없고 명부에도 없는 학생: 저장하지 않지만 석차 계산에는 들어간다
+        for st in sh["students"]:
+            key = st["now"] and f"{st['now'][0]}{int(st['now'][1:-2]):02d}{st['now'][-2:]}"
+            if key not in now and not con.execute("SELECT 1 FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                                                  (ex["year"], ex["grade"], st["class"], st["number"])).fetchone():
+                gone.append(st["row"])
+        if sh["problems"]:
+            part = _empty_rep(f"{sh['title']}: {p}" for p in sh["problems"])
+        elif not _roster_exists(con, ex["year"], ex["grade"]):
+            part = _empty_rep([f"{sh['title']}: {ex['year']}학년도 {ex['grade']}학년 명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 올려 주세요"])
+        elif ex["type"] == "모의":
+            part = import_mocksheet(con, {"problems": [], "sheets": [sh]}, file_name, file_hash, replace)["parts"][0]
+            part.pop("sheet", None)
+        else:
+            meta = {"school_year": ex["year"], "semester": ex["semester"], "grade": ex["grade"], "kind": ex["kind"], "round": ex["round"]}
+            part = import_ilram(con, {"meta": meta, "subjects": sh["subjects"], "students": sh["students"], "problems": [], "whole": True},
+                                file_name, file_hash, replace)
+        if gone:
+            tails = tuple(f"{r}{u}" for r in gone for u in ("행", "줄"))
+            part["held"] = [h for h in part["held"] if not str(h[0]).endswith(tuple(" " + t for t in tails)) and str(h[0]) not in tails]
+            part["gone"], part["ranked"] = len(gone), ex["type"] == "내신"
+        part["seen_before"] = prev[0] if prev and not top["parts"] else None      # 시험마다 되풀이하지 않고 처음에 한 번만
+        top["parts"].append(part)
+    if made and top["parts"]:
+        top["parts"][0]["roster_made"] = made
     return top
 
 
@@ -938,6 +1019,9 @@ def import_file(con, path, replace=False, file_name=None, exam=None, make_roster
             res["exam"] = mocksheet.exam_from_name(Path(file_name).stem)
             return import_mocksheet(con, res, file_name, hashlib.sha256(path.read_bytes()).hexdigest(), replace,
                                     exam, make_roster)
+        import riroschool
+        if riroschool.is_riro_workbook(path):
+            return import_riro(con, riroschool.read_xlsx(path), file_name, hashlib.sha256(path.read_bytes()).hexdigest(), replace, make_roster)
         import ilramphyo
         res = ilramphyo.read_xlsx(path)
         return import_ilram(con, res, path.name, hashlib.sha256(path.read_bytes()).hexdigest(), replace)

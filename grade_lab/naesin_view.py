@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import statistics
 from collections import Counter, defaultdict
 
 import naesin
@@ -39,13 +40,14 @@ def area_of(subject: str, kyogwa: str | None = None) -> str | None:
 class NaesinCache:
     def __init__(self, con, rules=None):
         self.con, self.rules, self._rank = con, rules or naesin.DEFAULT_RULES, {}
+        self._stat = {}
 
     def ranks(self, nid, subject):
-        """그 학기말·과목 수강자 전체의 석차등급(원점수 기준). 일람표에 있던 점수 전체(naesin_dist)로 줄 세운다.
+        """그 시험·과목 수강자 전체의 석차등급. 학기말은 환산 점수 합계(소수 둘째 자리)로 석차를 매긴다. 일람표에 있던 점수 전체(naesin_dist)로 줄 세운다.
         명부에 없어 저장하지 못한 학생도 석차에는 들어가야 등급이 맞다."""
         k = (nid, subject)
         if k not in self._rank:
-            places = int(self.rules["total_rounding"]["places"])
+            places = naesin.basis_places(self.rules)
             tot = {u: round_half_up(D(sc), places) for u, sc in self.con.execute(
                 "SELECT uid, score FROM naesin_scores WHERE nexam_id=? AND subject=?", (nid, subject))}
             row = self.con.execute("SELECT scores FROM naesin_dist WHERE nexam_id=? AND subject=?", (nid, subject)).fetchone()
@@ -59,7 +61,15 @@ class NaesinCache:
             if scale_of(y, g) == 9:
                 rules = {**rules, "grade_ratio": {**rules["grade_ratio"], "cumulative": CUM9}}
             self._rank[k] = (naesin.rank_grades(tot, rules), len(tot))
+            self._stat[k] = (statistics.fmean(map(float, tot.values())), statistics.pstdev(map(float, tot.values()))) if tot else (None, 0)
         return self._rank[k]
+
+    def where(self, nid, subject, uid, score) -> dict:
+        """그 시험·과목에서의 위치: 과목평균과 Z점수((내 점수 − 평균) ÷ 표준편차). 수강자 전체 점수로 직접 계산한다."""
+        rk, n = self.ranks(nid, subject)
+        mean, sd = self._stat[(nid, subject)]
+        return {"grade": rk[uid]["grade"], "rank": rk[uid]["rank"], "ties": rk[uid]["ties"], "n": n, "mean": mean,
+                "z": (float(score) - mean) / sd if sd else None}
 
 
 def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
@@ -71,13 +81,17 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
         "FROM naesin_scores s JOIN naesin_exams e USING (nexam_id) WHERE s.uid=? "
         "ORDER BY e.school_year, e.semester", (uid,)).fetchall()
     sems = {}
-    for nid, y, sem, g, kind, rnd, subj, cr, score in rows:
+    expect = {(n, s): g for n, s, g in con.execute("SELECT nexam_id, subject, grade FROM naesin_expect WHERE uid=?", (uid,))}
+    for nid, y, sem, g, kind, rnd, name, cr, score in rows:
+        subj = subjects.canon(name)
         S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
                                        "subjects": {}, "has_final": False, "scale": scale_of(y, g)})
         r = S["subjects"].setdefault(subj, {"subject": subj, "credits": cr, "area": area_of(subj), "rounds": {},
                                             "pe_arts": is_pe_arts(subj)})
         if kind == "지필":
             r["rounds"][rnd] = score
+            if not r["pe_arts"] and not subjects.no_rank(subj):
+                r.setdefault("round_pos", {})[rnd] = cache.where(nid, name, uid, score)
         else:
             S["has_final"] = True
             total = round_half_up(D(score), int(rules["total_rounding"]["places"]))
@@ -91,19 +105,23 @@ def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
                                     if n.startswith("과학탐구실험") else naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60}))
             else:
                 r["achievement"] = naesin.achievement(total, {"A": 90, "B": 80, "C": 70, "D": 60})
-                rk, n = cache.ranks(nid, subj)
-                r["grade"], r["rank"], r["ties"], r["takers"] = rk[uid]["grade"], rk[uid]["rank"], rk[uid]["ties"], n
+                p = cache.where(nid, name, uid, score)
+                r["grade"], r["rank"], r["ties"], r["takers"], r["avg"], r["z"] = p["grade"], p["rank"], p["ties"], p["n"], p["mean"], p["z"]
+                if (nid, name) in expect:      # 소수 점수를 모르는 자료(리로스쿨): 석차를 다시 매길 수 없어 그 자료의 예상등급을 쓴다
+                    r.update({"grade": expect[(nid, name)], "rank": None, "ties": None, "expected": True})
+                    S["expected"] = True
     # 학생부(나이스) 성적이 있는 학기는 그 값을 쓴다. 일람표로 계산한 값보다 학생부가 맞다.
     for (y, sem, g, subj, kind, area, cr, raw, avg, std, ach, rk, n) in con.execute(
             "SELECT school_year, semester, grade, subject, kind, area, credits, raw, avg, std, achievement, rank_grade, takers "
             "FROM naesin_official WHERE uid=? ORDER BY school_year, semester", (uid,)):
+        subj = subjects.canon(subj)
         S = sems.setdefault((y, sem), {"year": y, "semester": sem, "grade": g, "label": f"고{g} {sem}학기",
                                        "subjects": {}, "has_final": False, "scale": scale_of(y, g)})
         if not S.get("official"):
             S["official"] = True
             # 학기말을 일람표로 계산한 과목은 지우고(지필 회차 점수만 남긴다) 학생부 값으로 채운다
             for r in S["subjects"].values():
-                for k in ("sum", "total", "achievement", "grade", "rank", "ties", "takers"):
+                for k in ("sum", "total", "achievement", "grade", "rank", "ties", "takers", "avg", "z", "expected"):
                     r.pop(k, None)
         S["has_final"] = True
         r = S["subjects"].setdefault(subj, {"subject": subj, "rounds": {}})

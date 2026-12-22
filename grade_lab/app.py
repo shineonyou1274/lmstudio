@@ -278,6 +278,18 @@ def _g(v):
     return "—" if v is None else f"{v:g}"
 
 
+def _z(z):
+    return "" if z is None else f" · Z {z:+.1f}"
+
+
+def _place(p):
+    """지필 점수 밑에 작게: 지금 점수만으로 본 등급과 석차."""
+    if not p:
+        return ""
+    tie = f"({p['ties']}명)" if p["ties"] > 1 else ""
+    return (f"<br><span class='na' style='font-size:11px;white-space:nowrap'>{p['grade']}등급 · {p['rank']}{tie}/{p['n']}등{_z(p['z'])}</span>")
+
+
 def naesin_html(con, uid, mock_exams):
     sems = naesin_view.student_naesin(con, uid)
     if not sems:
@@ -294,7 +306,7 @@ def naesin_html(con, uid, mock_exams):
             head += "<th>학기 합계</th><th>원점수</th><th>성취도</th>" + rank_th
         trs = ""
         for r in S["subjects"]:
-            tds = "".join(f"<td>{_g(r['rounds'].get(k))}</td>" for k in rounds)
+            tds = "".join(f"<td>{_g(r['rounds'].get(k))}{_place(r.get('round_pos', {}).get(k))}</td>" for k in rounds)
             if off:
                 if r.get("official"):
                     grade = (f"<b>{r['grade']}</b> <span class='na'>({r['takers'] if r['takers'] is not None else '—'})</span>"
@@ -308,14 +320,16 @@ def naesin_html(con, uid, mock_exams):
                     grade = ("<span class='na'>없음(체육·예술)</span>" if r["pe_arts"]
                              else f"<span class='na'>없음{'(교양)' if r.get('liberal') else '(성취도만)'}</span>" if not r.get("grade")
                              else f"<b>{r['grade']}</b> <span class='na'>({r['takers']})</span>")
-                    tds += f"<td>{r['sum']:.2f}</td><td>{r['total']}</td><td>{r['achievement'] or '—'}</td><td>{grade}</td>"
+                    stat = (f"<br><span class='na' style='font-size:11px;white-space:nowrap'>평균 {r['avg']:.1f}{_z(r.get('z'))}</span>"
+                            if r.get("avg") is not None else "")
+                    tds += f"<td>{r['sum']:g}</td><td>{r['total']}{stat}</td><td>{r['achievement'] or '—'}</td><td>{grade}</td>"
                 else:
                     tds += "<td colspan=4 class='na'>학기말 자료 없음</td>"
             trs += f"<tr><td class='l'>{E(r['subject'])} <span class='na'>{r['credits'] or ''}학점</span></td>{tds}</tr>"
         foot = (f"<p class='sub' style='margin:8px 0 0'>학점을 반영한 평균 석차등급: <b>{S['weighted_grade']:.2f}</b> (석차등급이 없는 체육·예술·교양 제외)</p>"
                 if S.get("weighted_grade") else
                 "<p class='sub' style='margin:8px 0 0'>학기말 자료가 아직 없어 지필 점수만 보입니다.</p>")
-        src = " · 나이스 학생부 값" if off else (" · 일람표로 계산한 값" if S["has_final"] else "")
+        src = " · 나이스 학생부 값" if off else (" · 리로스쿨 예상등급" if S.get("expected") else " · 일람표로 계산한 값" if S["has_final"] else "")
         cards += (f"<div class='card' style='grid-column:1/-1'><b>{E(S['label'])}</b> <span class='na'>({S['year']}학년도{src})</span>"
                   f"<div style='overflow-x:auto;margin-top:6px'><table style='font-size:13px'><tr><th class='l'>과목</th>{head}</tr>{trs}</table></div>{foot}</div>")
     # 나란히 보기
@@ -342,8 +356,10 @@ def naesin_html(con, uid, mock_exams):
             f"모의고사는 9등급(전국 응시자 안의 위치)이라 숫자를 직접 비교하지 않습니다.</p>"
             f"<div style='overflow-x:auto;margin-top:6px'><table style='font-size:13px'><tr><th class='l'>영역</th>{head}</tr>{trs}</table></div></div>")
     note = ("<p class='sub'>'나이스 학생부 값'이라고 적힌 학기는 학교생활기록부에 적힌 성적 그대로입니다. "
-            "'일람표로 계산한 값'은 일람표의 학기 합계로 이 프로그램이 계산한 것이라(교육청 지침 기준, 석차를 원점수로 매기는 것은 가정) "
-            "나이스 값과 다를 수 있습니다. 그 학기의 학생부를 올리면 학생부 값으로 바뀝니다.</p>")
+            "'일람표로 계산한 값'은 일람표의 학기 합계로 이 프로그램이 계산한 것이라(교육청 지침 기준) "
+            "나이스 값과 다를 수 있습니다. 그 학기의 학생부를 올리면 학생부 값으로 바뀝니다. "
+            "'리로스쿨 예상등급'은 리로스쿨 자료에 적힌 등급입니다. "
+            "지필 점수 밑의 등급·석차와 Z점수((점수 − 과목평균) ÷ 표준편차)는 저장된 수강자 점수로 이 프로그램이 계산합니다. 수행평가를 뺀 위치라 학기말 등급과 다를 수 있습니다.</p>")
     return note + f"<div class='grid'>{cards}{side}</div>"
 
 
@@ -1029,7 +1045,7 @@ def view_upload(user, results=None):
                "<input type='checkbox' name='make_roster' value='1' style='width:auto;margin-top:3px'"
                + (" checked" if want_roster else "") + ">"
                "<span><b>명부에 없는 학생도 넣기</b> <span class='na'>(관리자만)</span><br>"
-               "<span class='sub'>학생부·모의고사 성적 시트에 있는 반·번호·이름으로 명부를 만들고 성적을 저장합니다. "
+               "<span class='sub'>학생부·모의고사 성적 시트·리로스쿨 엑셀에 있는 반·번호·이름으로 명부를 만들고 성적을 저장합니다. "
                "학생부는 1학년 학번과 2학년 학번을 같은 학생으로 잇습니다. 명부를 아직 넣지 않았을 때 켜세요.</span></span></label>"
                if user["is_admin"] else "")
             + 
@@ -1047,6 +1063,8 @@ def view_upload(user, results=None):
             "인적사항·세부능력 및 특기사항·행동특성 같은 글은 읽지도 저장하지도 않습니다. 학기 성적은 일람표 계산값보다 학생부 값을 먼저 씁니다.</li>"
             "<li class='info'><b>내신</b> 나이스 <b>전과목 성적 일람표 엑셀</b>(지필 회차별 또는 학기말). 석차등급을 학년 수강자 안에서 계산하므로 <b>학년 전체</b> 파일을 올려 주세요.</li>"
             "<li class='info'><b>모의고사 성적 시트</b> OMR로 만든 학교 성적 시트(시트 이름 '1학년 data'·'2학년 data'·'3학년_data'). 학년 시트마다 따로 저장합니다. 원점수·표준점수·백분위·등급만 있고 문항 정오는 없습니다.</li>"
+            "<li class='info'><b>리로스쿨 성적 모음 엑셀</b> 시험마다 시트가 하나씩 있는 파일. 모의고사와 내신을 한꺼번에 읽습니다. "
+            "새 시험이 더해지면 파일을 통째로 다시 올리세요. 이미 있는 성적은 그대로 두고 새 시험만 저장합니다. 학번과 현재학번이 있어 명부도 함께 만들 수 있습니다(관리자).</li>"
             "<li class='info'><b>구글 시트</b> '파일 → 다운로드 → Microsoft Excel(.xlsx)'로 받은 파일을 올리면 됩니다.</li>"
             + ("<li class='info'><b>명부</b> 나이스 <b>'학교생활기록부 학년이력' PDF</b>(반마다 한 파일, 여러 개 한꺼번에). 지난 학년 반·번호가 있어 학생이 정확히 이어집니다. 담임 이름은 저장하지 않습니다. 학번·이름 CSV도 됩니다(관리자).</li>"
                "<li class='info'><b>선배 대입 기록</b> 학교 '대입 univ_master' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "

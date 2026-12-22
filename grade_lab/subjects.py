@@ -45,6 +45,18 @@ OTHER = ("제2외국어", "일본어", "중국어", "독일어", "프랑스어",
          "프로그래밍", "인공지능기초", "데이터과학", "소프트웨어")
 
 
+# 성적표에서 줄여 쓰는 이름 → 교육과정 이름. 같은 과목이 자료마다 다른 이름으로 두 줄이 되지 않게 한다
+SHORT = {"세사": "세계사", "생명": "생명과학", "지학": "지구과학", "물리": "물리학", "한지탐구": "한국지리 탐구", "사문": "사회와 문화",
+         "확통": "확률과 통계", "화언": "화법과 언어", "독작": "독서와 작문"}
+FULL = {norm(s): s for ss in CATALOG.values() for s in ss}
+
+
+def canon(subject: str) -> str:
+    """'영어2' → '영어Ⅱ', '세사' → '세계사'. 모르는 이름은 앞뒤 빈칸만 뺀다."""
+    n = norm(subject)
+    return SHORT.get(n) or FULL.get(n) or (subject or "").strip()
+
+
 def area_of(subject: str, kyogwa: str | None = None) -> str | None:
     """kyogwa: 학생부에 적힌 교과('사회(역사/도덕포함)' 등). 있으면 그것을 먼저 믿는다."""
     n = norm(subject)
@@ -55,6 +67,8 @@ def area_of(subject: str, kyogwa: str | None = None) -> str | None:
         return next((a for a in ORDER if k.startswith(a)), None)
     if n in AREA:
         return AREA[n]
+    if n.startswith("사회과학"):        # '사회과학 통계학'(학교가 따로 연 사회 과목). '통계'만 보고 수학으로 보지 않게
+        return "사회"
     if n in LIBERAL or any(w in n for w in OTHER):
         return None
     return next((a for a, ws in WORDS if any(w in n for w in ws)), None)
