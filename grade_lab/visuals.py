@@ -68,7 +68,7 @@ def position(o, min_n=30):
               f"<rect x='{X(100):.1f}' y='{y - 4}' width='{max(0, X(top) - X(100)):.1f}' height='8' rx='4' fill='{color}' opacity='.35'/>"
               f"<circle cx='{X(top):.1f}' cy='{y}' r='7' fill='{color}' stroke='var(--surface)' stroke-width='2'><title>{E(name)} 상위 {top:.0f}%</title></circle>"
               f"<text class='strong' x='{W}' y='{y + 4}' text-anchor='end'>상위 {top:.0f}%</text>"
-              f"<text x='{L}' y='{y + 20}'>{E(note)}</text>")
+              f"<text x='{L}' y='{y + 20}'>상위 {top:.0f}% · {E(note)}</text>")
     return (f"<div class='card'><b>지금 위치</b><p class='sub' style='margin:2px 0 8px'>오른쪽으로 갈수록 앞선 위치입니다. "
             f"줄마다 비교한 집단이 다릅니다.</p><div style='overflow-x:auto'><div style='min-width:430px'>{s}</svg></div></div></div>")
 
@@ -286,7 +286,7 @@ def class_map(rows):
     skipped = len(rows) - len(pts)
     return ("<div class='card' style='margin-top:14px'><b style='font-size:17px'>내신과 모의, 어느 쪽이 앞서나</b>"
             "<p class='sub' style='margin:2px 0 8px'>동그라미 속 숫자는 번호입니다. 점선은 우리 반 가운데값입니다(로즈 내신, 네이비 모의). "
-            "수시·정시 가운데 무엇을 먼저 이야기할지 고를 때 참고하세요. 유불리를 정해 주는 그림은 아닙니다."
+            "휴대전화에서는 옆으로 밀어 보세요. 수시·정시 가운데 무엇을 먼저 이야기할지 고를 때 참고하세요. 유불리를 정해 주는 그림은 아닙니다."
             + (f" 내신이나 모의가 없는 {skipped}명은 빠졌습니다." if skipped else "")
             + f"</p><div style='overflow-x:auto'><div style='min-width:520px'>{s}</svg></div></div></div>")
 

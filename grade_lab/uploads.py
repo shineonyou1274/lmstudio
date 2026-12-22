@@ -90,6 +90,8 @@ def exam_hint(text: str | None) -> dict | None:
 
 def _result_of(rep, fname) -> dict:
     r = {"name": fname, "title": exam_name(rep["exam_id"]), "summary": "", "held": [], "problems": []}
+    if rep.get("title"):
+        r["title"] = rep["title"]
     if rep.get("sheet"):
         r["title"] += f" · {rep['sheet']}"
     # 하나도 저장하지 못했으면(모두 보류) 성공 표시를 하지 않는다
@@ -230,7 +232,8 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
         except Exception as e:  # 읽다가 깨진 파일 등: 반쯤 저장된 것은 되돌리고, 이유를 보여 주고, 다른 파일은 계속
             con.rollback()
             r["ok"] = False
-            r["problems"].append(f"파일을 읽지 못해 이 파일은 하나도 저장하지 않았습니다. {why_failed(e)}")
+            r["problems"].append(f"파일을 읽지 못해 끝까지 넣지 못했습니다. {why_failed(e)} 시험이 여러 개 든 파일이면 앞부분은 이미 저장되었을 수 있습니다. "
+                                 "같은 파일을 다시 올려도 겹쳐 저장되지 않습니다.")
             accounts.log(con, user["id"], "upload_fail", detail=f"{fname} · {type(e).__name__}")
         finally:
             try:

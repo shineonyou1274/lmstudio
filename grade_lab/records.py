@@ -101,6 +101,8 @@ def save_opinion(con, uid, year, semester, text, kind="담임", subject="", auth
     if kind == "교과" and not subject:
         raise ValueError("교과 의견은 과목이 필요합니다")
     last = latest_opinion(con, uid, year, semester, kind, subject, author_id)
+    if not last and not text:
+        raise ValueError("의견을 적어 주세요")
     if last and last["text"] == text:
         return None
     cur = con.execute("INSERT INTO opinions (uid, school_year, semester, text, created_at, kind, subject, author_id) "
@@ -170,6 +172,8 @@ def save_counsel(con, uid, form: dict, counsel_id=None, author_id=None) -> int:
         raise ValueError("주제와 내용을 적어 주세요")
     vals = (_day(form.get("day")), target, method, topic, content, _clean(form.get("agreed"), 2000),
             _day(form.get("next_day"), required=False))
+    if vals[6] and vals[6] < vals[0]:
+        raise ValueError("다음 확인일이 상담한 날보다 앞섭니다")
     if counsel_id:
         cur = con.execute("UPDATE counsels SET day=?, target=?, method=?, topic=?, content=?, agreed=?, next_day=?, updated_at=? "
                           "WHERE id=? AND uid=? AND deleted=0", vals + (now(), int(counsel_id), uid))

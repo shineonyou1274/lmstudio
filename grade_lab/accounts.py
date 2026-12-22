@@ -198,6 +198,8 @@ def assign(con, user_id, year, kind, grade, cls=None, subject=None):
         raise ValueError(f"구분은 {', '.join(KINDS)} 중 하나입니다: {kind}")
     if not 2000 <= int(year) <= 2100 or not 1 <= int(grade) <= 3:
         raise ValueError("학년도는 2026처럼, 학년은 1~3으로 적어 주세요")
+    if cls is not None and not 1 <= int(cls) <= 30:
+        raise ValueError("반은 1~30으로 적어 주세요")
     if kind in ("담임", "교과") and cls is None:
         raise ValueError(f"{kind}은(는) 반을 적어야 합니다")
     if kind == "교과" and not subject:
@@ -227,9 +229,11 @@ def import_teachers(con, rows: list[dict]) -> dict:
             if r.get("구분"):          # 계정을 만들기 전에 줄 내용부터 확인(틀린 줄로 계정만 생기지 않게)
                 if r["구분"] not in KINDS:
                     raise ValueError(f"구분은 {', '.join(KINDS)} 중 하나입니다: {r['구분']}")
-                int(r["학년도"]), int(r["학년"])
+                if not 2000 <= int(r["학년도"]) <= 2100 or not 1 <= int(r["학년"]) <= 3:
+                    raise ValueError("학년도는 2026처럼, 학년은 1~3으로 적어 주세요")
                 cls_ = [c for c in r.get("반", "").replace(" ", "").split(",") if c]
-                [int(c) for c in cls_]
+                if any(not 1 <= int(c) <= 30 for c in cls_):
+                    raise ValueError("반은 1~30으로 적어 주세요")
                 if r["구분"] in ("담임", "교과") and not cls_:
                     raise ValueError(f"{r['구분']}은(는) 반을 적어야 합니다")
                 if r["구분"] == "교과" and not r.get("과목"):

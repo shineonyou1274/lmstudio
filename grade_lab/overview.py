@@ -90,7 +90,7 @@ def position(con, uid, cache=None):
     cache = cache or naesin_view.NaesinCache(con)
     vals = {}
     for (u,) in con.execute("SELECT uid FROM enrollments WHERE school_year=? AND grade=?", cur):
-        v = naesin_overall(naesin_table(naesin_view.student_naesin(con, u, cache)))
+        v = naesin_overall(naesin_table(naesin_view.student_naesin(con, u, cache, rounds=False)))
         if v is not None:
             vals[u] = v
     if uid not in vals:

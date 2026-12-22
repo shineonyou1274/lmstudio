@@ -134,7 +134,8 @@ def render(con, pf, o, fs, dg, user):
             for r in o["good"] if r["naesin"] is not None]
     # 학부모가 바로 알아볼 수 있는 '등급이 오름·유지' 사실만(세부영역·정답률 같은 전문 표현은 뺀다)
     good += [f["text"] for f in fs if f["tone"] == "up" and ("상승" in f["text"] or "유지" in f["text"])][:3]
-    tries = [f"{r['area']}{ig(r['area'])} 다른 과목보다 낮습니다(내신 평균 {r['naesin']:.2f}등급)." for r in o["weak"] if r["naesin"] is not None]
+    tries = [f"{r['area']}{ig(r['area'])} 다른 과목보다 낮습니다(내신 평균 {r['naesin']:.2f}등급"
+             + (f", 모의 최근 평균 {r['mock']:.1f}등급" if r["mock"] is not None else "") + ")." for r in o["weak"] if r["naesin"] is not None]
     if slips:
         tries.append(f"{'·'.join(slips[:3])}{' 등' if len(slips) > 3 else ''}에서 쉬운 문제를 놓치는 일이 있습니다. 실수인지 함께 확인해 볼 필요가 있습니다.")
     if deeps:

@@ -72,13 +72,14 @@ class NaesinCache:
                 "z": (float(score) - mean) / sd if sd else None}
 
 
-def student_naesin(con, uid, cache: NaesinCache | None = None) -> list[dict]:
-    """학기별: 과목마다 지필 회차 점수, 학기 합계, 원점수, 성취도, 석차등급, 수강자수."""
+def student_naesin(con, uid, cache: NaesinCache | None = None, rounds=True) -> list[dict]:
+    """학기별: 과목마다 지필 회차 점수, 학기 합계, 원점수, 성취도, 석차등급, 수강자수.
+    rounds=False: 학기말만(학년 전체를 줄 세울 때 빠르게)."""
     cache = cache or NaesinCache(con)
     rules = cache.rules
     rows = con.execute(
         "SELECT e.nexam_id, e.school_year, e.semester, e.grade, e.kind, e.round, s.subject, s.credits, s.score "
-        "FROM naesin_scores s JOIN naesin_exams e USING (nexam_id) WHERE s.uid=? "
+        "FROM naesin_scores s JOIN naesin_exams e USING (nexam_id) WHERE s.uid=? " + ("" if rounds else "AND e.kind='학기말' ") +
         "ORDER BY e.school_year, e.semester", (uid,)).fetchall()
     sems = {}
     expect = {(n, s): g for n, s, g in con.execute("SELECT nexam_id, subject, grade FROM naesin_expect WHERE uid=?", (uid,))}

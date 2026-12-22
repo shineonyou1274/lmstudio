@@ -72,6 +72,23 @@ class Save(unittest.TestCase):
         self.assertEqual((len(rep["moved"]), rep["left"]), (2, [("2103", "다")]))
         self.assertEqual((self.uid(2026, "2101"), self.uid(2026, "2103")), (b, a))
 
+    def test_student_returning_to_another_seat_is_the_same_student(self):
+        """반마다 따로 올리면 잠시 자리를 비운 학생이 생긴다. 새 학생으로 만들면 그 학생의 성적이 사라져 보인다."""
+        store.import_history(self.con, 2026, [stu("가", (1, 1, 1), (2, 1, 1)), stu("전입", (2, 2, 1))])
+        was = self.uid(2026, "2201")
+        store.import_history(self.con, 2026, [stu("가", (1, 1, 1), (2, 1, 1), (2, 2, 1))])
+        store.import_history(self.con, 2026, [stu("전입", (2, 2, 1), (2, 1, 1))])
+        self.assertEqual(self.uid(2026, "2101"), was)
+        # 옮기기 전 자리를 모르면 새로 만들지 않고 묻고, 떠난 학생도 후보로 보여 준다
+        store.import_history(self.con, 2026, [stu("나", (1, 1, 2), (2, 1, 2)), stu("다", (2, 2, 2))])
+        gone = self.uid(2026, "2202")
+        store.import_history(self.con, 2026, [stu("나", (1, 1, 2), (2, 2, 2))])
+        store.import_history(self.con, 2026, [stu("다", (2, 1, 5))])
+        p = store.pending(self.con)[0]
+        self.assertEqual((p["hakbun"], p["cands"][0]["uid"]), ("2105", gone))
+        store.link(self.con, 2026, "2105", gone)
+        self.assertEqual(self.uid(2026, "2105"), gone)
+
     def test_unsure_cases_are_asked(self):
         store.import_roster(self.con, 2026, [R("2101", "가"), R("2102", "나")])
         rep = store.import_history(self.con, 2026, [stu("가", (1, 1, 1), (2, 1, 9)), stu("너", (1, 1, 2), (2, 1, 2))])

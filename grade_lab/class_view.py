@@ -153,8 +153,8 @@ def render(y, g, c, rows, sort, counsel_ok, year_label):
         chip = (f"<span class='chip slip' title='쉬운 문제를 점수가 비슷한 학생들보다 자주 놓치는 과목: {E('·'.join(r['slips']))}'>실수 {len(r['slips'])}과목</span>" if r["slips"] else
                 f"<span class='chip deep' title='어려운 문제에서 점수가 비슷한 학생들보다 막히는 과목: {E('·'.join(r['deeps']))}'>심화 {len(r['deeps'])}과목</span>" if r["deeps"]
                 else "<span class='chip calm'>—</span>")
-        flag = " <span class='chip slip' style='padding:1px 6px'>확인일</span>" if r["followup"] else ""
-        h += (f"<a class='row' href='/student?uid={E(m['uid'])}'><div class='nm'>{m['number']}. {E(m['name'])}{flag}</div>{cells}<div></div>"
+        flag = "<span class='chip slip' style='padding:1px 6px;margin-right:4px'>확인일</span>" if r["followup"] else ""
+        h += (f"<a class='row' href='/student?uid={E(m['uid'])}'><div class='nm'>{flag}{m['number']}. {E(m['name'])}</div>{cells}<div></div>"
               f"{ncell}<div>{flow(r['mavg'])}</div><div>{chip}</div></a>")
     ramp = ("<div class='ramp'>모의 1" + "".join(f"<span style='background:var(--g{k})'></span>" for k in range(1, 10))
             + "9등급 · 내신 1" + "".join(f"<span style='background:var(--r{k})'></span>" for k in range(1, 6))

@@ -256,8 +256,9 @@ def strengths_html(o):
     base = []
     if o["overall"] is not None:
         base.append(f"내신 전체 평균 {o['overall']:.2f}")
-    if o["last_mock"]:
-        base.append(f"모의 평균 {o['last_mock']['avg']:.2f}")
+    recent = [m["avg"] for m in o["mocks"] if m["avg"] is not None][-4:]
+    if recent:
+        base.append(f"모의 최근 {len(recent)}회 평균 {sum(recent) / len(recent):.2f}")
     return ("<div class='sw'>"
             f"<div class='box good'><h3>강점 교과</h3><ul>{good}</ul></div>"
             f"<div class='box weak'><h3>보완할 교과</h3><ul>{weak}</ul></div></div>"

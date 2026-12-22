@@ -18,7 +18,7 @@ CSS = """
 .brief .last{background:#fbe9f0;border-radius:10px;padding:10px 14px;line-height:1.6}
 .brief .blank{border:1px solid #d9d5df;border-radius:10px;height:96px;padding:8px 12px;font-size:11.5px;color:#7a7f98}
 .brief .vz{max-height:150px}
-@media screen and (max-width:640px){.brief.paper{width:auto!important;min-height:0!important;padding:16px!important;zoom:1!important}.brief .two{grid-template-columns:1fr}}
+@media screen and (max-width:640px){.brief.paper{width:auto!important;min-height:0!important;padding:16px!important;zoom:1!important}.brief .two{grid-template-columns:1fr}.brief .kpis{grid-template-columns:1fr 1fr!important}}
 .brief table{font-size:12px}.brief td,.brief th{padding:4px 6px;white-space:normal}
 """
 

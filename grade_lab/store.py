@@ -187,6 +187,8 @@ def read_roster_csv(path) -> list[dict]:
                 continue
         if not r.get("학번"):
             continue
+        if not (r.get("이름") or r.get("성명")):
+            raise ValueError(f"학번 {r['학번']} 줄에 이름이 없습니다. 이름을 채운 뒤 다시 올려 주세요")
         rows.append({"hakbun": r["학번"], "name": r.get("이름") or r.get("성명", ""),
                      "prev_hakbun": r.get("이전학번", "")})
     return rows
@@ -371,10 +373,14 @@ def import_history(con, year: int, students: list[dict]) -> dict:
         for g, c, n in s["history"]:
             if g < s["grade"]:
                 past[(cohort + g, g)] = (c, n)        # 그 학년의 마지막 자리
-        found = {r[0] for g, c, n in s["history"] if g < s["grade"] for r in [seat(cohort + g, g, c, n)] if r and norm_name(r[1]) == s["name"]}
+        aka = {s["name"], *map(norm_name, (s.get("names") or {}).values())}      # 개명한 학생은 예전 이름으로도 찾는다
+        found = {r[0] for g, c, n in s["history"] if g < s["grade"] for r in [seat(cohort + g, g, c, n)] if r and norm_name(r[1]) in aka}
         here = seat(year, s["grade"], s["class"], s["number"])
-        if here and norm_name(here[1]) == s["name"]:
+        if here and norm_name(here[1]) in aka:
             found.add(here[0])
+        if not found:           # 학년 중에 자리를 비웠던 학생이 다른 반으로 돌아온 경우
+            found = {u for u, g, c, n, nm in con.execute("SELECT uid, grade, class, number, name FROM roster_left WHERE school_year=?", (year,))
+                     if norm_name(nm) in aka and (g, c, n) in s["history"] and not at(year, u)}
         if len(found) > 1:
             hold(s, "학년마다 서로 다른 학생으로 저장되어 있음 → 같은 학생인지 확인")
             continue
@@ -384,7 +390,8 @@ def import_history(con, year: int, students: list[dict]) -> dict:
     todo = []
     for s in ready:
         if not s["uid"]:
-            twin = [u for u, nm in con.execute("SELECT DISTINCT uid, name FROM enrollments WHERE school_year - grade = ?", (s["cohort"],))
+            twin = [u for u, nm in con.execute("SELECT uid, name FROM enrollments WHERE school_year - grade = ? UNION "
+                                               "SELECT uid, name FROM roster_left WHERE school_year - grade = ?", (s["cohort"], s["cohort"]))
                     if norm_name(nm) == s["name"] and u not in mine]
             if twin:
                 hold(s, "같은 학년에 같은 이름이 다른 자리로 저장되어 있음 → 같은 학생이면 잇고, 다른 학생이면 새로 등록한 뒤 다시 올리기")
@@ -422,7 +429,7 @@ def import_history(con, year: int, students: list[dict]) -> dict:
             rep["linked"] += 1
         if not here:
             _enroll(con, year, s["uid"], s["grade"], s["class"], s["number"], s["hb"], s["name"])
-        con.execute("DELETE FROM roster_pending WHERE school_year=? AND hakbun=?", (year, s["hb"]))
+        con.execute("DELETE FROM roster_pending WHERE school_year=? AND grade=? AND class=? AND number=?", (year, s["grade"], s["class"], s["number"]))
         con.execute("DELETE FROM roster_left WHERE school_year=? AND uid=?", (year, s["uid"]))
         for (y, g), (c, n) in s["past"].items():
             if at(y, s["uid"]):
@@ -431,7 +438,7 @@ def import_history(con, year: int, students: list[dict]) -> dict:
             if r:
                 rep.setdefault("notes", []).append(f"{s['hb']} {s['name']}: {y}학년도 {g}학년 {c}반 {n}번에 '{r[1]}' 학생이 있어 지난 자리는 넣지 않음")
                 continue
-            _enroll(con, y, s["uid"], g, c, n, f"{g}{c}{n:02d}", s["name"])
+            _enroll(con, y, s["uid"], g, c, n, f"{g}{c}{n:02d}", norm_name((s.get("names") or {}).get(g) or s["name"]))
             rep["past"] += 1
     con.commit()
     return rep
@@ -449,6 +456,9 @@ def pending(con) -> list[dict]:
                 "SELECT uid, name, hakbun FROM enrollments WHERE school_year=? AND grade=? ORDER BY hakbun", (y - 1, g - 1))
                 if u not in taken]
             cands.sort(key=lambda x: norm_name(x["name"]) != name)
+        cands = [{"uid": u, "name": nm, "hakbun": h, "gone": True} for u, nm, h in con.execute(
+            "SELECT uid, name, hakbun FROM roster_left WHERE school_year=? AND grade=?", (y, g)) if norm_name(nm) == name
+            and not any(x["uid"] == u for x in cands)] + cands
         cands = [{"uid": u, "name": nm, "hakbun": h, "now": True} for u, nm, h in con.execute(
             "SELECT uid, name, hakbun FROM enrollments WHERE school_year=? AND grade=? ORDER BY hakbun", (y, g))
             if norm_name(nm) == name] + cands
@@ -493,6 +503,7 @@ def link(con, year: int, hakbun: str, uid: str | None) -> str:
         raise ValueError(f"이 학생은 이미 올해 {g}학년 {at[0]}반 {at[1]}번으로 이어져 있음")
     con.execute("DELETE FROM enrollments WHERE school_year=? AND uid=?", (year, uid))      # 올해 다른 자리에 있었으면 옮긴다
     _enroll(con, year, uid, g, c, n, hakbun, name)
+    con.execute("DELETE FROM roster_left WHERE school_year=? AND uid=?", (year, uid))
     con.commit()
     return uid
 
@@ -675,14 +686,37 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
     def near(a, b):      # 학기말: 88.46과 88은 같은 성적(정수로 반올림한 값)
         return a == b or (m["kind"] == "학기말" and (float(a).is_integer() or float(b).is_integer())
                           and round_half_up(a) == round_half_up(b))
+    def everyone():
+        q = {}
+        for k, v in con.execute("SELECT subject, score FROM naesin_scores WHERE nexam_id=?", (nid,)):
+            q.setdefault(k, []).append(v)
+        return q
+    rest = {}            # 지난번 자료에서 명부 밖 학생(전출 등)의 점수
+    for k, js in con.execute("SELECT subject, scores FROM naesin_dist WHERE nexam_id=?", (nid,)).fetchall():
+        left = Counter(json.loads(js))
+        left.subtract(everyone().get(k, []))
+        rest[k] = [v for v, c in left.items() for _ in range(max(c, 0))]
+    outside = {}
+
+    def outsider(st):    # 저장하지 못하는 학생도 석차 계산에는 들어간다
+        for k, v in st["scores"].items():
+            if v is not None:
+                k = canon(k)
+                fine = next((x for x in rest.get(k, []) if near(x, v)), v) if whole else v      # 소수까지 아는 점수가 있으면 그것을 쓴다
+                if fine in rest.get(k, []):
+                    rest[k].remove(fine)
+                outside.setdefault(k, []).append(fine)
     had = con.execute("SELECT 1 FROM naesin_scores WHERE nexam_id=? LIMIT 1", (nid,)).fetchone() is not None
     for st in res["students"]:
         where = f"{st['row']}행"
+        enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
+                          (m["school_year"], m["grade"], st["class"], st["number"])).fetchone()
+        if (st.get("problems") or not enr or norm_name(enr[1]) != norm_name(st["name"])) and not (
+                enr and con.execute("SELECT 1 FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, enr[0])).fetchone()):
+            outsider(st)
         if st.get("problems"):
             rep["held"].append((where, " · ".join(st["problems"])))
             continue
-        enr = con.execute("SELECT uid, name FROM enrollments WHERE school_year=? AND grade=? AND class=? AND number=?",
-                          (m["school_year"], m["grade"], st["class"], st["number"])).fetchone()
         if not enr:
             rep["held"].append((where, f"{m['school_year']}학년도 명부에 {m['grade']}학년 {st['class']}반 {st['number']}번이 없음"))
             continue
@@ -693,10 +727,19 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
         new = {canon(k): v for k, v in st["scores"].items() if v is not None}
         rows = con.execute("SELECT subject, score, credits FROM naesin_scores WHERE nexam_id=? AND uid=?", (nid, uid)).fetchall()
         old = {k: v for k, v, _ in rows}
+        if whole and old.keys() == new.keys():       # 다른 학생의 성적이 고쳐지면 점수가 그대로인 학생의 예상등급도 바뀐다
+            for k, gr in st.get("expect", {}).items():
+                con.execute("UPDATE naesin_expect SET grade=? WHERE nexam_id=? AND uid=? AND subject=?", (gr, nid, uid, canon(k)))
+            if replace and any(credits[k] != cr for k, _, cr in rows) and all(near(old[k], new[k]) for k in new):
+                con.executemany("UPDATE naesin_scores SET credits=? WHERE nexam_id=? AND uid=? AND subject=?", [(credits[k], nid, uid, k) for k in new])
+                rep["replaced"] += 1
+                continue
         if old == new and all(credits[k] == cr for k, _, cr in rows):
             rep["same"] += 1
             continue
-        finer = old.keys() == new.keys() and all(near(old[k], new[k]) for k in new)
+        # 반올림만 다른 같은 성적인가: 한쪽이 정수뿐인 자료일 때만 그렇게 본다(88.00→88.46은 정정이다)
+        finer = (old.keys() == new.keys() and all(near(old[k], new[k]) for k in new)
+                 and (whole or old == new or all(float(v).is_integer() for v in old.values())))
         if finer and whole:            # 이미 소수까지 있는 성적이 있으면 그대로 둔다
             rep["same"] += 1
             continue
@@ -713,12 +756,10 @@ def import_ilram(con, res: dict, file_name: str, file_hash: str, replace=False) 
             con.executemany("INSERT OR REPLACE INTO naesin_expect VALUES (?,?,?,?)",
                             [(nid, uid, canon(k), g) for k, g in st.get("expect", {}).items() if canon(k) in new])
         rep["saved"] += 1
-    if not any("이미 저장된" in w for _, w in rep["held"]) and not (whole and had and not rep["saved"]):       # 바꾸지 않기로 한 파일의 점수 분포는 쓰지 않는다
-        dist = {}
-        for st in res["students"]:
-            for k, v in st["scores"].items():
-                if v is not None:
-                    dist.setdefault(canon(k), []).append(v)
+    if not (whole and had and not rep["saved"]):       # 석차를 매길 전체 = 지금 저장된 점수 + 이 파일의 명부 밖 학생
+        dist = everyone()
+        for k, v in outside.items():
+            dist.setdefault(k, []).extend(v)
         con.execute("DELETE FROM naesin_dist WHERE nexam_id=?", (nid,))
         con.executemany("INSERT INTO naesin_dist VALUES (?,?,?)", [(nid, k, json.dumps(sorted(v, reverse=True))) for k, v in dist.items()])
     con.execute("UPDATE imports SET n_saved=?, n_same=?, n_held=? WHERE import_id=?",
@@ -767,7 +808,7 @@ def import_mocksheet(con, res: dict, file_name: str, file_hash: str, replace=Fal
         if not _roster_exists(con, ex["year"], g):
             if not make_roster:
                 rep["file_problems"].append(f"{ex['year']}학년도 {g}학년 명부가 없음 → 관리자가 명부를 먼저 넣거나, "
-                                            "'명부가 없으면 시트로 만들기'를 켜고 올려 주세요")
+                                            "'명부에 없는 학생도 넣기'를 켜고 올려 주세요")
                 continue
             rows = [{"hakbun": f"{g}{s['class']}{s['number']:02d}", "name": s["name"], "prev_hakbun": ""} for s in sh["students"]]
             r = import_roster(con, ex["year"], rows, commit=False)
@@ -847,7 +888,10 @@ def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, m
         return top
     prev = con.execute("SELECT imported_at FROM imports WHERE file_hash=? ORDER BY import_id LIMIT 1", (file_hash,)).fetchone()
     people = riroschool.people_of(res["sheets"])
-    made = import_history(con, people["year"], people["students"]) if make_roster else None
+    made = None
+    for y, students in people["groups"] if make_roster else ():
+        one = import_history(con, y, students)
+        made = one if made is None else {k: made[k] + one[k] for k in ("new", "linked", "already", "pending", "moved", "left", "past")}
     terms = {(s["exam"]["year"], s["exam"]["grade"]) for s in res["sheets"]}
     if not any(_roster_exists(con, y, g) for y, g in terms):
         top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
@@ -872,7 +916,10 @@ def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, m
             meta = {"school_year": ex["year"], "semester": ex["semester"], "grade": ex["grade"], "kind": ex["kind"], "round": ex["round"]}
             part = import_ilram(con, {"meta": meta, "subjects": sh["subjects"], "students": sh["students"], "problems": [], "whole": True},
                                 file_name, file_hash, replace)
-        if gone:
+        part["title"] = riroschool.label_of(ex)
+        if sh.get("unknown"):
+            part.setdefault("warnings", []).append((sh["title"], f"{', '.join(sh['unknown'])} 칸은 아직 읽지 못해 저장하지 않았습니다"))
+        if gone and part["exam_id"]:
             tails = tuple(f"{r}{u}" for r in gone for u in ("행", "줄"))
             part["held"] = [h for h in part["held"] if not str(h[0]).endswith(tuple(" " + t for t in tails)) and str(h[0]) not in tails]
             part["gone"], part["ranked"] = len(gone), ex["type"] == "내신"

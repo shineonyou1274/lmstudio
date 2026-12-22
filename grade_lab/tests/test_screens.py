@@ -1,5 +1,6 @@
 """화면 흐름 점검에서 찾은 문제와 새 기능(상담 한 장, 관심 대학, 학생 찾기). 모두 가상 자료."""
 import re
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -73,11 +74,30 @@ class Flow(unittest.TestCase):
     def test_bad_assignment_saves_nothing(self):
         uid = self.count("SELECT id FROM users WHERE login='pw2'")
         n = self.count("SELECT COUNT(*) FROM assignments")
-        for f in ({"class": "1,2,x"}, {"class": "1", "year": ""}):
+        for f in ({"class": "1,2,x"}, {"class": "-5"}, {"class": "1", "year": ""}):
             st, html_, _ = self.post(self.boss, "/admin/assign", dict({"user_id": uid, "year": "2026", "grade": "2", "kind": "담임"}, **f))
             self.assertEqual(st, 400)
             self.assertNotIn("invalid literal", html_)
         self.assertEqual(self.count("SELECT COUNT(*) FROM assignments"), n)
+
+    def test_subject_name_is_shown_as_text(self):
+        """과목 이름에 화면 코드가 섞여도 글자로만 보인다."""
+        bad = "수<img src=x onerror=alert(1)>"
+        def run(sql, *v):
+            con = sqlite3.connect(self.db)
+            con.execute(sql, v)
+            con.commit()
+            con.close()
+        run("INSERT INTO opinions (uid, school_year, semester, text, created_at, kind, subject, author_id) VALUES (?,2026,2,'글','2026-11-01','교과',?,1)", self.uid, bad)
+        try:
+            html_ = self.get(self.boss, f"/student?uid={self.uid}")[1]
+            self.assertIn("수&lt;img", html_)
+            self.assertNotIn("<img src=x", html_)
+        finally:
+            run("DELETE FROM opinions WHERE subject=?", bad)
+
+    def test_too_big_number_is_a_bad_request(self):
+        self.assertEqual(self.get(self.boss, "/class?y=" + "9" * 30 + "&g=2&c=1")[0], 400)
 
     # --- 새 기능 ---
     def test_brief_shows_last_promise_only_to_those_allowed(self):

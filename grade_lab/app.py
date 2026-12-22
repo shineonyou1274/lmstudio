@@ -73,6 +73,7 @@ h1{font-family:"Noto Serif KR","Batang",serif;font-size:clamp(26px,5vw,38px);mar
 h2{font-family:"Noto Serif KR","Batang",serif;font-size:21px;margin:32px 0 6px}h2 .no{color:var(--accent);margin-right:8px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .crumb{font-size:13px;color:var(--muted)}
+.tabpane{scroll-margin-top:72px}
 .notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;font-size:13px;margin:12px 0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
 .grid{display:grid;gap:12px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
@@ -96,7 +97,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--mu
 .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
 .btn{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--ink);color:var(--bg);padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
 a.btn{background:var(--surface);color:var(--ink)}
-.linkbtn{font:inherit;font-size:13px;border:0;background:none;color:var(--accent);cursor:pointer;padding:0 0 0 6px;text-decoration:underline}
+.linkbtn{font:inherit;font-size:13px;border:0;background:none;color:var(--accent);cursor:pointer;padding:0 0 0 6px;text-decoration:underline;white-space:nowrap}
 textarea,input[type=text],input[type=date],select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
 form label{display:block;font-size:12px;color:var(--muted);margin:6px 0}
 .formgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
@@ -405,7 +406,7 @@ def opinions_html(con, user, pf, fs, y, sem, draft, tok, as_role):
     grade_of = {e["year"]: e["grade"] for e in pf["enrollments"]}
     tl = ""
     for h in records.latest_opinions(con, uid):
-        who = _role_label(h["kind"], h["subject"]) + (f" · {E(h['author'])}" if h["author"] else "")
+        who = E(_role_label(h["kind"], h["subject"])) + (f" · {E(h['author'])}" if h["author"] else "")
         old = " <span class='pill'>지난 학년</span>" if h["year"] < cur_year else ""
         tl += (f"<li class='info'><b>고{grade_of.get(h['year'], '?')} {h['semester']}학기 · {who}</b>{old} "
                f"<span class='na'>{E(h['created_at'][:10])}</span><br><span style='white-space:pre-wrap'>{E(h['text'])}</span></li>")
@@ -628,7 +629,7 @@ def view_brief(con, uid, user):
 
 
 @one_at_a_time
-def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None):
+def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, as_role=None, saved=None):
     pf = insights.profile(con, uid)
     if not pf or not accounts.can_view_student(con, user, uid):
         return None
@@ -703,7 +704,8 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
                  "<h3 style='margin-top:20px'>상담 때 확인할 것</h3><p class='sub'>자료만으로는 실수인지 개념 부족인지 단정할 수 없어, 학생과 함께 확인하는 방법을 적었습니다.</p>"
                  f"<div class='card'><ul class='facts'>{qlist}</ul></div>"
                  + (f"<h3 style='margin-top:20px'>목표 잡기</h3><div class='two'>{visuals.goal(ov)}{visuals.leverage(ov)}</div>" if visuals.goal(ov) else "")),
-                ("adm", "진학 참고", overview_html.admissions_html(adm, pr, kyo, al, utable, (tg["univs"] or [None])[0])),
+                ("adm", "진학 참고", {"1": "<div class='notice'>관심 대학을 저장했습니다.</div>", "0": "<div class='notice'>바뀐 내용이 없어 저장하지 않았습니다.</div>"}.get(saved, "")
+                 + overview_html.admissions_html(adm, pr, kyo, al, utable, (tg["univs"] or [None])[0])),
                 ("diag", "과목별 진단",
                  "<p class='sub'><b>난이도별 정답률</b>: 통지표의 문항 정답률 구간(A 쉬움 … E 어려움)별로, 이 학생(●)과 <b>같은 점수대 학생들</b>(회색 눈금)을 비교합니다. "
                  "쉬운 문항을 더 놓치면 실수 가능성, 어려운 문항에서 더 막히면 심화·응용 가능성입니다. "
@@ -766,7 +768,7 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
     out = ""
     for u in accounts.users(con):
         jobs = "".join(
-            f"<li>{E(_job_text(a))} <form method='post' action='/admin/unassign' style='display:inline'>{tok}"
+            f"<li>{E(_job_text(a))} <form method='post' action='/admin/unassign' style='display:inline' class='confirm' data-msg='{E(u['name'])} 선생님의 맡은 일에서 {E(_job_text(a))}을(를) 뺄까요?'>{tok}"
             f"<input type='hidden' name='id' value='{a['id']}'><button class='linkbtn' type='submit' title='이 맡은 일 빼기'>빼기</button></form></li>"
             for a in u["assignments"]) or "<li class='na'>맡은 일 없음</li>"
         add_job = (f"<details><summary class='sub' style='cursor:pointer;margin:4px 0'>맡은 일 더하기</summary>"
@@ -783,7 +785,7 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
             cf = f" class='confirm' data-msg='{E(ask)}'" if ask else ""
             return (f"<form method='post' action='{path}' style='display:inline'{cf}>{tok}<input type='hidden' name='user_id' value='{u['id']}'>"
                     f"{extra}<button class='linkbtn{' danger' if danger else ''}' type='submit'>{label}</button></form> ")
-        acts = (act("/admin/reset", "임시 비밀번호")
+        acts = (act("/admin/reset", "임시 비밀번호", ask=f"{u['name']} 선생님의 비밀번호를 새 임시 비밀번호로 바꿀까요? 지금 비밀번호는 쓸 수 없게 되고 바로 로그아웃됩니다.")
                 + act("/admin/active", "풀기" if not u["active"] else "막기", f"<input type='hidden' name='on' value='{0 if u['active'] else 1}'>",
                       "" if not u["active"] else f"{u['name']} 선생님 계정을 막을까요? 바로 로그아웃됩니다.", danger=bool(u["active"]))
                 + act("/admin/admin", "관리자 해제" if u["is_admin"] else "관리자로", f"<input type='hidden' name='on' value='{0 if u['is_admin'] else 1}'>",
@@ -819,7 +821,7 @@ def view_admin(con, user, msg="", created=None, problems=None, pasted=""):
             f"<h2>선생님 계정 <span class='na' style='font-size:14px'>{len(accounts.users(con))}명</span></h2>"
             "<p class='sub'>'막기'를 누르면 그 선생님은 바로 로그아웃되고 다시 들어올 수 없습니다(기록은 남습니다). "
             "새 학년도가 되면 맡은 일을 새로 더하고, 지난 맡은 일은 그대로 두어도 됩니다.</p>"
-            f"<div class='tablewrap'><table><tr><th class='l'>선생님</th><th class='l'>맡은 일</th><th class='l'>상태</th><th class='l'>관리</th></tr>{out}</table></div>"
+            f"<div class='tablewrap'><table style='min-width:640px'><tr><th class='l'>선생님</th><th class='l'>맡은 일</th><th class='l'>상태</th><th class='l'>관리</th></tr>{out}</table></div>"
             "<script>document.querySelectorAll('form.confirm').forEach(f => f.addEventListener('submit', e => "
             "{ if (!confirm(f.dataset.msg)) e.preventDefault(); }));</script>")
     return page("관리자", body, crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
@@ -842,7 +844,7 @@ def view_roster(con, user, msg=""):
                     crumb="<a href='/'>반 고르기</a> › 관리자", user=user)
     trs = ""
     for r in rows:
-        opts = "".join(f"<option value='{'move:' if c.get('now') else ''}{E(c['uid'])}'>{E(c['name'])} · {'올해' if c.get('now') else '작년'} {E(c['hakbun'])}"
+        opts = "".join(f"<option value='{'move:' if c.get('now') else ''}{E(c['uid'])}'>{E(c['name'])} · {'올해' if c.get('now') else '올해 자리 비움' if c.get('gone') else '작년'} {E(c['hakbun'])}"
                        + (" (같은 이름)" if store.norm_name(c["name"]) == r["name"] else "") + "</option>" for c in r["cands"])
         hidden = f"{tok}<input type='hidden' name='year' value='{r['year']}'><input type='hidden' name='hakbun' value='{E(r['hakbun'])}'>"
         link = (f"<form method='post' action='/admin/link' style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'>{hidden}"
@@ -1140,12 +1142,12 @@ def view_error(code, text, user=None):
                 "<button class='btn soft' type='button' onclick='history.back()'>앞 화면으로</button></p>", user=user)
 
 
-def view_kept(form, user):
+def view_kept(form, user, why="지금 다른 저장이 길어지고 있습니다. 쓴 글은 아래에 그대로 있습니다. 복사해 두고 잠시 뒤 다시 저장해 주세요."):
     """저장이 안 되었을 때 쓴 글을 보여 준다(복사해 둘 수 있게)."""
     parts = "".join(f"<label>{n}<textarea rows='{r}'>{E(form[k])}</textarea></label>" for k, n, r in
                     (("text", "의견", 10), ("topic", "주제", 2), ("content", "상담 내용", 10), ("agreed", "약속", 3), ("memo", "메모", 2)) if form.get(k))
-    return page("저장하지 못했습니다", "<h1>저장하지 못했습니다</h1><p class='sub'>지금 다른 저장이 길어지고 있습니다. 쓴 글은 아래에 그대로 있습니다. "
-                f"복사해 두고 잠시 뒤 다시 저장해 주세요.</p><div class='card'>{parts}</div>", user=user)
+    return page("저장하지 못했습니다", "<h1>저장하지 못했습니다</h1><p class='sub'>" + E(why) +
+                f"</p><div class='card'>{parts}</div>", user=user)
 
 
 def view_denied(user):
@@ -1322,7 +1324,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     if q.get("as"):
                         k, _, sj = q["as"].partition(":")
                         as_role = (k, sj or None)
-                    out = view_student(con, q["uid"], user, msg=q.get("msg"), term=term, edit_id=q.get("edit"), as_role=as_role)
+                    out = view_student(con, q["uid"], user, msg=q.get("msg"), term=term, edit_id=q.get("edit"), as_role=as_role, saved=q.get("saved"))
                     accounts.log(con, user["id"], "view" if out else "denied", uid=q["uid"])
                 else:
                     self.send_error(404)
@@ -1331,7 +1333,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     self._send(view_denied(user), 403)
                     return
                 self._send(out)
-            except (KeyError, ValueError):
+            except (KeyError, ValueError, OverflowError):
                 self.send_error(400, "Bad Request", "주소가 잘못되었습니다.")
             except Exception:  # 어떤 오류든 빈 화면 대신 안내를 보여 준다
                 self._oops()
@@ -1349,6 +1351,8 @@ def make_handler(db_path, sessions=None, demo=False):
         def do_POST(self):
             try:
                 self._do_post()
+            except OverflowError:       # 저장할 수 없을 만큼 큰 수(손으로 고친 요청)
+                self.send_error(400, "Bad Request", "숫자가 너무 큽니다.")
             except Exception:
                 self._oops()
 
@@ -1477,7 +1481,7 @@ def make_handler(db_path, sessions=None, demo=False):
             if kind == "opinion" and not (carry.get("year", "").isdigit() and carry.get("semester") in ("1", "2")):
                 return None
             if not accounts.can_write_counsels(con, user, uid) if kind == "counsel" else not accounts.can_view_student(con, user, uid):
-                return view_kept(carry, user)
+                return view_kept(carry, user, "지금 로그인한 선생님은 이 학생의 기록을 쓸 권한이 없습니다. 쓴 글은 아래에 그대로 있으니 복사해 두고, 권한이 있는 계정으로 다시 로그인해 주세요.")
             out = view_student(con, uid, user, msg="아직 저장되지 않았습니다. 쓰던 글을 아래에 다시 채웠습니다. 확인하고 저장을 눌러 주세요.",
                                edit_id=carry.get("id") if (carry.get("id") or "").isdigit() else None, draft=dict(carry, _kind=kind))
             accounts.log(con, user["id"], "view", uid=uid)
@@ -1527,7 +1531,7 @@ def make_handler(db_path, sessions=None, demo=False):
                     saved = records.save_targets(con, uid, form.get("univ_all") or [], form.get("memo"), user["id"])
                     if saved:
                         accounts.log(con, user["id"], "target", uid=uid)
-                    self._redirect(f"/student?uid={quote(uid)}#adm")
+                    self._redirect(f"/student?uid={quote(uid)}&saved={'1' if saved else '0'}#adm")
                     return
                 elif path in ("/counsel", "/counsel/delete", "/counsel/restore"):
                     if not accounts.can_write_counsels(con, user, uid):

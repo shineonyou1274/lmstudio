@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import subjects
 
@@ -42,6 +43,20 @@ def exam_of(title) -> dict | None:
     if r := MOCK.search(rest):
         return {**e, "type": "모의", "month": int(r.group(1))}
     return None
+
+
+def label_of(e) -> str:
+    """화면에 쓰는 시험 이름."""
+    if e["type"] == "모의":
+        return f"{e['year']}년 {e['month']}월 고{e['grade']} (모의고사)"
+    return f"{e['year']}학년도 {e['semester']}학기 고{e['grade']} " + (f"지필 {e['round']}회" if e["round"] else "학기말") + " (내신)"
+
+
+def _when(e):
+    """시험 순서. 1차(중간) → 2차(기말) → 학기말, 모의고사는 치른 달."""
+    if e["type"] == "모의":
+        return e["year"], e["grade"], e["month"]
+    return e["year"], e["grade"], (4.5 if e["semester"] == 1 else 10.5) + {1: 0, 2: 2.2}.get(e["round"], 2.4)
 
 
 def _open(path):
@@ -89,16 +104,20 @@ def read_sheet(rows: list[list], title: str) -> dict:
         return out
     top, sub = rows[h], rows[h + 1]
     col = {_t(c): i for i, c in enumerate(top) if c is not None}
-    cols, group = {}, ""
+    out["linked"] = "현재학번" in col
+    cols, group, unknown = {}, "", []
     for i in range(max(len(top), len(sub))):
         group = _t(top[i]) if i < len(top) and top[i] is not None else group
         f = str(sub[i]).strip() if i < len(sub) and sub[i] is not None else ""
         if ex["type"] == "모의":
             if group in AREAS and f in FIELDS:
                 cols[i] = (AREAS[group], FIELDS[f])
+            elif group and f in ("표준", "백분") and group not in AREAS and not re.match("국수|국영|수영|전과목|종합|합계|평균", group) and group not in unknown:
+                unknown.append(group)
         elif m := SUBJECT.match(f):
             cols[i] = subjects.canon(m.group(1))
             out["subjects"].append({"name": cols[i], "credits": int(m.group(2))})
+    out["unknown"] = unknown
     if not cols:
         out["problems"].append("과목 칸을 찾지 못함")
         return out
@@ -162,31 +181,56 @@ def read_sheet(rows: list[list], title: str) -> dict:
     return out
 
 
-def people_of(sheets) -> dict:
-    """시트들을 학번으로 이어 학생마다 학년별 자리를 모은다.
-    → {year, students:[{name, grade, class, number, history}], left:[이름]}  left: 지금은 없는 학생(최근 두 시험에 없거나 현재학번이 빈 학생)"""
-    if not sheets:
-        return {"year": None, "students": [], "left": []}
-    last = max((s["exam"]["year"], s["exam"]["grade"]) for s in sheets)
-    recent = [s for s in sheets if (s["exam"]["year"], s["exam"]["grade"]) == last]
-    here = {st["now"] or f"{last[1]}{st['class']}{st['number']:02d}" for s in recent[-2:] for st in s["students"]}
+def _now(st):
+    return int(st["now"][0]), int(st["now"][1:-2]), int(st["now"][-2:])
+
+
+def _cohort(sheets) -> dict:
+    """입학 연도가 같은 학생들의 시트 → {지금 자리: {name, names:{학년: 이름}, seats:{학년: (반, 번호)}}}, 지금 없는 학생 이름"""
+    sheets = sorted(sheets, key=lambda s: _when(s["exam"]))
+    last = _when(sheets[-1]["exam"])[:2]
+    recent = [s for s in sheets if _when(s["exam"])[:2] == last][-2:]
+    # 지금 있는 학생: 최근 두 시험 가운데 하나에 나온 학생. 그 사이 반을 옮긴 학생은 마지막 시험의 자리만 쓴다
+    owner = {}
+    in_last = Counter(st["name"] for st in recent[-1]["students"])
+    for s in recent:
+        many = Counter(st["name"] for st in s["students"])
+        for st in s["students"]:
+            if st["now"] and (s is recent[-1] or in_last[st["name"]] < many[st["name"]]):
+                owner[_now(st)] = st["name"]
     who, left = {}, set()
     for s in sheets:
         g = s["exam"]["grade"]
         for st in s["students"]:
-            if not st["now"] or st["now"] not in here:
-                left.add((st["name"], g, st["class"], st["number"]))
+            now = _now(st) if st["now"] else None
+            # '현재학번'이 없는 시트는 그때 학번이다. 자리 주인의 이름과 다르면 같은 학생이라고 짐작하지 않는다
+            if now not in owner or (not s.get("linked") and st["name"] != owner[now]):
+                left.add(st["name"])
                 continue
-            p = who.setdefault(st["now"], {"name": st["name"], "seats": {}, "names": set()})
-            p["names"].add(st["name"])
+            p = who.setdefault(now, {"name": owner[now], "names": {}, "seats": {}})
+            p["names"][g] = st["name"]
             p["seats"][g] = (st["class"], st["number"])
-    out = []
-    for now, p in sorted(who.items()):
-        g, c, n = int(now[0]), int(now[1:-2]), int(now[-2:])
-        if len(p["names"]) == 1 and g == last[1]:
-            out.append({"name": p["name"], "grade": g, "class": c, "number": n,
-                        "history": [(gg, *p["seats"][gg]) for gg in sorted(p["seats"]) if gg != g] + [(g, c, n)]})
-    return {"year": last[0], "students": out, "left": sorted({x[0] for x in left})}
+    return who, left - set(owner.values())
+
+
+def people_of(sheets) -> dict:
+    """시트들을 학번으로 이어 학생마다 학년별 자리를 모은다. 학년이 다른 시트가 섞여 있으면 입학 연도로 나눈다.
+    → {year, students:[{name, names, grade, class, number, history}], groups:[(학년도, 학생들)], left:[지금 없는 학생 이름]}"""
+    by = {}
+    for s in sheets:
+        by.setdefault(s["exam"]["year"] - s["exam"]["grade"], []).append(s)
+    groups, left = {}, set()
+    for cohort, ss in sorted(by.items()):
+        who, gone = _cohort(ss)
+        left |= gone
+        top = max(s["exam"]["grade"] for s in ss)
+        for (g, c, n), p in sorted(who.items()):
+            if g >= top:                  # 새 학년이 되어 현재학번만 올라간 파일이면 새 학년도 명부가 된다
+                groups.setdefault(cohort + g, []).append(
+                    {"name": p["name"], "names": p["names"], "grade": g, "class": c, "number": n,
+                     "history": [(gg, *p["seats"][gg]) for gg in sorted(p["seats"]) if gg != g] + [(g, c, n)]})
+    groups = sorted(groups.items())
+    return {"year": groups[-1][0] if groups else None, "students": [s for _, ss in groups for s in ss], "groups": groups, "left": sorted(left)}
 
 
 def read_xlsx(path) -> dict:

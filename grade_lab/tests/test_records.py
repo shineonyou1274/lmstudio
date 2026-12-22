@@ -38,6 +38,8 @@ class Records(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_opinion_versions_are_kept(self):
+        with self.assertRaises(ValueError):          # 빈 칸으로 저장 단추를 눌러도 빈 의견을 만들지 않는다
+            records.save_opinion(self.con, self.uid, 2026, 2, "  ")
         self.assertIsNotNone(records.save_opinion(self.con, self.uid, 2026, 2, "첫 글"))
         self.assertIsNone(records.save_opinion(self.con, self.uid, 2026, 2, "첫 글"))     # 같으면 새 판을 만들지 않음
         records.save_opinion(self.con, self.uid, 2026, 2, "고친 글")
@@ -50,7 +52,7 @@ class Records(unittest.TestCase):
             records.save_opinion(self.con, self.uid, 2026, 2, "가" * 5001)
 
     def test_counsel_validate_edit_delete_restore(self):
-        for bad in ({"target": "선생님"}, {"method": "문자"}, {"day": "11/20"}, {"topic": ""}, {"next_day": "다음주"}):
+        for bad in ({"target": "선생님"}, {"method": "문자"}, {"day": "11/20"}, {"topic": ""}, {"next_day": "다음주"}, {"day": "2026-11-20", "next_day": "2026-11-01"}):
             with self.assertRaises(ValueError, msg=bad):
                 records.save_counsel(self.con, self.uid, counsel_form(**bad))
         cid = records.save_counsel(self.con, self.uid, counsel_form())

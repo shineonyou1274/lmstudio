@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from copy import deepcopy
 from functools import lru_cache
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
@@ -176,10 +177,13 @@ def rank_grades(totals: dict, rules: dict) -> dict:
     """{학생: 점수} → {학생: {"rank": 석차, "ties": 동석차 수, "grade": 석차등급}}. 높은 점수가 1등."""
     vals = list(totals.values())
     n = len(vals)
+    ties, first, above = Counter(vals), {}, 0
+    for v in sorted(ties, reverse=True):
+        first[v] = above + 1
+        above += ties[v]
     out = {}
     for sid, t in totals.items():
-        top = sum(1 for v in vals if v > t) + 1
-        k = sum(1 for v in vals if v == t)
+        top, k = first[t], ties[t]
         out[sid] = {"rank": top, "ties": k, "grade": grade_from_position(top, k, n, rules)}
     return out
 

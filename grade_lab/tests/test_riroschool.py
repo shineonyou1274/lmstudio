@@ -158,6 +158,57 @@ class Riro(unittest.TestCase):
         self.assertIn("1명은 등급 계산에만", r[1]["summary"])
         self.assertNotIn("올린 적", "".join(x["summary"] for x in r))
 
+    def test_renamed_moved_and_joined_students(self):
+        L = "학력평가/모의평가"
+        r = self.put((("a", mock(f"2026년 2학년 03월 {L}", [(20101, "가상가"), (20102, "가상나")])),
+                      ("c", mock(f"2026년 2학년 10월 {L}", [(20201, "가상가"), (20101, "전입생"), (20102, "가상나")])),      # 시트 순서가 뒤바뀐 파일
+                      ("b", mock(f"2026년 2학년 09월 {L}", [(20201, "가상가"), (20101, "전입생"), (20102, "가상나")]))))
+        self.assertEqual([(p["saved"], len(p["held"])) for p in r["parts"]], [(1, 1), (3, 0), (3, 0)])     # 옮기기 전 시험은 보류로 알린다
+        self.assertEqual(self.one("SELECT name FROM enrollments WHERE hakbun='2101'"), "전입생")
+
+    def test_renamed_student_keeps_old_scores(self):
+        self.put((M1, ("b", mock("2026년 2학년 10월 학력평가/모의평가", [(20101, "가상나"), (20102, "새이름"), (20201, "가상다")]))))
+        self.assertEqual(self.uid(2025, "1101"), self.uid(2026, "2102"))
+        self.assertEqual(self.one("SELECT COUNT(*) FROM mock_sheets"), 6)
+
+    def test_new_year_and_two_grades(self):
+        r = self.put((("a", mock("2026년 1학년 10월 학력평가/모의평가", [(10101, "일학년")])), M2))
+        self.assertEqual([p["saved"] for p in r["parts"]], [1, 3])
+        NAMES[20101] = "가상나"
+        try:
+            self.put((("a", mock("2026년 2학년 10월 학력평가/모의평가", {20101: 30105}, raw=False)),))
+        finally:
+            del NAMES[20101]
+        self.assertEqual(self.uid(2027, "3105"), self.uid(2026, "2101"))
+
+    def test_unknown_area_is_told(self):
+        rows = [list(r) for r in M2[1]]
+        rows[2] = ["탐구1" if c == "통합사회" else c for c in rows[2]]
+        p = self.put((("b", rows),))["parts"][0]
+        self.assertIn("탐구1", p["warnings"][0][1])
+        self.assertNotIn("warnings", self.put((M2,), replace=True)["parts"][0])
+
+    def test_outside_students_stay_in_ranking(self):
+        """명부에 없는 학생이 석차에서 빠지면 모두의 등급이 달라진다."""
+        store.import_roster(self.con, 2026, [{"hakbun": "2101", "name": "가상나", "prev_hakbun": ""}, {"hakbun": "2102", "name": "가상가", "prev_hakbun": ""}])
+        final = lambda s: ("n", nae("2026년 2학년 1학기 학기말 종합성적", G2, [[x] for x in s], ["국어[4]"]))  # noqa: E731
+        self.put((final(["70③", "80②", "90①"]),), make_roster=False)
+        ilram = {"problems": [], "meta": {"school_year": 2026, "semester": 1, "grade": 2, "kind": "학기말", "round": None},
+                 "subjects": [{"name": "국어", "credits": 4}],
+                 "students": [{"row": i, "class": c, "number": n, "name": nm, "scores": {"국어": v}} for i, (c, n, nm, v) in
+                              enumerate([(1, 1, "가상나", 74.2), (1, 2, "가상가", 80.3), (2, 1, "가상다", 90.4)])]}
+        self.assertEqual(len(store.import_ilram(self.con, ilram, "x", "h")["held"]), 2)      # 하나는 다른 점수, 하나는 명부 밖
+        kor = lambda hb: naesin_view.student_naesin(self.con, self.uid(2026, hb))[0]["subjects"][0]  # noqa: E731
+        self.assertEqual((kor("2102")["rank"], kor("2102")["takers"]), (2, 3))
+        ilram["students"][1]["scores"]["국어"] = 80.49                                         # 소수끼리 다르면 정정이므로 보류
+        self.assertEqual(store.import_ilram(self.con, ilram, "x", "h2")["saved"], 0)
+
+    def test_corrected_file_updates_everyones_expected_grade(self):
+        final = lambda s: ("n", nae("2026년 2학년 1학기 학기말 종합성적", G2, [[x] for x in s], ["국어[4]"]))  # noqa: E731
+        self.put((final(["70③", "80②", "90①"]),))
+        self.put((final(["99①", "80③", "90②"]),), replace=True)
+        self.assertEqual(self.con.execute("SELECT x.grade FROM naesin_expect x JOIN enrollments USING (uid) ORDER BY hakbun").fetchall(), [(1,), (3,), (2,)])
+
     def test_wrong_count_is_not_saved(self):
         rows = [list(x) for x in M2[1]]
         rows[0] = ["2026년 2학년 10월 학력평가/모의평가  ·  9명"]
