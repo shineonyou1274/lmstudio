@@ -37,13 +37,13 @@ def add_surveys(con):
         if i % 5 == 4:
             continue                                  # 아직 안 낸 학생
         a = {k: rng.choice(o) if kind == "one" else rng.sample(o, 1 if k == "track" else 2)
-             for k, _, kind, o in survey.ITEMS if o and k not in ("help", "skill", "merit", "q_other")}
+             for k, _, kind, o in survey.ITEMS if o and k not in ("help", "skill", "merit", "equal", "q_other")}
         a["meet"] = "빨리 하고 싶음" if i % 9 == 0 else "차례대로 해도 됨"
         a["career"], a["dept"], a["univ"] = wish[i % 4]
         if i % 4 != 3:
             a["decided"] = "정했음"
         a["track"] = [x for x in a["track"] if x != "실기·특기"] or ["학생부종합"]
-        a["skill"], a["merit"], a["q_other"] = ["없음"], "아니요", ["없음"]
+        a["skill"], a["merit"], a["equal"], a["q_other"] = ["없음"], "아니요", "해당함" if i == 5 else "해당 없음", ["없음"]
         if i == 7:
             a.update(career="체육 교사", dept="체육교육과", univ="", track=["실기·특기"], skill=["체육"])
         if i == 2:

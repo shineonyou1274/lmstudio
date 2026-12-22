@@ -47,6 +47,7 @@ SECTIONS = [
         ("r_live12", "초등학교 입학 때부터 지금까지 읍·면에 살았나요", "one", YN),
         ("r_want", "농어촌전형에 관심이 있나요", "one", ("있음", "없음", "더 알고 싶음")),
         ("merit", "국가유공자 자녀이거나 손자녀인가요", "one", YN),
+        ("equal", "고른기회(기회균형)전형에 해당하나요", "one", ("해당함", "해당 없음", "잘 모름")),
         ("q_other", "그 밖에 확인하고 싶은 지원 자격", "many", ("다자녀 가정", "선생님께 따로 말할게요", "없음")),
     ]),
     ("진로와 진학", [
@@ -200,6 +201,10 @@ def hints(a, mocks=()) -> list[str]:
         out.append(r)
     if a.get("merit") == "예":
         out.append("국가유공자 자녀·손자녀라고 적음. 지원할 수 있는 전형과 증명 서류를 모집요강으로 확인 필요")
+    if a.get("equal") == "해당함":
+        out.append("고른기회(기회균형)전형에 해당한다고 적음. 대학마다 자격이 달라 모집요강과 증명 서류로 확인 필요")
+    elif a.get("equal") == "잘 모름":
+        out.append("고른기회(기회균형)전형에 해당하는지 잘 모른다고 적음")
     other = [x for x in a.get("q_other") or [] if x != "없음"]
     if other:
         out.append("더 확인할 지원 자격: " + ", ".join(other))
@@ -303,7 +308,7 @@ def class_html(con, y, g, c, members, csrf=None, result=None):
         a = s["a"] if s else {}
         rh = rural_hint(a)
         rt = "농어촌 확인해 볼 만함" if "맞을 수" in rh else "농어촌 안 맞는 칸" if "맞지 않는" in rh else "농어촌 더 물어보기" if rh else ""
-        quals = " · ".join(x for x in (rt, "유공자" if a.get("merit") == "예" else "", "따로 상담" if "선생님께 따로 말할게요" in (a.get("q_other") or []) else "") if x)
+        quals = " · ".join(x for x in (rt, "유공자" if a.get("merit") == "예" else "", "고른기회" if a.get("equal") == "해당함" else "", "따로 상담" if "선생님께 따로 말할게요" in (a.get("q_other") or []) else "") if x)
         cell = "<td class='l' style='white-space:normal;min-width:130px'>"
         trs += (f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={quote(m['uid'])}#survey'>{E(m['name'])}</a></td>"
                 + (f"<td>{E(a.get('home') or '—')}</td>{cell}{E(' · '.join(a[k] for k in ('career', 'dept') if a.get(k)) or '—')}</td>"
