@@ -28,22 +28,6 @@ SECTIONS = [
         ("phone", "공부 말고 휴대전화를 쓰는 시간(하루)", "one", ("1시간 안", "1~2시간", "2~3시간", "3시간 넘음")),
         ("contact", "상담할 때 연락하면 좋은 보호자(관계)", "text", None),
     ]),
-    ("농어촌전형 확인", [
-        ("r_mid", "중학교가 읍·면에 있었나요", "one", YN),
-        ("r_live6", "중학교 입학 때부터 지금까지 읍·면에 살았나요", "one", YN),
-        ("r_par6", "그동안 부모님도 읍·면에 살았나요", "one", YN),
-        ("r_elem", "초등학교도 읍·면에 있었나요", "one", YN),
-        ("r_live12", "초등학교 입학 때부터 지금까지 읍·면에 살았나요", "one", YN),
-        ("r_want", "농어촌전형에 관심이 있나요", "one", ("있음", "없음", "더 알고 싶음")),
-    ]),
-    ("진로와 진학", [
-        ("decided", "진로를 얼마나 정했나요", "one", ("정했음", "몇 가지 중 고민", "아직 모르겠음")),
-        ("career", "관심 있는 분야나 하고 싶은 일", "text", None),
-        ("dept", "가고 싶은 학과", "text", None),
-        ("univ", "가고 싶은 대학", "text", None),
-        ("track", "생각하는 전형", "many", ("교과", "종합", "논술", "정시", "아직 모름")),
-        ("agree", "부모님과 진로 이야기", "one", ("생각이 비슷함", "생각이 다름", "아직 이야기 안 함")),
-    ]),
     ("공부", [
         ("self_wd", "평일에 혼자 공부하는 시간", "one", ("1시간 안", "1~2시간", "2~3시간", "3~4시간", "4시간 넘음")),
         ("self_we", "주말 하루에 혼자 공부하는 시간", "one", ("2시간 안", "2~4시간", "4~6시간", "6시간 넘음")),
@@ -55,6 +39,31 @@ SECTIONS = [
         ("hard", "어려운 과목", "many", SUBJ),
         ("why", "어려운 까닭", "many", ("개념을 모르겠음", "문제가 안 풀림", "시간이 모자람", "외울 것이 많음", "실수가 잦음", "공부를 잘 안 함")),
     ]),
+    ("지원 자격 확인", [
+        ("r_mid", "중학교가 읍·면에 있었나요", "one", YN),
+        ("r_live6", "중학교 입학 때부터 지금까지 읍·면에 살았나요", "one", YN),
+        ("r_par6", "그동안 부모님도 읍·면에 살았나요", "one", YN),
+        ("r_elem", "초등학교도 읍·면에 있었나요", "one", YN),
+        ("r_live12", "초등학교 입학 때부터 지금까지 읍·면에 살았나요", "one", YN),
+        ("r_want", "농어촌전형에 관심이 있나요", "one", ("있음", "없음", "더 알고 싶음")),
+        ("merit", "국가유공자 자녀이거나 손자녀인가요", "one", YN),
+        ("q_other", "그 밖에 확인하고 싶은 지원 자격", "many", ("다자녀 가정", "선생님께 따로 말할게요", "없음")),
+    ]),
+    ("진로와 진학", [
+        ("decided", "진로를 얼마나 정했나요", "one", ("정했음", "몇 가지 중 고민", "아직 모르겠음")),
+        ("career", "관심 있는 분야나 하고 싶은 일", "text", None),
+        ("dept", "가고 싶은 학과", "text", None),
+        ("agree", "부모님과 진로 이야기", "one", ("생각이 비슷함", "생각이 다름", "아직 이야기 안 함")),
+        ("way", "수시와 정시 가운데", "one", ("수시 중심", "정시 중심", "둘 다 준비", "아직 모름")),
+        ("track", "관심 있는 수시 전형", "many", ("학생부교과", "학생부종합", "논술", "실기·특기", "아직 모름")),
+        ("skill", "준비하는 실기", "many", ("체육", "미술", "음악", "그 밖의 실기", "없음")),
+        ("aim", "목표로 하는 대학", "many", ("서울대·연세대·고려대", "서성한·중경외시", "서울 안 대학", "수도권 대학", "지방 거점 국립대", "그 밖의 국공립대",
+                                     "과학기술원·포스텍", "교대·사범대", "의·치·한·약·수의대", "사관학교·경찰대", "전문대")),
+        ("univ", "가고 싶은 대학 이름", "text", None),
+        ("floor", "마지노선(적어도 여기까지는 가고 싶다)", "one", ("서울대·연세대·고려대", "서성한·중경외시", "서울 안 대학", "수도권 대학", "지방 거점 국립대", "그 밖의 국공립대",
+                                                   "대학보다 학과가 먼저", "아직 모름")),
+        ("floor_u", "마지노선으로 생각하는 대학 이름", "text", None),
+    ]),
     ("선생님께", [
         ("strong", "내가 잘하는 것, 좋아하는 것", "text", None),
         ("worry", "요즘 고민이나 힘든 점(적고 싶을 때만)", "long", None),
@@ -62,6 +71,7 @@ SECTIONS = [
         ("meet", "상담", "one", ("빨리 하고 싶음", "차례대로 해도 됨")),
     ]),
 ]
+BACK = "진로와 진학"        # 종이에서는 이 묶음부터 뒤쪽
 ITEMS = [i for _, xs in SECTIONS for i in xs]
 BY = {i[0]: i for i in ITEMS}
 MAX_FILE = 5 * 1024 * 1024
@@ -81,10 +91,10 @@ CSS = """
 .sform .ch label:has(:checked){background:var(--rose-soft);border-color:var(--rose)}.sform .ch input{width:auto;accent-color:var(--rose);margin:0}
 .sans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .sans dl{margin:6px 0 0;font-size:13.5px}.sans dt{color:var(--muted);margin-top:7px}.sans dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.paper.sv{font-size:12px;padding:22px 40px}.paper.sv h4{font-size:24px}.paper.sv .psec{margin-top:9px}.paper.sv h5{margin:0 0 3px;font-size:12.5px;color:#1a2140}
-.sv .row{display:grid;grid-template-columns:292px minmax(0,1fr);gap:10px;padding:2.2px 0;border-bottom:1px solid #eeebf1;line-height:1.5}
+.paper.sv{font-size:13px;padding:34px 44px}.sv .ln{display:inline-block;border-bottom:1px solid #1a2140}.paper.sv h4{font-size:24px}.paper.sv .psec{margin-top:16px}.paper.sv h5{margin:0 0 4px;font-size:13.5px;color:#1a2140}
+.sv .row{display:grid;grid-template-columns:292px minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid #eeebf1;line-height:1.5}
 .sv .row .o{display:flex;flex-wrap:wrap;gap:0 13px}.sv .box{display:inline-block;width:10px;height:10px;border:1.2px solid #1a2140;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.sv .row.long{min-height:46px}.sv .nt{font-size:11.5px;color:#4a5070;line-height:1.55;margin:8px 0 0}.sv .mk{font-size:10.5px;color:#7a7f98}
+.sv .row.long{min-height:104px}.sv .nt{font-size:11.5px;color:#4a5070;line-height:1.55;margin:8px 0 0}.sv .mk{font-size:10.5px;color:#7a7f98}
 .paper-wrap+.paper-wrap{margin-top:14px}
 @media print{.sv{break-after:page}.paper-wrap:last-of-type .sv{break-after:auto}.paper-wrap+.paper-wrap{margin-top:0}}
 """
@@ -148,6 +158,16 @@ def rural_hint(a) -> str:
     return "농어촌전형에 관심이 있음. 거주·재학 이력을 물어봐야 함" if a.get("r_want") in ("있음", "더 알고 싶음") else ""
 
 
+def ways(a) -> str:
+    """수시·정시 · 수시 전형 · 준비하는 실기를 한 줄로."""
+    skill = [x for x in a.get("skill") or [] if x != "없음"]
+    return " · ".join(x for x in ("수시·정시 아직 모름" if a.get("way") == "아직 모름" else a.get("way", ""), ", ".join(x if x != "아직 모름" else "수시 전형 아직 모름" for x in a.get("track") or []), "실기 준비: " + ", ".join(skill) if skill else "") if x)
+
+
+def floor(a) -> str:
+    return " · ".join(a[k] for k in ("floor", "floor_u") if a.get(k))
+
+
 def hints(a, mocks=()) -> list[str]:
     """상담 때 볼 점. 학생이 적은 사실과 성적을 나란히 적기만 한다."""
     out = []
@@ -163,6 +183,11 @@ def hints(a, mocks=()) -> list[str]:
         out.append("희망: " + wish)
     elif a.get("decided") == "아직 모르겠음":
         out.append("진로를 아직 정하지 못함")
+    if ways(a):
+        out.append("전형: " + ways(a))
+    aim = ([f"목표 {', '.join(a['aim'])}"] if a.get("aim") else []) + ([f"마지노선 {floor(a)}"] if floor(a) else [])
+    if aim:
+        out.append("대학: " + " / ".join(aim))
     for k, t in (("hard", "어려운 과목"), ("good", "자신 있는 과목")):
         if a.get(k):
             out.append(f"{t}: " + ", ".join(s + (f"(마지막 모의 {last[s]['grade']}등급)" if (last.get(s) or {}).get("grade") else "") for s in a[k])
@@ -171,7 +196,14 @@ def hints(a, mocks=()) -> list[str]:
     if life:
         out.append(" · ".join(life))
     r = rural_hint(a)
-    return out + ([r] if r else [])
+    if r:
+        out.append(r)
+    if a.get("merit") == "예":
+        out.append("국가유공자 자녀·손자녀라고 적음. 지원할 수 있는 전형과 증명 서류를 모집요강으로 확인 필요")
+    other = [x for x in a.get("q_other") or [] if x != "없음"]
+    if other:
+        out.append("더 확인할 지원 자격: " + ", ".join(other))
+    return out
 
 
 # ---------- 화면 ----------
@@ -235,26 +267,28 @@ def tab_html(all_, uid, cur, mocks, csrf=None, msg=None):
 
 
 def paper(y, g, c, m=None):
-    """종이 한 장(A4). m: 이름을 넣어 뽑을 학생."""
-    out = ""
+    """종이 한 장의 앞뒤(A4 두 쪽). m: 이름을 넣어 뽑을 학생."""
+    sides = [[], []]
     for sec, xs in SECTIONS:
         rows = ""
         for _, t, kind, opts in xs:
             o = "".join(f"<span><i class='box'></i>{E(x)}</span>" for x in opts or ())
             rows += (f"<div class='row{' long' if kind == 'long' else ''}'><span>{E(t)}{' <span class=mk>여러 개 가능</span>' if kind == 'many' else ''}</span><span class='o'>{o}</span></div>")
-        extra = "<p class='mk' style='margin:2px 0 0'>지원 자격을 확인할 때 참고합니다. 모르면 비워 두고 집에서 여쭤 보세요.</p>" if sec.startswith("농어촌") else ""
-        out += f"<div class='psec'><h5>{sec}</h5>{extra}{rows}</div>"
-    who = (f"{g}학년 {c}반 {m['number']}번 <b>{E(m['name'])}</b>" if m else f"{g}학년 {c}반 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;번 &nbsp; 이름 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;")
-    return (f"<div class='paper-wrap'><div class='paper sv'><div class='ptop' style='padding-bottom:8px'><div><div class='k'>{y}학년도 상담 준비</div><h4>학생 조사</h4></div>"
-            f"<div class='who' style='align-self:flex-end;font-size:14px'>{who}</div></div><p class='nt'>{NOTICE}</p>{out}</div></div>")
+        extra = ("<p class='mk' style='margin:2px 0 0'>쓸 수 있는 전형이 있는지 찾을 때 참고합니다. 모르면 비워 두고 집에서 여쭤 보세요. 적기 어려우면 선생님께 직접 말해도 됩니다.</p>"
+                 if sec.startswith("지원 자격") else "")
+        sides[1 if sides[1] or sec == BACK else 0].append(f"<div class='psec'><h5>{sec}</h5>{extra}{rows}</div>")
+    who = (f"{g}학년 {c}반 {m['number']}번 <b>{E(m['name'])}</b>" if m else f"{g}학년 {c}반 <span class='ln' style='width:34px'></span>번 이름 <span class='ln' style='width:96px'></span>")
+    return "".join(
+        f"<div class='paper-wrap'><div class='paper sv'><div class='ptop' style='padding-bottom:8px'><div><div class='k'>{y}학년도 상담 준비 · {side}</div><h4>학생 조사</h4></div>"
+        f"<div class='who' style='align-self:flex-end;font-size:14px'>{who}</div></div>{f'<p class=nt>{NOTICE}</p>' if side == '앞' else ''}{''.join(x)}</div></div>" for side, x in zip("앞뒤", sides))
 
 
 def print_html(y, g, c, members, each):
     base = f"/survey/print?y={y}&g={g}&c={c}"
     papers = "".join(paper(y, g, c, m) for m in members) if each else paper(y, g, c)
-    other = f"<a class='btn soft' href='{base}'>빈 양식 한 장</a>" if each else f"<a class='btn soft' href='{base}&each=1'>학생마다 이름 넣기({len(members)}장)</a>"
+    other = f"<a class='btn soft' href='{base}'>빈 양식 한 장</a>" if each else f"<a class='btn soft' href='{base}&each=1'>학생마다 이름 넣기({len(members)}명)</a>"
     return ("<div class='noprint' style='display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px'><div><h1>학생 조사 양식</h1>"
-            "<p class='sub'>A4 한 장입니다. 걷은 종이는 옮겨 적은 뒤 파쇄해 주세요.</p></div>"
+            "<p class='sub'>A4 한 장의 앞뒤입니다. 인쇄 창에서 '양면 인쇄'를 골라 주세요. 걷은 종이는 옮겨 적은 뒤 파쇄해 주세요.</p></div>"
             f"<div style='display:flex;gap:8px'>{other}<button class='btn' type='button' onclick='window.print()'>인쇄하기</button></div></div>{papers}")
 
 
@@ -268,10 +302,12 @@ def class_html(con, y, g, c, members, csrf=None, result=None):
         s = got[m["uid"]]
         a = s["a"] if s else {}
         rh = rural_hint(a)
-        rt = "확인해 볼 만함" if "맞을 수" in rh else "맞지 않는 칸" if "맞지 않는" in rh else "더 물어보기" if rh else "—"
+        rt = "농어촌 확인해 볼 만함" if "맞을 수" in rh else "농어촌 안 맞는 칸" if "맞지 않는" in rh else "농어촌 더 물어보기" if rh else ""
+        quals = " · ".join(x for x in (rt, "유공자" if a.get("merit") == "예" else "", "따로 상담" if "선생님께 따로 말할게요" in (a.get("q_other") or []) else "") if x)
+        cell = "<td class='l' style='white-space:normal;min-width:130px'>"
         trs += (f"<tr><td>{m['number']}</td><td class='l'><a href='/student?uid={quote(m['uid'])}#survey'>{E(m['name'])}</a></td>"
-                + (f"<td>{E(a.get('home') or '—')}</td><td>{rt}</td><td class='l' style='white-space:normal;min-width:150px'>{E(' · '.join(a[k] for k in ('career', 'dept') if a.get(k)) or '—')}</td>"
-                   f"<td class='l'>{E(_val(a.get('hard') or '—'))}</td><td>{E(a.get('self_wd') or '—')}</td><td>{'<b>빨리</b>' if a.get('meet') == '빨리 하고 싶음' else '—'}</td>" if s
+                + (f"<td>{E(a.get('home') or '—')}</td>{cell}{E(' · '.join(a[k] for k in ('career', 'dept') if a.get(k)) or '—')}</td>"
+                   f"{cell}{E(ways(a) or '—')}</td>{cell}{E(floor(a) or '—')}</td>{cell}{E(quals or '—')}</td><td>{'<b>빨리</b>' if a.get('meet') == '빨리 하고 싶음' else '—'}</td>" if s
                    else "<td class='na l' colspan='6'>아직 없음</td>") + "</tr>")
     res = ""
     if result:
@@ -285,8 +321,8 @@ def class_html(con, y, g, c, members, csrf=None, result=None):
             f"<a class='btn' href='/survey/print?{q}'>양식 보기 · 인쇄</a></div>"
             "<div class='card'><b>엑셀로 한꺼번에 넣기</b><p class='sub'>우리 반 이름이 들어 있는 엑셀입니다. 빈칸은 이미 저장된 답을 지우지 않습니다.</p>"
             f"<a class='btn soft' href='/survey/xlsx?{q}'>우리 반 엑셀 받기</a>{up}</div></div>"
-            "<div class='tablewrap' style='margin-top:14px'><table><tr><th>번호</th><th class='l'>이름</th><th>지내는 곳</th><th>농어촌 조건</th><th class='l'>관심 분야 · 학과</th><th class='l'>어려운 과목</th><th>평일 공부</th><th>상담</th></tr>"
-            f"{trs}</table></div><p class='sub' style='margin-top:8px'>농어촌 조건은 학생이 적은 답을 흔한 6년·12년 조건에 대 본 것입니다. 대학마다 조건이 다르니 서류와 모집요강으로 확인해 주세요.</p>")
+            "<div class='tablewrap' style='margin-top:14px'><table><tr><th>번호</th><th class='l'>이름</th><th>지내는 곳</th><th class='l'>관심 분야 · 학과</th><th class='l'>전형</th><th class='l'>마지노선</th><th class='l'>지원 자격</th><th>상담</th></tr>"
+            f"{trs}</table></div><p class='sub' style='margin-top:8px'>농어촌은 학생이 적은 답을 흔한 6년·12년 조건에 대 본 것입니다. 대학마다 조건이 다르니 서류와 모집요강으로 확인해 주세요.</p>")
 
 
 # ---------- 엑셀 ----------

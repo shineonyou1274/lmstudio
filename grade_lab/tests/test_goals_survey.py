@@ -58,6 +58,14 @@ class Survey(unittest.TestCase):
         self.assertIn("더 물어봐야", survey.rural_hint({**yes, "r_par6": "잘 모름"}))
         self.assertEqual(survey.rural_hint({}), "")
 
+    def test_admission_wishes_are_summed_up(self):
+        a = survey.clean({"way": "수시 중심", "track": ["학생부종합", "실기·특기"], "skill": ["체육"], "aim": ["지방 거점 국립대"], "floor": "그 밖의 국공립대",
+                          "floor_u": "가상대", "merit": "예", "q_other": ["선생님께 따로 말할게요"]})
+        h = "\n".join(survey.hints(a))
+        for x in ("수시 중심 · 학생부종합, 실기·특기 · 실기 준비: 체육", "마지노선 그 밖의 국공립대 · 가상대", "국가유공자", "선생님께 따로 말할게요"):
+            self.assertIn(x, h)
+        self.assertEqual(survey.hints(survey.clean({"skill": ["없음"], "merit": "아니요", "q_other": ["없음"]})), [])
+
     def test_options_have_no_comma(self):
         for k, t, kind, opts in survey.ITEMS:
             self.assertFalse(any("," in o for o in opts or ()), t)
