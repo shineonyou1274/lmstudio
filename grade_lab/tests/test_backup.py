@@ -15,7 +15,7 @@ import store  # noqa: E402
 
 class BackupTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.root = Path(self.tmp.name)
         self.db = self.root / "성적자료" / "school.db"
         self.db.parent.mkdir()

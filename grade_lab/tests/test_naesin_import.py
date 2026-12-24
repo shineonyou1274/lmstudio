@@ -71,7 +71,7 @@ ROWS = [(1, 1, "가상가", {"문학": 95.5, "영어Ⅰ": 88.25, "물리학": 79
 @unittest.skipUnless(HAVE, "openpyxl이 설치되어 있지 않음 (pip install openpyxl)")
 class ReadIlram(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.d = Path(self.tmp.name)
 
     def tearDown(self):

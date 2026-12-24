@@ -50,7 +50,7 @@ def make_xlsx(path, rows=ROWS):
 
 class Alumni(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.x = Path(self.tmp.name) / "univ_master.xlsx"
         make_xlsx(self.x)
         self.db = Path(self.tmp.name) / "t.db"

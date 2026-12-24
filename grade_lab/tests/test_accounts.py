@@ -15,7 +15,7 @@ import store  # noqa: E402
 
 class Accounts(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         # 같은 학생이 2025년 1학년 1반 → 2026년 2학년 3반
         store.import_roster(self.con, 2025, [{"hakbun": "1101", "name": "가", "prev_hakbun": ""},

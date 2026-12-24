@@ -31,7 +31,7 @@ BASE = {"grade_lab/app.py": "print('v2')\n", "grade_lab/store.py": "X = 1\n", "1
 
 class Update(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.root = Path(self.tmp.name)
         (self.root / "grade_lab" / "local_data").mkdir(parents=True)
         # write_bytes: 윈도에서 write_text는 줄바꿈을 \r\n으로 바꿔 '바뀐 파일'로 잘못 잡힌다

@@ -28,7 +28,7 @@ def counsel_form(**kw):
 
 class Records(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         store.import_roster(self.con, 2026, [{"hakbun": "2101", "name": "가", "prev_hakbun": ""}])
         self.uid = self.con.execute("SELECT uid FROM students").fetchone()[0]
@@ -85,7 +85,7 @@ class Server(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         db = Path(cls.tmp.name) / "t.db"
         con = store.connect(db)
         store.import_roster(con, 2026, [{"hakbun": "2101", "name": "가", "prev_hakbun": ""},
@@ -418,7 +418,7 @@ class CloudMode(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         db = Path(cls.tmp.name) / "c.db"
         con = store.connect(db)
         accounts.add_user(con, "t1", "선생님", PW, must_change=False)

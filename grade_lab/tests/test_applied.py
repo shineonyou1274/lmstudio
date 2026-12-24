@@ -17,7 +17,7 @@ A = {"period": "수시", "univ": "부산대", "dept": "간호학과", "track": "
 
 class Store(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         import records
         records.ensure(self.con)

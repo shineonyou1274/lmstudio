@@ -59,7 +59,7 @@ ADMIN = {"id": None, "name": "관리자", "is_admin": 1, "must_change": 0, "acti
 @unittest.skipUnless(HAVE, "openpyxl 없음")
 class MockSheet(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.dir = Path(self.tmp.name)
         self.con = store.connect(self.dir / "t.db")
 

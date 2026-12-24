@@ -31,7 +31,7 @@ def setup_db(path, target_wrong, peer_wrong, peer_raws, target_raw=50):
 
 class DifficultyProfile(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 
     def tearDown(self):
         self.tmp.cleanup()

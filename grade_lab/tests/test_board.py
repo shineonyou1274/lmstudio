@@ -20,7 +20,7 @@ def counsel(day, target="학생", nxt=""):
 
 class Build(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         records.ensure(self.con)
         store.import_roster(self.con, 2026, [{"hakbun": f"210{i}", "name": f"가상{i}", "prev_hakbun": ""} for i in range(1, 5)])

@@ -31,7 +31,7 @@ class Hakbun(unittest.TestCase):
 
 class Roster(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         # 2025년 1학년: '김가'가 두 명(동명이인)
         rep = store.import_roster(self.con, 2025, [R("1101", "김가"), R("1102", "이나"), R("1103", "박다"),
@@ -101,7 +101,7 @@ class RosterAnyStart(unittest.TestCase):
     """명부는 어느 학년부터, 어떤 순서로 넣어도 같은 학생으로 이어져야 한다."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
 
     def tearDown(self):
@@ -144,7 +144,7 @@ class RosterAnyStart(unittest.TestCase):
 @unittest.skipUnless(HAVE, "pdfplumber가 설치되어 있지 않음")
 class ImportPdf(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.tmp.name) / "t.db")
         # 가상 통지표: 2026학년도 고2, 1반 1~6번 가상학생01~06. 2025년 1학년 명부부터 넣어 진급까지 거친다.
         store.import_roster(self.con, 2025, [R(f"13{n:02d}", f"가상학생{n:02d}") for n in range(1, 7)])

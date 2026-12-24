@@ -37,7 +37,7 @@ class Read(unittest.TestCase):
 
 class Save(unittest.TestCase):
     def setUp(self):
-        self.t = tempfile.TemporaryDirectory()
+        self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.db = Path(self.t.name) / "t.db"
         self.con = store.connect(self.db)
 

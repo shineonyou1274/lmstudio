@@ -76,7 +76,7 @@ class Web(unittest.TestCase):
 class Demo(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.db = demo_data.build(Path(cls.tmp.name) / "d.db")
 
     @classmethod

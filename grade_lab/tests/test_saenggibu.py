@@ -70,7 +70,7 @@ class Read(unittest.TestCase):
 @unittest.skipUnless(HAVE, "pdfplumber가 설치되어 있지 않음")
 class Save(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.d = Path(self.tmp.name)
         self.con = store.connect(self.d / "t.db")
 

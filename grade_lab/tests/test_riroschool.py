@@ -76,7 +76,7 @@ def book(path, sheets):
 @unittest.skipUnless(HAVE, "openpyxl이 설치되어 있지 않음")
 class Riro(unittest.TestCase):
     def setUp(self):
-        self.t = tempfile.TemporaryDirectory()
+        self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.d = Path(self.t.name)
         self.con = store.connect(self.d / "t.db")
 

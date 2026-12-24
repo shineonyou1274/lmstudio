@@ -25,7 +25,7 @@ R = lambda hb, nm, prev="": {"hakbun": hb, "name": nm, "prev_hakbun": prev}  # n
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.t = tempfile.TemporaryDirectory()
+        self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.con = store.connect(Path(self.t.name) / "t.db")
 
     def tearDown(self):
