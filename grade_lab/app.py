@@ -158,7 +158,7 @@ PHONE_CSS = """
 .my dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 14px;font-size:14px}.my dt{color:var(--muted)}.my dd{margin:0;font-weight:600}
 .my dd.warn{color:var(--warn)}.my .go{display:flex;gap:6px;flex-wrap:wrap}
 a.btn.pri{background:var(--ink);color:var(--bg)}
-.btn,.classlist a,.tabbar button,.hm .nm{transition:background .12s,box-shadow .12s,border-color .12s}
+.btn,.classlist a,.tabbar button,.hm .nm{transition:background .12s,box-shadow .12s,border-color .12s,transform .12s}
 .classlist a:hover,.my .card:hover{border-color:var(--ink-2);box-shadow:0 2px 10px rgba(20,25,50,.07)}
 a.btn:hover{border-color:var(--ink-2)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}

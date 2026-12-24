@@ -48,10 +48,11 @@ CSS = """
 .sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
 .sw .box{border-radius:14px;padding:14px 16px}
 .sw .good{background:var(--good-soft)} .sw .weak{background:var(--warn-soft)}
-.tabbar{position:sticky;top:0;z-index:4;display:flex;gap:4px;flex-wrap:wrap;margin:40px 0 16px;padding:5px;border-radius:12px;background:var(--sunk);
-  box-shadow:0 0 0 6px var(--bg)}
-.tabbar button{font:inherit;font-size:14.5px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:9px 12px;border-radius:9px;cursor:pointer;flex:1 1 auto;text-align:center;white-space:nowrap}
-.tabbar button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,25,50,.15)}
+.tabbar{position:sticky;top:0;z-index:4;display:flex;gap:8px;flex-wrap:wrap;margin:40px 0 16px;padding:8px 0;background:var(--bg)}
+.tabbar button{font:inherit;font-size:14.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 12px;border-radius:10px;cursor:pointer;
+  flex:1 1 auto;text-align:center;white-space:nowrap;box-shadow:0 1px 0 var(--line),0 2px 5px rgba(20,25,50,.06)}
+.tabbar button:hover{border-color:var(--ink-2);box-shadow:0 1px 0 var(--ink-2),0 4px 10px rgba(20,25,50,.10);transform:translateY(-1px)}
+.tabbar button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none;transform:none}
 .univbar{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0 12px;padding:4px;border-radius:12px;background:var(--sunk)}
 .univbar button{font:inherit;font-size:14px;font-weight:600;border:0;background:transparent;color:var(--ink-2);padding:7px 14px;border-radius:9px;cursor:pointer}
 .univbar button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,25,50,.15)}
