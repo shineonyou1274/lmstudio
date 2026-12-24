@@ -387,13 +387,23 @@ def import_history(con, year: int, students: list[dict]) -> dict:
         ready.append(dict(s, uid=next(iter(found), None), past=past, cohort=cohort))
     mine = {s["uid"] for s in ready if s["uid"]}
     # 2) 자리로 못 찾았는데 같은 학년에 같은 이름이 이미 있으면 짐작하지 않고 확인을 받는다
-    todo = []
+    todo, taken = [], set()
+    names = Counter((s["cohort"], s["name"]) for s in ready)
     for s in ready:
         if not s["uid"]:
             twin = [u for u, nm in con.execute("SELECT uid, name FROM enrollments WHERE school_year - grade = ? UNION "
                                                "SELECT uid, name FROM roster_left WHERE school_year - grade = ?", (s["cohort"], s["cohort"]))
                     if norm_name(nm) == s["name"] and u not in mine]
-            if twin:
+            # 같은 이름이 이 파일에도, 저장된 같은 학년에도 한 명뿐이고 그 학생이 이 파일이 채울 학년도에 자리가 없으면
+            # (다음 학년도 명부를 먼저 넣은 경우) 같은 학생으로 잇는다. 명부를 이름으로 잇는 import_roster와 같은 기준이다.
+            years = {year, *(y for y, _ in s["past"])}
+            if (len(set(twin)) == 1 and names[(s["cohort"], s["name"])] == 1 and twin[0] not in taken
+                    and not any(at(y, twin[0]) for y in years)
+                    and con.execute("SELECT 1 FROM enrollments WHERE uid=? AND school_year>?", (twin[0], year)).fetchone()
+                    and not con.execute("SELECT 1 FROM roster_left WHERE uid=?", (twin[0],)).fetchone()):
+                s["uid"] = twin[0]
+                taken.add(twin[0])
+            elif twin:
                 hold(s, "같은 학년에 같은 이름이 다른 자리로 저장되어 있음 → 같은 학생이면 잇고, 다른 학생이면 새로 등록한 뒤 다시 올리기")
                 continue
         todo.append(s)
@@ -894,7 +904,11 @@ def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, m
         made = one if made is None else {k: made[k] + one[k] for k in ("new", "linked", "already", "pending", "moved", "left", "past")}
     terms = {(s["exam"]["year"], s["exam"]["grade"]) for s in res["sheets"]}
     if not any(_roster_exists(con, y, g) for y, g in terms):
-        top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
+        if made and made["pending"]:      # 켜고 올렸는데 한 명도 넣지 못했다: 까닭을 그대로 보여 준다
+            top["file_problems"].append(f"명부에 넣지 못함: 학생 {len(made['pending'])}명을 저장된 학생과 잇지 못했습니다 → '관리자 → 명부 확인'에서 이어 주세요")
+            top["file_problems"] += [f"명부 확인 필요 · {hb} {nm}: {why}" for hb, nm, why in made["pending"]]
+        else:
+            top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
         return top
     now = {f"{s['grade']}{s['class']:02d}{s['number']:02d}" for s in people["students"]}
     for sh in res["sheets"]:

@@ -103,6 +103,15 @@ class Save(unittest.TestCase):
         rep = store.import_history(self.con, 2026, [stu("라", (1, 3, 1), (2, 1, 5))])
         self.assertEqual((len(rep["pending"]), self.uid(2026, "2105")), (1, "X"))
 
+    def test_links_to_next_years_roster_by_name(self):
+        # 다음 학년도 명부를 먼저 넣은 뒤 지난 학년 자료를 올리는 경우: 이름이 하나뿐이면 같은 학생으로 잇는다
+        store.import_roster(self.con, 2027, [R("3201", "가"), R("3202", "나"), R("3203", "다"), R("3204", "다")])
+        rep = store.import_history(self.con, 2026, [stu("가", (1, 1, 1), (2, 1, 1)), stu("나", (2, 1, 2)), stu("다", (2, 1, 3))])
+        self.assertEqual((rep["linked"], rep["new"], len(rep["pending"])), (2, 0, 1))      # '다'는 둘이라 묻는다
+        self.assertEqual(self.uid(2026, "2101"), self.uid(2027, "3201"))
+        self.assertEqual(self.uid(2025, "1101"), self.uid(2027, "3201"))
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM students").fetchone()[0], 4)
+
     def test_upload(self):
         adm = {"id": accounts.add_user(self.con, "a", "관리", "pass-word-1", is_admin=True), "is_admin": 1, "assignments": []}
         r = uploads.handle(self.con, self.db, adm, {}, [("명렬.pdf", PDF.read_bytes())])[0]
