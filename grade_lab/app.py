@@ -87,6 +87,8 @@ h1{font-family:"Noto Serif KR","Batang",serif;font-size:clamp(26px,5vw,38px);mar
 h2{font-family:"Noto Serif KR","Batang",serif;font-size:21px;margin:32px 0 6px}h2 .no{color:var(--accent);margin-right:8px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}
 .crumb{font-size:13px;color:var(--muted)}
+.backbar{display:flex;gap:6px;align-items:center;margin:0 0 10px}.backbar .linkbtn,.backbar a{font-size:13px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer}
+.backbar .linkbtn:hover,.backbar a:hover{border-color:var(--ink-2)}
 .tabpane{scroll-margin-top:72px}
 .notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;font-size:13px;margin:12px 0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -208,10 +210,15 @@ def page(title, body, crumb="", user=None):
         me = (f"<div class='me'><span>{E(user['name'])} 선생님</span><a href='/password'>비밀번호</a>"
               f"<form method='post' action='/logout' style='display:inline'><input type='hidden' name='token' value='{E(user['csrf'])}'>"
               "<button class='linkbtn' type='submit'>로그아웃</button></form></div>")
+    # 첫 화면이 아니면 '이전'과 '처음'을 늘 같은 자리에 둔다(브라우저의 뒤로 가기 대신). 이전 화면이 없으면 처음으로 간다.
+    back = ("<div class='backbar noprint' id='backbar' hidden><button type='button' class='linkbtn' id='goback'>← 이전</button>"
+            "<a href='/'>처음</a></div><script>(function(){if(location.pathname==='/')return;"
+            "document.getElementById('backbar').hidden=false;document.getElementById('goback').addEventListener('click',function(){"
+            "if(history.length>1&&document.referrer.indexOf(location.origin)===0)history.back();else location.href='/';});})();</script>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{applied.CSS}{board.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me or "<div class='me'><a href='/login'>선생님 로그인</a></div>"}</div>
-<div class="wrap">{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
+<div class="wrap">{back}{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
 
 
