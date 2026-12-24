@@ -914,7 +914,9 @@ def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, m
             top["file_problems"].append(
                 f"명부를 만들지 못함 → 시트 {len(res['sheets'])}개 · 학생 줄 {rows_all}개 · 그중 '현재학번'을 읽은 줄 {rows_now}개 · "
                 f"지금 있는 학생 {len(people['students'])}명 · 명부 묶음 {', '.join(f'{y}학년도 {len(ss)}명' for y, ss in people['groups']) or '없음'} · 넣은 결과 {got}. "
-                "이 줄을 그대로 알려 주세요")
+                + (f"시트에서 읽지 못한 까닭: {'; '.join(sorted({p for s in res['sheets'] for p in s['problems']}))[:300]}. "
+                   if any(s["problems"] for s in res["sheets"]) else "")
+                + "이 줄을 그대로 알려 주세요")
         else:
             top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
         return top

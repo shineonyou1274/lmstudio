@@ -67,8 +67,22 @@ def _open(path):
         return openpyxl.load_workbook(path, data_only=True, read_only=True)
 
 
+def _rows(ws, max_row=None):
+    """시트의 줄. 파일에 적힌 크기(dimension)가 실제보다 작게 적힌 파일도 있어, 크기를 믿지 않고 끝까지 읽는다."""
+    if hasattr(ws, "reset_dimensions"):
+        ws.reset_dimensions()
+    return [list(r) for r in ws.iter_rows(min_row=1, max_row=max_row, values_only=True)]
+
+
 def _head(ws):
-    return [list(r) for r in ws.iter_rows(min_row=1, max_row=8, values_only=True)]
+    return _rows(ws, 8)
+
+
+def _hb(v) -> str:
+    """학번 칸. 엑셀이 숫자로 바꿔 '1101.0'처럼 읽히는 경우도 받는다."""
+    if isinstance(v, float) and v == int(v):
+        v = int(v)
+    return re.sub(r"\.0+$", "", _t(v))
 
 
 def _head_row(rows) -> int | None:
@@ -128,11 +142,11 @@ def read_sheet(rows: list[list], title: str) -> dict:
     seen = {}
     for r_no, row in enumerate(rows[h + 2:], start=h + 3):
         cell = lambda i: row[i] if i is not None and i < len(row) else None  # noqa: E731
-        hb, name = _t(cell(col["학번"])), _t(cell(col["이름"]))
+        hb, name = _hb(cell(col["학번"])), _t(cell(col["이름"]))
         if not name or not re.fullmatch(r"[123]\d{3,4}", hb):
             continue                          # 아래쪽 학급별 평균·인원 표
         st = {"row": r_no, "class": int(hb[1:-2]), "number": int(hb[-2:]), "name": name, "problems": [], "warnings": []}
-        now = _t(cell(col.get("현재학번")))
+        now = _hb(cell(col.get("현재학번")))
         st["now"] = now if re.fullmatch(r"[123]\d{3,4}", now) else (None if "현재학번" in col else hb)
         if int(hb[0]) != ex["grade"]:
             st["problems"].append("학번의 학년이 시험 학년과 다름")
@@ -242,7 +256,7 @@ def read_xlsx(path) -> dict:
             top = _head(ws)
             if not top or not top[0] or not exam_of(top[0][0]) or _head_row(top) is None:
                 continue
-            sheets.append(read_sheet([list(r) for r in ws.iter_rows(values_only=True)], ws.title))
+            sheets.append(read_sheet(_rows(ws), ws.title))
     finally:
         wb.close()
     keys = [tuple(sorted((k, str(v)) for k, v in s["exam"].items())) for s in sheets]
