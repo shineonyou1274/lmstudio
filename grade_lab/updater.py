@@ -62,9 +62,40 @@ def download(data_dir: Path | None = None, opener=urllib.request.urlopen) -> byt
             data = r.read(MAX_ZIP + 1)
     except Exception as e:  # 네트워크·권한 문제를 한국어로
         code = getattr(e, "code", None)
+        if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            # 학교 망의 보안 장비가 끼어 있으면 파이썬이 인증서를 확인하지 못한다. 확인을 끄지 않고,
+            # 윈도우가 믿는 인증서로 확인하는 윈도우 내려받기 도구(curl.exe)로 다시 받는다.
+            data = _download_with_windows(url, tok)
+            if data is not None:
+                return data
+            raise RuntimeError("학교 망의 보안 장비 때문에 새 버전을 받지 못했습니다(인증서 확인 실패). "
+                               "새 압축 파일을 받아 프로그램 폴더를 바꿔 주세요. 성적 자료는 그대로 남습니다.") from e
         if code in (401, 403, 404):
             raise RuntimeError("새 버전을 받을 권한이 없습니다. 저장소가 비공개라면 성적자료 폴더에 update_token.txt를 넣어 주세요.") from e
         raise RuntimeError(f"인터넷에서 새 버전을 받지 못했습니다: {e}") from e
+    if len(data) > MAX_ZIP:
+        raise RuntimeError("받은 파일이 너무 큽니다. 업데이트를 멈췄습니다.")
+    return data
+
+
+def _download_with_windows(url: str, tok: str | None) -> bytes | None:
+    """윈도우에 들어 있는 curl.exe로 받는다(윈도우 인증서 저장소로 확인). 없거나 실패하면 None."""
+    import subprocess
+    exe = shutil.which("curl.exe")
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        out = Path(tmp) / "new.zip"
+        cmd = [exe, "-fsSL", "--max-time", "180", "--max-filesize", str(MAX_ZIP), "-A", "grade-lab-updater", "-o", str(out)]
+        if tok:
+            cmd += ["-H", f"Authorization: Bearer {tok}"]
+        try:
+            r = subprocess.run(cmd + [url], capture_output=True, timeout=200)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if r.returncode != 0 or not out.exists():
+            return None
+        data = out.read_bytes()
     if len(data) > MAX_ZIP:
         raise RuntimeError("받은 파일이 너무 큽니다. 업데이트를 멈췄습니다.")
     return data

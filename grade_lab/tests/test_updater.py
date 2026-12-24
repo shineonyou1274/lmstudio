@@ -42,6 +42,16 @@ class Update(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_school_network_certificate_falls_back_to_windows_tool(self):
+        def refuse(req, timeout=0):
+            raise urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        with mock.patch.object(updater, "_download_with_windows", return_value=b"zip") as w:
+            self.assertEqual(updater.download(opener=refuse), b"zip")
+            w.assert_called_once()
+        with mock.patch.object(updater, "_download_with_windows", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "보안 장비"):
+                updater.download(opener=refuse)
+
     def test_updates_only_changed_files_and_keeps_backup(self):
         rep = updater.apply(make_zip(dict(BASE, **{"grade_lab/local_data/demo.db": "overwrite?"})), self.root)
         self.assertEqual(rep["status"], "updated")
