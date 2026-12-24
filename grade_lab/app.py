@@ -148,8 +148,8 @@ PHONE_CSS = """
 .btn.danger,.linkbtn.danger{background:transparent;color:#b42318;border:1px solid #e9a8a1;border-radius:8px;padding:3px 9px;text-decoration:none;font-size:12.5px}
 .btn.soft{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .scrollhint{position:relative}
-#mini{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--navy-soft);font-size:14.5px}
-#mini b{font-variant-numeric:tabular-nums}#mini .linkbtn{margin-left:auto;color:var(--ink-2)}
+#mini{position:relative;display:flex;gap:6px 22px;flex-wrap:wrap;align-items:baseline;justify-content:center;margin-top:14px;padding:12px 96px;border-radius:12px;background:var(--navy-soft);font-size:14.5px}
+#mini b{font-variant-numeric:tabular-nums}#mini .linkbtn{position:absolute;right:16px;top:50%;transform:translateY(-50%);padding:0;color:var(--ink-2)}
 .sbs td{padding:5px 10px}.sbs tr.sbt td{border-top:1px solid var(--line);padding-top:9px}.sbs tr:not(.sbt) td{border-top:0;padding-bottom:9px}
 .sbs .sbk{color:var(--muted);font-size:12px;width:1%}.sbs .sbn{color:var(--rose);font-size:16px;margin:0 2px}.sbs .sbm{color:var(--navy);font-weight:600}
 .slot{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600}.slot.on{background:var(--navy);color:#fff}.slot.off{border:1.5px dashed var(--rose);color:var(--rose)}
@@ -186,6 +186,7 @@ a.btn:hover{border-color:var(--ink-2)}
     background:linear-gradient(to left,rgba(0,0,0,.06),transparent 18px) right/18px 100% no-repeat,var(--surface)}
   .hm .nm{position:sticky;left:0;background:var(--surface);z-index:1}
   .tabbar button,.univbar button{padding:7px 10px;font-size:13.5px}
+  #mini{justify-content:flex-start;padding:12px 16px}#mini .linkbtn{position:static;transform:none;margin-left:auto}
   .tabbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:24px}.tabbar::-webkit-scrollbar{display:none}.tabbar button{white-space:nowrap;flex:none}
   .classlist a{min-width:0;flex:1 1 130px}
   h1{font-size:28px}
