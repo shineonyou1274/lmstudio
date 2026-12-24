@@ -907,6 +907,14 @@ def import_riro(con, res: dict, file_name: str, file_hash: str, replace=False, m
         if made and made["pending"]:      # 켜고 올렸는데 한 명도 넣지 못했다: 까닭을 그대로 보여 준다
             top["file_problems"].append(f"명부에 넣지 못함: 학생 {len(made['pending'])}명을 저장된 학생과 잇지 못했습니다 → '관리자 → 명부 확인'에서 이어 주세요")
             top["file_problems"] += [f"명부 확인 필요 · {hb} {nm}: {why}" for hb, nm, why in made["pending"]]
+        elif make_roster:                 # 켜고 올렸는데 넣을 학생을 찾지 못했다: 어디서 막혔는지 숫자로 보여 준다
+            rows_all = sum(len(s["students"]) for s in res["sheets"])
+            rows_now = sum(1 for s in res["sheets"] for st in s["students"] if st.get("now"))
+            got = "없음" if made is None else f"새 학생 {made['new']}명 · 이음 {made['linked']}명 · 이미 있음 {made['already']}명"
+            top["file_problems"].append(
+                f"명부를 만들지 못함 → 시트 {len(res['sheets'])}개 · 학생 줄 {rows_all}개 · 그중 '현재학번'을 읽은 줄 {rows_now}개 · "
+                f"지금 있는 학생 {len(people['students'])}명 · 명부 묶음 {', '.join(f'{y}학년도 {len(ss)}명' for y, ss in people['groups']) or '없음'} · 넣은 결과 {got}. "
+                "이 줄을 그대로 알려 주세요")
         else:
             top["file_problems"].append("명부가 없음 → 관리자가 '명부에 없는 학생도 넣기'를 켜고 이 파일을 올리거나, 나이스 학년이력 PDF로 명부를 먼저 넣어 주세요")
         return top
