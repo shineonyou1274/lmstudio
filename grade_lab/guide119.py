@@ -329,8 +329,9 @@ def full_html(con, name: str) -> str | None:
 def lazy_html(pane: str) -> str:
     """자세한 탭 맨 아래: 누를 때 119 자료를 불러온다(처음부터 넣으면 화면이 무거워진다)."""
     names = [n for n, _, p in univs() if p == pane]
-    return "" if not names else ("<div class='g119load' style='margin-top:12px'>" + " ".join(
-        f"<button type='button' class='btn soft' data-u='{E(n)}'>{E(n)} · 2028 대입정보 119 보기</button>" for n in names) + "<div class='g119box'></div></div>")
+    return "" if not names else ("<div class='g119load' style='margin-top:12px'><b>2028 대입정보 119</b> <span class='sub'>대학을 누르면 정시 인원, 지역인재, 농어촌 등의 표가 나옵니다.</span>"
+                                    "<div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:6px'>" + "".join(
+        f"<button type='button' class='btn soft' data-u='{E(n)}'>{E(n)}</button>" for n in names) + "</div><div class='g119box'></div></div>")
 
 
 def finder_html() -> str:
@@ -356,7 +357,7 @@ def finder_html() -> str:
             "tabs.forEach(x=>x.setAttribute('aria-selected',false));document.querySelectorAll('.univpane').forEach(p=>p.hidden=true);"
             "other.hidden=false;other.dataset.now=b.dataset.u;get(b.dataset.u,1,other);}));"
             "tabs.forEach(t=>t.addEventListener('click',()=>{other.hidden=true;ns.forEach(x=>x.setAttribute('aria-pressed',x.dataset.pane===t.dataset.univ));}));"
-            "document.addEventListener('click',e=>{const b=e.target.closest('.g119load button');if(!b)return;const el=b.parentNode.querySelector('.g119box');"
+            "document.addEventListener('click',e=>{const b=e.target.closest('.g119load button');if(!b)return;const el=b.closest('.g119load').querySelector('.g119box');"
             "el.dataset.now=b.dataset.u;get(b.dataset.u,0,el);});})();</script>")
 
 

@@ -80,7 +80,7 @@ class Guide(unittest.TestCase):
         self.assertTrue(all(a and set(a) <= set(guide119.AREAS) for _, a, _ in us))
         self.assertTrue(all(guide119.base(n) == n for n, _, _ in us))
         tab = {n: p for n, _, p in us}
-        self.assertEqual((tab["서울대"], tab["KAIST"], tab["창신대"], tab["고려대 세종캠퍼스"]), ("서울대", "과기원·POSTECH", None, None))
+        self.assertEqual((tab["서울대"], tab["KAIST"], tab["진주교대"], tab["한국기술교육대"], tab["고려대 세종캠퍼스"]), ("서울대", "과기원·POSTECH", "교대", None, None))
         import admissions
         self.assertEqual({p for p in tab.values() if p}, set(admissions.UNIVS) - {"사관학교"})     # 자세한 탭마다 119 단추가 있다
 
