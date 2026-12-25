@@ -153,15 +153,22 @@ class Convert(unittest.TestCase):
         self.assertEqual(ui.problems(real), [])                      # 출처 없는 내용은 싣지 않는다
         row = {"univ": "가나대", "kind": "open", "what": "자유전공", "text": "<b>설명", "src": "가짜 문서 1쪽", "pane": "고려대"}
         self.assertEqual(len(ui.problems([row, dict(row, src=""), dict(row, kind="x")])), 2)
+        self.assertIn("확인된 것 없음: 계약학과", ui.pane_html("서울대"))
+        self.assertIn("2028 시행계획 기준", ui.pane_html("부산대"))
+        self.assertIn("고려대 세종캠퍼스 · 캠퍼스 지위", ui.pane_html("고려대"))
+        self.assertEqual(ui.pane_html("사관학교"), "")
+        self.assertNotIn("<a", ui._link("javascript:alert(1)"))
+        self.assertIn("href='https://a.kr/%EA%B0%80%20%EB%82%98.pdf'", ui._link("https://a.kr/가 나.pdf"))
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             f = Path(t) / "i.json"
             f.write_text(json.dumps({"updated": "2026-12-25", "rows": [row, dict(row, src="", what="근거없음")]}), encoding="utf-8")
             with mock.patch.object(ui, "FILE", f):
                 h, tb = ui.pane_html("고려대"), ui.table_html(["고려대"])
-                self.assertIn("가나대 자유전공", h)
+                self.assertIn("가나대 · 자유전공", h)
                 self.assertIn("&lt;b&gt;설명", h)
                 self.assertNotIn("근거없음", h + tb)
-                self.assertIn("조사 중: 캠퍼스·분교", h)
+                self.assertIn("아직 자료 없음: 캠퍼스·분교", h)
+                self.assertNotIn("확인된 것 없음", h)
                 self.assertNotIn("가나대", ui.pane_html("연세대"))
                 self.assertEqual(tb.count("data-kind="), 1)
 
