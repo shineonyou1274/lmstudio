@@ -128,6 +128,21 @@ class Convert(unittest.TestCase):
         self.assertNotIn("ERICA", rural.pane_html("한양대"))        # 다른 캠퍼스는 본교 탭에 넣지 않는다
         self.assertEqual(rural.table_html(["전남대"]).count("data-kind="), 138)
 
+    def test_regional_rules(self):
+        def rule(univ, name, unit):
+            g = next(g for g in ad.RULES if g["univ"] == univ and g["name"] == name)
+            return next(r for u, r in g["rules"] if unit in u)
+        A = {"국어": 4, "수학": 3, "영어": 3, "사회": 2, "과학": 5, "한국사": 1}
+        self.assertTrue(ad.judge(rule("충북대", "학생부교과전형", "인문"), A)[0])
+        self.assertTrue(ad.judge(rule("전북대", "일반학생·지역인재", "공학"), dict(A, 과학=5))[0])
+        self.assertFalse(ad.judge(rule("전북대", "일반학생·지역인재", "수학과학교육"), dict(A, 과학=5))[0])    # 수학 3 + 과학 5 > 7
+        self.assertTrue(ad.judge(rule("건국대", "KU지역균형", "인문"), A)[0])          # 한국사 1 + 탐구 2 + 영어 3
+        hd = rule("한동대", "G-Challenge", "전 학부")
+        self.assertEqual((ad.rule_text(hd), ad.judge(hd, A)[0], ad.judge(hd, dict(A, 영어=2))[0]), ("영어 2등급 이내", False, True))
+        vet = rule("경상국립대", "일반전형·지역인재전형", "수의예")                       # 탐구 평균 2.5 → 2
+        self.assertTrue(ad.judge(vet, {"국어": 3, "수학": 2, "영어": 2, "사회": 2, "과학": 3})[0])
+        self.assertIn("과학 포함", ad.rule_text(rule("경상국립대", "일반전형·지역인재전형", "화학교육")))
+
     def test_cut_data_loaded(self):
         rows = ad.load_cuts()
         self.assertEqual({r["대학"] for r in rows}, {"서울대", "연세대", "고려대", "성균관대", "한양대", "부산대", "경북대"})

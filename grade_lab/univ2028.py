@@ -239,6 +239,190 @@ def knu(R):
                  "생태환경·과학기술대학·자율미래인재학부는 상위 10개 과목만 반영해 값이 다릅니다."], use)
 
 
+AJ_G = {1: 100, 2: 96, 3: 90, 4: 80, 5: 0}
+AJ_A = {"A": 100, "B": 96, "C": 90, "D": 80, "E": 0}
+
+
+def ajou(R):
+    """아주대 고교추천: 과목마다 등급점수 80% + 성취도점수 20%, 사회·과학 융합선택은 성취도만(상위 5과목). 이수학점 가중, 100점."""
+    src = "아주대 2028 입학전형 시행계획(안) 4쪽"
+    fus = [s for s in R if s["area"] in ("사회", "과학") and s["kind"] == "융합"]
+    main = [s for s in R if s["area"] and s["grade"] and s["ach"] and s not in fus]
+    lost = [s["subject"] for s in R if s["area"] and s["grade"] and not s["ach"] and s not in fus]
+    if not main:
+        return None
+    fus = sorted((s for s in fus if s["ach"]), key=lambda s: (-AJ_A[s["ach"]], -s["credits"]))[:5]
+    use = main + fus
+    sc = rnd(wavg(use, lambda s: AJ_A[s["ach"]] if s in fus else Fraction(AJ_G[s["grade"]] * 8 + AJ_A[s["ach"]] * 2, 10)), 2)
+    notes = ["교과 90 + 출결 10으로 뽑습니다. 여기 점수는 교과만 100점으로 본 값입니다. 출결은 미인정 결석 3일까지 만점입니다.",
+             "한국사는 사회 교과로 넣었습니다(원문에 따로 없음).", "반올림 규칙은 원문에 없어 소수 둘째 자리까지 보였습니다."]
+    if lost:
+        notes.append("성취도가 없어 뺀 과목: " + ", ".join(lost))
+    return _res("아주대", "고교추천(교과 90% + 출결 10%)", "score", src, sc, 100,
+                [("반영 과목", f"{len(use)}과목 {sum(s['credits'] for s in use)}학점"), ("사회·과학 융합선택", f"{len(fus)}과목(성취도만)")],
+                notes, use)
+
+
+# 인천대 5등급제 환산점수표: (교과별 평균 등급의 위 끝, 점수)
+INU = [("1.17", 350), ("1.33", 349), ("1.49", 347), ("1.67", 345), ("1.83", 343), ("1.99", 341), ("2.17", 338), ("2.33", 335),
+       ("2.49", 332), ("2.67", 329), ("2.83", 325), ("2.99", 321), ("3.17", 317), ("3.33", 313), ("3.49", 307), ("3.67", 300),
+       ("3.83", 280), ("3.99", 250), ("5.00", 200)]
+INU_LINES = {"인문": (("국어", 30), ("수학", 20), ("영어", 30), ("사회", 20)), "자연": (("국어", 20), ("수학", 30), ("영어", 30), ("과학", 20))}
+
+
+def incheon(R):
+    """인천대 교과성적우수자: 교과별 평균 등급(둘째 자리) → 환산점수 × 교과 비율 + 가산점(이수학점 합 × 0.05). 만점 350(가산점으로 넘을 수 있음)."""
+    src = "인천대 2028 대학입학전형 시행계획 33~34쪽"
+    lines, used, miss = [], [], set()
+    for line, ratio in INU_LINES.items():
+        tot, cr, bits = Fraction(0), 0, []
+        for a, w in ratio:
+            xs = [s for s in R if s["area"] == a and s["grade"]]
+            g = rnd(wavg(xs, lambda s: s["grade"]), 2) if xs else Decimal("5.00")
+            if not xs:
+                miss.add(a)
+            tot += Fraction(next(p for top, p in INU if g <= Decimal(top)) * w, 100)
+            cr += sum(s["credits"] for s in xs)
+            bits.append(f"{a} {g}")
+            used += [s for s in xs if s not in used]
+        lines.append((line, f"{rnd(tot + Fraction(cr) / 20, 2)}/350 ({' · '.join(bits)} · 가산점 {rnd(Fraction(cr) / 20, 2)})"))
+    if not used:
+        return None
+    notes = ["가산점은 석차등급이 있는 반영 과목의 이수학점 합 × 0.05입니다. 가산점 때문에 350점을 넘을 수 있습니다. 자유전공학부는 × 0.2입니다."]
+    if miss:
+        notes.append("아직 성적이 없는 교과는 원문대로 최저 등급(5등급)으로 넣었습니다: " + ", ".join(sorted(miss)))
+    return _res("인천대", "교과성적우수자(교과 100%)", "score", src, None, 350, lines, notes, used)
+
+
+GN = {1: 200, 2: 160, 3: 120, 4: 80, 5: 0}
+GN_A = {"A": 200, "B": 160, "C": 120, "D": 80, "E": 0}
+
+
+def _mix(R):
+    """(등급과 성취도가 모두 있는 과목, 성취도만 있는 과목, 등급만 있어 뺀 과목 이름). 국·수·영·사·과만."""
+    xs = [s for s in R if s["area"]]
+    return ([s for s in xs if s["grade"] and s["ach"]], [s for s in xs if s["ach"] and not s["grade"]],
+            [s["subject"] for s in xs if s["grade"] and not s["ach"]])
+
+
+def _lost(notes, lost):
+    if lost:
+        notes.append("성취도가 없어 뺀 과목: " + ", ".join(sorted(set(lost))))
+    return notes
+
+
+def gnu(R):
+    """경상국립대 학생부교과: 800 + (등급 80% + 성취도 20%) 이수학점 가중 평균(200). 사회·과학 융합선택은 성취도만."""
+    src = "경상국립대 2028 대학입학전형 기본계획 4·9쪽"
+    fus = [s for s in R if s["area"] in ("사회", "과학") and s["kind"] == "융합" and s["ach"]]
+    main, _, lost = _mix([s for s in R if s not in fus])
+    if not main:
+        return None
+    use = main + fus
+    a = wavg(use, lambda s: GN_A[s["ach"]] if s in fus else Fraction(GN[s["grade"]] * 8 + GN_A[s["ach"]] * 2, 10))
+    return _res("경상국립대", "일반·지역인재(교과 100%)", "score", src, rnd(800 + a, 2), 1000,
+                [("환산점수 평균", f"{rnd(a, 2)}/200(기본 800점에 더함)"), ("반영 과목", f"{len(use)}과목 {sum(s['credits'] for s in use)}학점")],
+                _lost(["과목마다 등급점수 80% + 성취도점수 20%로 합친다고 보고 계산했습니다(원문에는 비율만 있음).",
+                       "석차등급이 없는 과학탐구실험은 뺐습니다. 최소 이수 학점과 반올림 규칙은 원문에 숫자가 없습니다.",
+                       "수의예·의예·약학은 교과 80% + 정성 20%, 예체능 계열은 수학을 빼고 반영해 값이 다릅니다."], lost), use)
+
+
+CN = {1: 50, 2: 40, 3: 30, 4: 10, 5: 0}
+CN_A = {"A": 50, "B": 45, "C": 35, "D": 15, "E": 0}
+DIST_NOTE = "석차등급이 없는 과목은 성취도 A만 만점으로 넣었습니다. B~E는 성취도 분포로 등급점수를 정하는데 여기에는 그 자료가 없어 뺐습니다"
+
+
+def _rank_or_a(xs, G_, A_):
+    """등급 + 성취도 점수. 석차등급이 없으면 A만 만점(원문), B~E는 분포가 필요해 뺀다. → (쓴 과목, 평균, 뺀 과목 이름)."""
+    use = [s for s in xs if s["ach"] and (s["grade"] or s["ach"] == "A")]
+    out = sorted({s["subject"] for s in xs if s["ach"] and not s["grade"] and s["ach"] != "A"})
+    return use, wavg(use, lambda s: A_[s["ach"]] + G_[s["grade"] or 1]), out
+
+
+def cnu(R):
+    """충남대 학생부교과: (석차등급 50 + 성취도 50) 이수단위 가중 평균(100점). 기술·가정/정보, 제2외국어/한문도 넣는다."""
+    src = "충남대 2028 대학입학전형 시행계획 23~24쪽"
+    xs = [s for s in R if not s["pe"] and not s["subject"].startswith("과학탐구실험")]
+    use, a, out = _rank_or_a(xs, CN, CN_A)
+    if not any(s["grade"] for s in use):
+        return None
+    return _res("충남대", "일반·지역인재(교과 100%)", "score", src, rnd(a, 2), 100,
+                [("반영 과목", f"{len(use)}과목 {sum(s['credits'] for s in use)}학점")],
+                _lost([DIST_NOTE + (": " + ", ".join(out) if out else ".") ,
+                       "국·수·영·사·과에 기술·가정/정보, 제2외국어/한문까지 반영합니다. 전문교과는 반영하지 않으니 들었다면 값이 달라집니다.",
+                       "반올림 규칙은 원문에 없습니다. 국어·영어·기술교육은 면접 20%, 의·약·수의는 정성 20%가 함께 들어갑니다."],
+                      [s["subject"] for s in xs if s["grade"] and not s["ach"]]), use)
+
+
+CB = {1: Fraction(5), 2: Fraction(4), 3: Fraction(3), 4: Fraction(1), 5: Fraction(0)}
+CB_A = {"A": Fraction(5), "B": Fraction(9, 2), "C": Fraction(7, 2), "D": Fraction(3, 2), "E": Fraction(0)}
+
+
+def cbnu(R):
+    """충북대 학생부교과: (성취도 5 + 석차등급 5) 이수학점 가중 평균 × 4 + 40 (80점), 셋째 자리 반올림."""
+    src = "충북대 2028 대학입학전형 시행계획 22~26쪽"
+    xs = [s for s in R if s["area"]]
+    use, a, out = _rank_or_a(xs, CB, CB_A)
+    if not any(s["grade"] for s in use):
+        return None
+    return _res("충북대", "학생부교과·지역인재(교과 100%)", "score", src, rnd(a * 4 + 40, 2), 80,
+                [("과목점수 평균", f"{rnd(a, 2)}/10"), ("반영 과목", f"{len(use)}과목 {sum(s['credits'] for s in use)}학점")],
+                _lost([DIST_NOTE + (": " + ", ".join(out) if out else "."), "기본점수 40점이 들어 있습니다.",
+                       "반영 과목 이름은 모집요강에서 다시 안내합니다. 한국사와 과학탐구실험도 사회·과학 교과로 넣었습니다."],
+                      [s["subject"] for s in xs if s["grade"] and not s["ach"]]), use)
+
+
+JB = {1: 100, 2: 80, 3: 60, 4: 40, 5: 20}
+JB_A = {"A": 100, "B": 90, "C": 80, "D": 70, "E": 60}
+JB_A3 = {"A": 100, "B": 80, "C": 60}         # 3단계(과학탐구실험)
+JB_LINES = {"인문·사회·상경·어문교육": (30, 20, 20, 20, 10), "공학·농생명·자연2·의·치·약": (20, 30, 20, 5, 25), "간호·수의·자연1·환경": (20, 30, 20, 10, 20),
+            "생활과학": (25, 25, 20, 15, 15), "수학과학교육": (15, 30, 20, 5, 30), "융합자율전공": (30, 20, 20, 15, 15)}
+
+
+def jbnu(R):
+    """전북대 학생부교과: 교과군별 (등급 80% + 성취도 20%) 이수학점 가중 평균 × 교과 가중치 × 5 (500점). 성취도만 있으면 성취도 100%."""
+    src = "전북대 2028 대학입학전형 시행계획(2026.08 수정) 47~49쪽"
+    both, only, lost = _mix(R)
+    if not both:
+        return None
+
+    def val(s):
+        if s["grade"]:
+            return Fraction(JB[s["grade"]] * 8 + JB_A[s["ach"]] * 2, 10)
+        return (JB_A3 if s["subject"].startswith("과학탐구실험") else JB_A).get(s["ach"], 60)
+    use = both + only
+    by = {a: wavg([s for s in use if s["area"] == a], val) for a in ("국어", "수학", "영어", "사회", "과학")}
+    lines = [(n, f"{rnd(sum((by[a] or 0) * w for a, w in zip(by, ws)) / 20, 2)}/500") for n, ws in JB_LINES.items()]
+    lines.append(("교과별 점수", " · ".join(f"{a} {rnd(v, 1)}" if v is not None else f"{a} 없음" for a, v in by.items())))
+    notes = ["여기에 기본점수 500점을 더해 1,000점 만점으로 뽑습니다.", "한국사는 사회(역사/도덕 포함) 교과로 넣었습니다. 반올림 규칙은 원문에 없습니다."]
+    miss = [a for a, v in by.items() if v is None]
+    if miss:
+        notes.append("아직 성적이 없는 교과는 원문대로 0점입니다: " + ", ".join(miss))
+    return _res("전북대", "일반학생·지역인재(교과 100%)", "score", src, None, 500, lines, _lost(notes, lost), use)
+
+
+JN = {1: 100, 2: 90, 3: 80, 4: 70, 5: 0}
+JN_A = {"A": 5, "B": 4, "C": 3, "D": 2, "E": 1}
+
+
+def jnu(R):
+    """전남대 학생부교과: 660 + 등급점수 이수학점 가중 평균 × 2.25 (885점) + 진로·융합선택 성취도 상위 3과목 (15점) + 출결 (100점)."""
+    src = "전남대 2028 대학입학전형 시행계획(안) '학생부 반영 방법'"
+    g = [s for s in R if s["area"] and s["grade"]]
+    if not g:
+        return None
+    top = sorted((JN_A[s["ach"]] for s in R if s["area"] and s["kind"] in ("진로", "융합") and s["ach"]), reverse=True)[:3]
+    gs = rnd(660 + wavg(g, lambda s: JN[s["grade"]]) * Fraction(225, 100), 2)
+    full = len(top) == 3
+    return _res("전남대", "일반·지역인재(교과 90% + 출결 10%)", "score" if full else "part", src, gs + sum(top) if full else None, 900,
+                [("석차등급 과목", f"{gs}/885 ({len(g)}과목 {sum(s['credits'] for s in g)}학점, 기본 660점 포함)"),
+                 ("진로·융합선택 성취도", f"{sum(top)}/15 (상위 3과목)" if full else f"아직 {len(top)}과목(3과목이 있어야 계산)")],
+                ["출결 100점은 빼고 900점 만점으로 보입니다(미인정 결석이 없으면 100점).",
+                 "석차등급이 있는 진로선택은 등급점수와 성취도 점수에 모두 넣었습니다(원문에 둘을 나누라는 말이 없음).",
+                 "진로·융합선택이 3과목보다 적은 채로 지원하면 대학이 비교내신으로 바꿔 계산합니다.",
+                 "인문대학은 제2외국어/한문도 반영해 값이 다릅니다. 반올림 규칙은 원문에 없습니다."], g)
+
+
 # ---------- 점수표가 아직 없는 대학: 반영 과목 평균 등급만 ----------
 
 def _avg_only(univ, name, src, use, how, extra=()):
@@ -246,7 +430,7 @@ def _avg_only(univ, name, src, use, how, extra=()):
         return None
     return _res(univ, name, "avg", src, _avg_grade(use), None,
                 [("반영 과목 평균 등급", f"{_avg_grade(use)}등급"), ("반영 과목", f"{len(use)}과목 {sum(s['credits'] for s in use)}학점 · {how}")],
-                ["등급별 환산점수표는 '모집요강에 공지'라 아직 점수를 낼 수 없습니다. 반영 과목만 모아 이수학점 가중 평균 등급을 보였습니다.",
+                ["등급별 환산점수표가 시행계획에 없어(모집요강에서 확인) 아직 점수를 낼 수 없습니다. 반영 과목만 모아 이수학점 가중 평균 등급을 보였습니다.",
                  *extra], use)
 
 
@@ -299,8 +483,68 @@ def uos(R):
                      ["이수학점 가중 여부도 원문에 없습니다.", "서류평가 40%(정성)가 함께 들어갑니다."])
 
 
+def konkuk(R):
+    """상위 20과목(공통·일반·진로). 석차등급이 좋은 순, 같으면 학점이 큰 순으로 고른다."""
+    xs = [s for s in R if s["grade"] and s["area"] and s["kind"] != "융합"]
+    use = sorted(xs, key=lambda s: (s["grade"], -s["credits"]))[:20]
+    return _avg_only("건국대", "KU지역균형(교과 정량 70% + 교과 정성 30%)", "건국대 2028 입학전형 시행계획 16·45쪽", use,
+                     "국·수·영·사·과·한국사의 공통·일반·진로선택 중 상위 20과목",
+                     ["상위 20과목을 고르는 순서는 원문에 자세히 없어, 등급이 좋은 순(같으면 학점이 큰 순)으로 골랐습니다.",
+                      "교과 정성 30%(이수 내역·세특)가 함께 들어갑니다."])
+
+
+def _two_lines(r, R, pick):
+    """인문·자연 반영 교과가 다른 대학: 평균 등급을 두 줄로."""
+    out = [(n, [s for s in pick if s["area"] in ("국어", "수학", "영어", a)]) for n, a in (("인문", "사회"), ("자연", "과학"))]
+    r["parts"] = [(f"{n} 반영 과목 평균", f"{_avg_grade(u)}등급 ({len(u)}과목)") for n, u in out if u]
+    r["score"] = None
+    return r
+
+
+def hongik(R):
+    pick = [s for s in R if s["grade"] and s["ach"] and s["area"] and not (s["kind"] == "융합" and s["area"] in ("사회", "과학"))]
+    r = _avg_only("홍익대", "학교장추천자(교과 95% + 출결 5%)", "홍익대 2028 입학전형 시행계획(2026.07 수정) 8쪽", pick, "",
+                  ["석차등급과 성취도가 모두 있는 과목만 반영합니다. 성취도 점수(A 10·B 9·C 7·D 4·E 0)는 나왔지만 석차등급과 어떻게 합치는지는 원문에 없습니다."])
+    return _two_lines(r, R, pick) if r else None
+
+
+def inha(R):
+    use = [s for s in R if s["grade"] and s["area"] and s["kind"] in ("공통", "일반")]
+    return _avg_only("인하대", "지역균형(교과 90% + 출결 5% + 봉사 5%)", "인하대 2028 대학입학전형 시행계획 16·34~36쪽", use,
+                     "국·수·영·사·과의 공통·일반선택",
+                     ["진로·융합선택은 성취도로 바꿔 상위 3과목을 더 넣습니다(환산표 공지 전이라 평균에서 뺐습니다).",
+                      "석차등급이 있는 반영 과목이 10과목 이하이면 교과 점수가 0점입니다."])
+
+
+LANG2 = ("일본", "중국", "독일", "프랑스", "스페인", "러시아", "아랍", "베트남", "한문", "한자")
+
+
+def handong(R):
+    """한동대: G-Impact 전 교과 상위 10과목, G-Challenge 영어·제2외국어/한문 상위 5과목. 이수단위를 곱하지 않는다."""
+    def top(xs, n):
+        return sorted((s for s in xs if s["grade"]), key=lambda s: s["grade"])[:n]
+
+    def plain(xs):
+        return rnd(Fraction(sum(s["grade"] for s in xs), len(xs)), 2)
+    ten = top([s for s in R if not s["pe"]], 10)
+    five = top([s for s in R if s["area"] == "영어" or any(w in s["subject"] for w in LANG2)], 5)
+    if not ten:
+        return None
+    r = _avg_only("한동대", "G-Impact · G-Challenge(교과 100%)", "한동대 2028 대학입학전형 시행계획 10·14~15쪽", ten, "",
+                  ["과목마다 원점수·석차등급·성취도 중 높은 점수를 쓰는데 점수표가 없어, 석차등급만으로 상위 과목을 골랐습니다.",
+                   "이수단위를 곱하지 않은 평균입니다(원문: 이수단위 미반영)."])
+    r["notes"][0] = "등급별 환산점수표가 시행계획에 없어(모집요강에서 확인) 아직 점수를 낼 수 없습니다. 반영 과목의 평균 등급만 보였습니다."
+    r["score"] = None
+    r["parts"] = [("G-Impact: 전 교과 상위 10과목", f"{plain(ten)}등급 ({len(ten)}과목)")]
+    if five:
+        r["parts"].append(("G-Challenge: 영어·제2외국어/한문 상위 5과목", f"{plain(five)}등급 ({len(five)}과목)"))
+    return r
+
+
 CALCS = {"연세대": yonsei, "고려대": korea, "서강대": sogang, "성균관대": skku, "한양대": hanyang, "이화여대": ewha,
-         "중앙대": chungang, "경희대": kyunghee, "한국외대": hufs, "서울시립대": uos, "국민대": kookmin, "경북대": knu}
+         "중앙대": chungang, "경희대": kyunghee, "한국외대": hufs, "서울시립대": uos, "국민대": kookmin, "경북대": knu,
+         "건국대": konkuk, "홍익대": hongik, "아주대": ajou, "인하대": inha, "인천대": incheon,
+         "한동대": handong, "경상국립대": gnu, "충남대": cnu, "충북대": cbnu, "전북대": jbnu, "전남대": jnu}
 
 
 def build(sems) -> dict:

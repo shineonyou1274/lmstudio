@@ -69,6 +69,27 @@ class TestCalc(unittest.TestCase):
         self.assertEqual(h["status"], "avg")
         self.assertEqual(h["score"], Decimal("1.47"))   # (4+4+10+4)/15
 
+    def test_regional(self):
+        # 손계산. 과목 1/A·4, 1/B·4, 2/B·5, 2/C·2, 융합 D·4
+        self.assertEqual(self.by["아주대"]["score"], Decimal("94.02"))      # 1786.4/19
+        self.assertEqual(self.by["경상국립대"]["score"], Decimal("957.47"))  # 800 + 2992/19
+        self.assertEqual(self.by["충남대"]["score"], Decimal("90.33"))      # 1355/15 (D 융합은 분포가 없어 뺀다)
+        self.assertEqual(self.by["충북대"]["score"], Decimal("76.13"))      # 135.5/15 × 4 + 40
+        jb = dict(self.by["전북대"]["parts"])
+        self.assertEqual(jb["인문·사회·상경·어문교육"], "297.00/500")        # (90×30 + 92×20 + 70×20) / 20, 영어·과학은 0점
+        self.assertTrue(any("영어, 과학" in n for n in self.by["전북대"]["notes"]))
+        self.assertEqual(self.by["전남대"]["status"], "part")               # 진로·융합 2과목뿐
+        self.assertIn("874.50/885", dict(self.by["전남대"]["parts"])["석차등급 과목"])   # 660 + 1430/15 × 2.25
+        self.assertIn("274.05/350", dict(self.by["인천대"]["parts"])["인문"])
+
+    def test_regional_no_rank_A_and_top10(self):
+        R = [sem("고1 1학기", 1, 1, [("공통국어1", "국어", 4, 2, "A"), ("과학탐구실험1", "과학", 1, None, "A"), ("공통영어1", "영어", 4, 3, "C"),
+                                  ("여행지리", "사회", 3, None, "A")])]
+        by = U.build(R)["by"]
+        self.assertEqual(by["충북대"]["score"], Decimal("74.00"))      # (9×4 + 10×1 + 6.5×4 + 10×3)/12 = 8.5, × 4 + 40
+        self.assertEqual(dict(by["한동대"]["parts"])["G-Impact: 전 교과 상위 10과목"], "2.50등급 (2과목)")
+        self.assertEqual(dict(by["한동대"]["parts"])["G-Challenge: 영어·제2외국어/한문 상위 5과목"], "3.00등급 (1과목)")
+
     def test_nine_grade_skipped(self):
         r = U.build([sem("고1 1학기", 1, 1, [("국어", "국어", 4, 7, None)])])
         self.assertFalse(r["ok"])

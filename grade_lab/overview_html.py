@@ -521,6 +521,8 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
             rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
             m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else (
                 "수능 최저 있음 · 모의고사 자료 없음" if any(ln["rule"] is not None for ln in g["lines"]) else "수능 최저 없음")
+            if any(ln["rule"] is None for ln in g["lines"]) and any(ln["rule"] is not None for ln in g["lines"]):
+                m += "(최저가 없는 모집단위도 있음)"
             good = sum(1 for u in g["units"] if u["v"] in ("안정", "적정", "범위 안"))
             bits.append(f"<li><b>{E(g['r']['name'])}</b> {m}" + (f" · 지난 등록자 내신 범위 안 {good}개 학과" if g["units"] else "") + "</li>")
         return f"<ul style='margin:6px 0 0;padding-left:18px;font-size:13px'>{''.join(bits)}</ul>"

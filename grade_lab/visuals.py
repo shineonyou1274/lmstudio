@@ -206,6 +206,8 @@ def univ_rows(a, kyo=None, pnu_res=None, al=None) -> list[dict]:
                     d["score"] = f"{pnu_res['gyogwa']['score']:.2f} / 80"
                 elif k and k["status"] == "score" and k["score"] is not None:
                     d["score"] = f"{k['score']:.2f} / {k['max']:g}"
+                elif k and k["status"] == "score":      # 인문·자연마다 점수가 다른 대학(국민대·인천대·전북대)
+                    d["score"] = "<span class='na'>계열별(대학 탭)</span>"
                 elif k and k["status"] == "avg":
                     d["score"] = "<span class='na'>점수표 미공개</span>"
             s = [x for x in (al or {}).get("by_pane", {}).get(u) or [] if kind in x["track"]] if first else []
