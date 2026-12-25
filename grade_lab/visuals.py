@@ -256,6 +256,7 @@ def univ_table(rows, picks=(), al_total=False, form=None):
     """대학 탭을 하나씩 누르지 않고 먼저 견준다. 교과·종합·농어촌을 나누어 보고, 줄을 누르면 그 대학 탭이 열린다.
     form: 관심 대학을 고칠 수 있으면 {tok, uid, memo}."""
     import rural
+    import univinfo
     picks = list(picks)
     save = ""
     if form:
@@ -270,7 +271,8 @@ def univ_table(rows, picks=(), al_total=False, form=None):
               + _track_table(rows, "교과", picks, al_total, form)),
              ("종합", "학생부종합", f"<p class='sub' style='margin:2px 0 8px'>종합전형은 서류를 함께 보므로 <b>내신만으로 정해지지 않습니다</b>. {dots}{pick}</p>"
               + _track_table(rows, "종합", picks, al_total, form)),
-             ("농어촌", "농어촌", rural.table_html(picks)))
+             ("농어촌", "농어촌", rural.table_html(picks)),
+             ("정보", "대학 정보", univinfo.table_html(picks)))
     bar = "".join(f"<button type='button' data-v='{k}' aria-pressed='{str(k == '교과').lower()}'>{t}</button>" for k, t, _ in views)
     panes = "".join(f"<div class='uview' data-v='{k}'{'' if k == '교과' else ' hidden'}>{b}</div>" for k, _, b in views)
     return (f"<div class='card' style='margin-top:12px'><b>대학 한눈에 견주기</b><div class='ubar' role='group' aria-label='전형 종류'>{bar}</div>{panes}{save}</div>"

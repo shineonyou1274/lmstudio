@@ -466,6 +466,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
     from collections import Counter
     import admissions as _ad
     import rural
+    import univinfo
 
     def mins_html(line):
         if line["rule"] is None:
@@ -541,7 +542,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
                 + (alumni_card(al["by_pane"][u], al.get("eq")) if al and u in al.get("by_pane", {}) else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
                 + ("" if u == "사관학교" else "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p>") + "</div>"
-                f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div>{rural.pane_html(u)}</section>")
+                f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div>{rural.pane_html(u)}{univinfo.pane_html(u)}</section>")
     out += ("<script>(function(){const bs=[...document.querySelectorAll('.univbar button')];"
             "bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-selected',x===b));"
             "document.querySelectorAll('.univpane').forEach(p=>p.hidden=p.dataset.univ!==b.dataset.univ);}));})();</script>")

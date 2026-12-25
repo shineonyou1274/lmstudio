@@ -143,6 +143,28 @@ class Convert(unittest.TestCase):
         self.assertTrue(ad.judge(vet, {"국어": 3, "수학": 2, "영어": 2, "사회": 2, "과학": 3})[0])
         self.assertIn("과학 포함", ad.rule_text(rule("경상국립대", "일반전형·지역인재전형", "화학교육")))
 
+    def test_univ_info(self):
+        import json
+        import tempfile
+        from unittest import mock
+
+        import univinfo as ui
+        real = json.loads(ui.FILE.read_text(encoding="utf-8"))["rows"]
+        self.assertEqual(ui.problems(real), [])                      # 출처 없는 내용은 싣지 않는다
+        row = {"univ": "가나대", "kind": "open", "what": "자유전공", "text": "<b>설명", "src": "가짜 문서 1쪽", "pane": "고려대"}
+        self.assertEqual(len(ui.problems([row, dict(row, src=""), dict(row, kind="x")])), 2)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            f = Path(t) / "i.json"
+            f.write_text(json.dumps({"updated": "2026-12-25", "rows": [row, dict(row, src="", what="근거없음")]}), encoding="utf-8")
+            with mock.patch.object(ui, "FILE", f):
+                h, tb = ui.pane_html("고려대"), ui.table_html(["고려대"])
+                self.assertIn("가나대 자유전공", h)
+                self.assertIn("&lt;b&gt;설명", h)
+                self.assertNotIn("근거없음", h + tb)
+                self.assertIn("조사 중: 캠퍼스·분교", h)
+                self.assertNotIn("가나대", ui.pane_html("연세대"))
+                self.assertEqual(tb.count("data-kind="), 1)
+
     def test_cut_data_loaded(self):
         rows = ad.load_cuts()
         self.assertEqual({r["대학"] for r in rows}, {"서울대", "연세대", "고려대", "성균관대", "한양대", "부산대", "경북대"})
