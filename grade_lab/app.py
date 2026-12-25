@@ -35,6 +35,7 @@ import class_view  # noqa: E402
 import diagnosis  # noqa: E402
 import family_letter  # noqa: E402
 import goals  # noqa: E402
+import guide119  # noqa: E402
 import insights  # noqa: E402
 import brief  # noqa: E402
 import visuals  # noqa: E402
@@ -199,7 +200,7 @@ def page(title, body, crumb="", user=None):
              "학교 안에서만 열립니다" if SHARED else "이 컴퓨터 안에서만 열립니다")
     nav = me = ""
     if user:
-        links = [("/classes", "반 고르기")]
+        links = [("/classes", "반 고르기"), ("/univ", "대학 자료")]
         if uploads.can_upload(user):
             links.append(("/upload", "자료 올리기"))
         if user["is_admin"] or any(x["kind"] in ("담임", "학년") for x in user.get("assignments", [])):
@@ -217,7 +218,7 @@ def page(title, body, crumb="", user=None):
             "document.getElementById('backbar').hidden=false;document.getElementById('goback').addEventListener('click',function(){"
             "if(history.length>1&&document.referrer.indexOf(location.origin)===0)history.back();else location.href='/';});})();</script>")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{applied.CSS}{board.CSS}{PHONE_CSS}</style></head><body>
+<title>{E(title)}</title><style>{CSS}{overview_html.CSS}{class_view.CSS}{family_letter.CSS}{brief.CSS}{visuals.CSS}{goals.CSS}{survey.CSS}{stats.CSS}{courses.CSS}{applied.CSS}{board.CSS}{guide119.CSS}{PHONE_CSS}</style></head><body>
 <div class="top"><a class="brand" href="/">성적 상담실</a>{nav}{me or "<div class='me'><a href='/login'>선생님 로그인</a></div>"}</div>
 <div class="wrap">{back}{('<div class="crumb">' + crumb + '</div>') if crumb else ''}{body}
 <footer class="foot-note noprint">🔒 {where} · 누가 어느 학생 카드를 열었는지 기록됩니다</footer></div></body></html>"""
@@ -906,7 +907,7 @@ def view_student(con, uid, user, msg=None, term=None, edit_id=None, draft=None, 
     if accounts.can_see_counsels(con, user, uid):
         sv_ans = next((v["a"] for v in survey.load(con, uid).values()), None)
         ap_msg = {"a1": "지원을 더했습니다.", "a2": "결과를 저장했습니다.", "a0": "바뀐 내용이 없어 저장하지 않았습니다.", "a3": "지원을 지웠습니다. 아래 '지운 지원'에서 되살릴 수 있습니다.", "a4": "지원을 되살렸습니다."}.get(saved)
-        ap_tab = [("applied", "지원 · 결과", applied.tab_html(con, uid, applied.entry_year(cur["year"], cur["grade"]), user["csrf"] if can_write else None, ap_msg, admissions.UNIVS))]
+        ap_tab = [("applied", "지원 · 결과", applied.tab_html(con, uid, applied.entry_year(cur["year"], cur["grade"]), user["csrf"] if can_write else None, ap_msg, [n for n, _, _ in guide119.univs()] + ["육군사관학교", "해군사관학교", "공군사관학교"]))]
         surv = [("survey", "학생 조사", survey.tab_html(survey.load(con, uid), uid, cur, ov["mocks"], user["csrf"] if can_write else None,
                                                     {"s1": "학생 조사를 저장했습니다.", "s0": "바뀐 내용이 없어 저장하지 않았습니다."}.get(saved)))]
     course = courses.html_(courses.build(con, naesin_view.student_naesin(con, uid), cur["grade"], goals.load(con, uid), sv_ans, rq), uid, uploads.can_upload(user))
@@ -1246,6 +1247,13 @@ def view_letter(con, uid, user):
                 crumb=f"<a href='/classes'>반 고르기</a> › <a href='/student?uid={quote(uid)}'>{E(pf['name'])}</a> › 가정 통신문", user=user)
 
 
+# ---------- 대학 자료 ----------
+
+def view_univ(con, user, q):
+    return page("대학 자료", "<h1>대학 자료</h1><p class='sub'>전국 대학의 2028학년도 전형 자료입니다. 학생 자료는 없습니다.</p>" + guide119.view(con, q),
+                crumb="<a href='/classes'>반 고르기</a> › 대학 자료", user=user)
+
+
 # ---------- 자료 올리기 ----------
 
 def upload_slots(con):
@@ -1255,10 +1263,13 @@ def upload_slots(con):
         return r[0][:10] if r else None
     recs = courses.load(con)
     al = alumni.load(con)
+    g9 = guide119.stat(con)
     slots = [("학과별 권장과목", "구글 시트 '학생부 분석기 지식베이스' → 파일 → 다운로드 → Microsoft Excel(.xlsx)", "학생 카드 '교과 이수' 탭",
               f"대학 {len({r['univ'] for r in recs})}곳 · 모집단위 {len(recs)}줄" if recs else None, last("학과별 권장과목")),
              ("선배 대입 기록", "구글 시트 '우리학교 대입 univ_master' → 파일 → 다운로드 → Microsoft Excel(.xlsx)", "학생 카드 '진학 참고' 탭",
-              f"지원 {len(al)}건" if al else None, last("선배 대입 기록"))]
+              f"지원 {len(al)}건" if al else None, last("선배 대입 기록")),
+             ("2028 대입정보 119", "대입정보 119를 대학별 목록으로 정리한 묶음 파일(.zip)을 풀지 않고 그대로", "위쪽 '대학 자료', 학생 카드 '진학 참고' 탭",
+              f"대학 {g9['univs']}곳 · 표 {g9['rows']}줄" if g9["rows"] else None, last("대입정보 119"))]
     rows = ""
     for name, how, where, have, at in slots:
         state = (f"<span class='slot on'>✓ 들어 있음</span><div class='na' style='font-size:12.5px;margin-top:3px'>{E(have)}" + (f" · {at} 올림" if at else "") + "</div>"
@@ -1310,7 +1321,7 @@ def view_upload(user, results=None, con=None):
             "<span class='sub'>여러 개를 한꺼번에 올릴 수 있습니다</span><br>"
             "<span class='btn' style='display:inline-block;margin-top:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line)'>파일 고르기</span>"
             "<div id='picked' class='sub' style='margin-top:8px;font-weight:600'>아직 고른 파일이 없습니다</div></label>"
-            "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv' style='position:absolute;left:-9999px'>"
+            "<input type='file' id='files' name='files' multiple accept='.pdf,.xlsx,.xlsm,.csv,.zip' style='position:absolute;left:-9999px'>"
             + ("<label style='display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px'>"
                "<input type='checkbox' name='make_roster' value='1' style='width:auto;margin-top:3px'"
                + (" checked" if want_roster else "") + ">"
@@ -1340,7 +1351,8 @@ def view_upload(user, results=None, con=None):
                "<li class='info'><b>선배 대입 기록</b> 학교 '대입 univ_master' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
                "'통합_master' 탭을 읽고 이름·반·번호는 저장하지 않습니다. 올릴 때마다 통째로 바뀝니다.</li>"
                "<li class='info'><b>학과별 권장과목</b> '학생부 분석기 지식베이스' 구글 시트를 엑셀(.xlsx)로 받아 올립니다(관리자). "
-               "'학과별권장과목' 탭을 읽습니다. 이 화면 아래 표에서 들어 있는지 볼 수 있습니다.</li>" if user["is_admin"] else "")
+               "'학과별권장과목' 탭을 읽습니다. 이 화면 아래 표에서 들어 있는지 볼 수 있습니다.</li>"
+               "<li class='info'><b>2028 대입정보 119</b> 대학별 전체 목록 묶음 파일(.zip)을 풀지 않고 올립니다(관리자).</li>" if user["is_admin"] else "")
             + "</ul><p class='sub'>올린 파일 자체는 남기지 않고, 읽은 성적만 저장합니다. 누가 무엇을 올렸는지는 기록됩니다.</p></div></div>"
             + (upload_slots(con) if con is not None and user["is_admin"] else "") +
             ""
@@ -1614,6 +1626,13 @@ def make_handler(db_path, sessions=None, demo=False):
                 elif u.path == "/brief":
                     out = view_brief(con, q["uid"], user)
                     accounts.log(con, user["id"], "brief" if out else "denied", uid=q["uid"])
+                elif u.path == "/univ":
+                    out = view_univ(con, user, q)
+                elif u.path == "/univ/part":
+                    out = (guide119.full_html if q.get("full") else guide119.part_html)(con, q["u"])
+                    if out is None:
+                        self.send_error(404)
+                        return
                 elif u.path == "/find":
                     out = view_find(con, user, q.get("q", ""))
                 elif u.path == "/upload":

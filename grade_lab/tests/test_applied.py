@@ -149,14 +149,14 @@ class Web(unittest.TestCase):
     def test_upload_page_shows_reference_slots(self):
         h = self.get(self.boss, "/upload")[1]
         self.assertIn("한 번 올려 두는 참고 자료", h)
-        self.assertEqual(h.count("아직 안 올림"), 2)
+        self.assertEqual(h.count("아직 안 올림"), 3)
         con = store.connect(self.db)
         try:
             demo_data.add_courses(con)
         finally:
             con.close()
         h = self.get(self.boss, "/upload")[1]
-        self.assertEqual(h.count("아직 안 올림"), 1)
+        self.assertEqual(h.count("아직 안 올림"), 2)
         self.assertIn("대학 5곳", h)
         self.assertNotIn("한 번 올려 두는 참고 자료", self.get(self.hr, "/upload")[1])
 

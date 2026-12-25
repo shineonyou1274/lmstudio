@@ -14,11 +14,12 @@ from pathlib import Path
 import accounts
 import alumni
 import courses
+import guide119
 import hakjeok
 import store
 
 MAX_BYTES = 40 * 1024 * 1024       # 한 번에 올리는 크기(통지표 PDF 여러 반)
-SCORE_EXT = (".pdf", ".xlsx", ".xlsm")
+SCORE_EXT = (".pdf", ".xlsx", ".xlsm", ".zip")
 
 
 def parse_multipart(content_type: str, body: bytes):
@@ -167,6 +168,25 @@ def handle(con, db_path, user, fields, files) -> list[dict]:
         tmp = _tmp_dir(db_path) / f"{secrets.token_hex(8)}{ext}"
         try:
             tmp.write_bytes(data)
+            if ext == ".zip":
+                # 대입정보 119 묶음(학생 자료 없음). 통째로 바뀌므로 관리자만
+                r["title"] = "대입정보 119"
+                if not user["is_admin"]:
+                    r["problems"].append("대입정보 119 묶음은 관리자만 넣을 수 있습니다.")
+                    continue
+                if not guide119.is_bundle(tmp):
+                    r["problems"].append("대입정보 119 묶음 파일이 아닙니다. 압축 파일(.zip)은 '단원별' 글이 든 대입정보 119 묶음만 받습니다. 성적 파일은 압축을 풀어 올려 주세요.")
+                    continue
+                res = guide119.read_zip(tmp)
+                if not res["rows"]:
+                    r["problems"] += res["problems"] or ["읽은 줄이 없습니다."]
+                    continue
+                rep = guide119.save(con, res)
+                r["ok"] = True
+                r["summary"] = f"대학 {rep['univs']}곳 · 표 {rep['rows']}줄 · 위쪽 '대학 자료'와 학생 카드 '진학 참고'에서 보입니다 · 예전 119 자료는 이 파일로 바꿨습니다"
+                r["held"] = res["problems"][:30]
+                accounts.log(con, user["id"], "upload", detail=f"대입정보 119: {fname} · {r['summary']}")
+                continue
             history = ext == ".pdf" and hakjeok.is_history(tmp)
             if history and not user["is_admin"]:
                 r["title"] = "나이스 학년이력(명부)"

@@ -80,8 +80,11 @@ def _src(r):
 
 def pane_html(u: str) -> str:
     """대학 탭 안의 '알아 두기'. 갈래마다 접어 두고, 확인된 것이 없는 갈래와 자료가 아직 없는 갈래를 나누어 밝힌다."""
+    return _card([r for r in load()["rows"] if pane(r) == u], u)
+
+
+def _card(rows, u) -> str:
     d = load()
-    rows = [r for r in d["rows"] if pane(r) == u]
     if not rows:
         return ""
     body, none, wait = "", [], []
@@ -98,6 +101,11 @@ def pane_html(u: str) -> str:
     return ("<div class='card adm' style='margin-top:12px'><h4>대학 알아 두기</h4>"
             "<p class='sub' style='margin:2px 0 0'>갈래를 누르면 펼쳐집니다. 해마다 바뀌므로 지원 전에 모집요강과 학칙을 다시 확인해 주세요.</p>" + body
             + "".join(f"<p class='sub' style='margin:6px 0 0'>{x}</p>" for x in tail) + "</div>")
+
+
+def name_html(name: str, base) -> str:
+    """자세한 탭이 없는 대학의 '알아 두기'(분교·탭이 없는 대학). base: 캠퍼스 이름을 학교 이름으로 바꾸는 함수."""
+    return _card([r for r in load()["rows"] if base(r["univ"]) == name], name)
 
 
 def table_html(picks=()) -> str:

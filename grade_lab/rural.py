@@ -97,7 +97,7 @@ def table_html(picks=()) -> str:
     opt = lambda xs: "".join(f"<option>{E(x)}</option>" for x in xs)  # noqa: E731
     regions = list(dict.fromkeys(r["region"] for r in d["rows"]))
     return (f"<p class='sub' style='margin:2px 0 8px'><b>{d['year']}학년도 자료</b>입니다. 2028도 비슷할 것으로 보고 미리 보는 표이며, 모집요강이 나오면 다시 확인해야 합니다. "
-            "수능 최저는 적용하는지만 적혀 있고 등급 기준은 없습니다. 지원 자격(거주·재학 기간)은 학생마다 확인해 주세요. '(3)'은 1단계에서 모집인원의 3배수를 뽑는다는 뜻입니다.</p>"
+            "2028 시행계획은 <a href='/univ?sec=rural'>대학 자료의 농어촌</a>에서 볼 수 있습니다. 수능 최저는 적용하는지만 적혀 있고 등급 기준은 없습니다. 지원 자격(거주·재학 기간)은 학생마다 확인해 주세요. '(3)'은 1단계에서 모집인원의 3배수를 뽑는다는 뜻입니다.</p>"
             "<div class='rfilter' style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px'>"
             "<select data-f='kind' aria-label='모집시기'><option value=''>수시·정시 모두</option>" + opt(["수시 교과", "수시 종합", "수시 실기", "정시"]) + "</select>"
             "<select data-f='region' aria-label='지역'><option value=''>모든 지역</option>" + opt(regions) + "</select>"
