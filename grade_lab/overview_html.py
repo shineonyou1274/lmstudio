@@ -509,15 +509,18 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
                      f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(near)}</table></div>"
                      f"<details><summary class='sub' style='cursor:pointer;margin-top:6px'>모집단위 {len(g['units'])}개 모두 보기 (합격선 높은 순)</summary>"
                      f"<div style='overflow-x:auto'><table class='ulist'>{th}{trs(g['units'])}</table></div></details>")
-        elif r["track"] != "논술":
+        elif r["track"] != "논술" and g["lines"]:
             units = "<p class='sub' style='margin:6px 0 0'>이 전형의 지난 합격선 자료는 아직 없습니다.</p>"
         return (f"<div class='card adm'><h4>{E(r['track'])} · {E(r['name'])}</h4>"
                 + (f"<div class='sub' style='margin:2px 0'>{E(r['note'])}</div>" if r.get("note") else "")
-                + f"{lines}{units}<div class='src' style='margin-top:8px'>최저 출처: {E(r['src'])} (원문 확인)</div></div>")
+                + f"{lines}{units}<div class='src' style='margin-top:8px'>{'최저 출처' if g['lines'] else '출처'}: {E(r['src'])} (원문 확인)</div></div>")
 
     def summary(univ, gs):
         bits = []
         for g in gs:
+            if not g["lines"]:           # 사관학교: 수능 최저로 뽑는 전형이 아니다
+                bits.append(f"<li><b>{E(g['r']['name'])}</b> 1차 시험과 2차 시험으로 선발 · {E(g['r']['track'])}(2028 요강이 나오면 다시 확인)</li>")
+                continue
             rl = [ln for ln in g["lines"] if ln["rule"] is not None and ln["n"]]
             m = f"수능 최저: 최근 {rl[0]['n']}회 중 {max(ln['met'] for ln in rl)}회 맞춤" if rl else (
                 "수능 최저 있음 · 모의고사 자료 없음" if any(ln["rule"] is not None for ln in g["lines"]) else "수능 최저 없음")
@@ -537,7 +540,7 @@ def admissions_html(a, pnu_res=None, kyo=None, al=None, table="", first=None):
                 + (kyogwa_html(kyo["by"][u]) if kyo and u in kyo.get("by", {}) else "")
                 + (alumni_card(al["by_pane"][u], al.get("eq")) if al and u in al.get("by_pane", {}) else "") +
                 f"<div class='card' style='background:var(--sunk);border:0'><b>{u} 한눈에</b>{summary(u, gs)}"
-                "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p></div>"
+                + ("" if u == "사관학교" else "<p class='sub' style='margin:6px 0 0'>모집단위마다 기준이 다르면 가장 잘 맞춘 기준으로 셌습니다.</p>") + "</div>"
                 f"<div class='adm-u'>{''.join(card(g) for g in gs)}</div>{rural.pane_html(u)}</section>")
     out += ("<script>(function(){const bs=[...document.querySelectorAll('.univbar button')];"
             "bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-selected',x===b));"

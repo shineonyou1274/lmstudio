@@ -265,7 +265,7 @@ def same_univ(want, univ) -> bool:
     if w == "교대":
         return "교육대" in u or u.endswith("교대")
     if "과기원" in w or "POSTECH" in w.upper():
-        return any(x in u.upper() for x in ("POSTECH", "과학기술원", "KAIST", "UNIST", "GIST", "DGIST", "과기원"))
+        return any(x in u.upper() for x in ("POSTECH", "과학기술원", "KAIST", "UNIST", "GIST", "DGIST", "과기원", "KENTECH", "에너지공"))
     w = re.sub(r"교대$", "교육대", w)
     return u.startswith(w) or w.startswith(u.split("(")[0]) and len(u.split("(")[0]) >= 3
 

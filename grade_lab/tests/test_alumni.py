@@ -71,8 +71,8 @@ class Alumni(unittest.TestCase):
     def test_pane_branch(self):
         for u in ("고려대(세)", "건국대(글)", "건국대학교(글로컬)", "한국외대(글)", "한양대(에)", "경북대(상)", "부산대(밀)", "홍익대(세)"):
             self.assertIsNone(alumni.pane_of(u), u)
-        self.assertEqual([alumni.pane_of(u) for u in ("고려대(계열적합)", "부산대(지역인재)", "경희대(국제)", "건국대학교", "경상대", "국립경상대학교", "한동대")],
-                         ["고려대", "부산대", "경희대", "건국대", "경상국립대", "경상국립대", "한동대"])
+        self.assertEqual([alumni.pane_of(u) for u in ("고려대(계열적합)", "부산대(지역인재)", "경희대(국제)", "건국대학교", "경상대", "국립경상대학교", "한동대", "한국에너지공과대학교", "켄텍", "육군사관학교", "공사")],
+                         ["고려대", "부산대", "경희대", "건국대", "경상국립대", "경상국립대", "한동대", "과기원·POSTECH", "과기원·POSTECH", "사관학교", "사관학교"])
 
     def test_read_drops_names(self):
         self.assertTrue(alumni.is_alumni_workbook(self.x))
